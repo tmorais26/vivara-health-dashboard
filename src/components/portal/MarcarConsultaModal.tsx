@@ -25,7 +25,7 @@ import {
   type HorarioDb,
 } from "@/lib/agenda";
 
-const DURACOES = [15, 20, 30, 45, 60, 90, 120];
+const DURACOES = [15, 20, 30, 45, 60, 75, 90, 105, 120, 150, 180];
 const LINK_VALIDO = /^https:\/\/\S{4,500}$/;
 
 function amanhaIso() {
@@ -45,7 +45,7 @@ export function MarcarConsultaModal({
   onMarcada: () => void;
   utenteFixo?: Pick<UtenteDb, "id" | "nome">;
   /** Vaga escolhida na grelha da agenda. */
-  inicial?: { data?: string; hora?: string; profissionalId?: string };
+  inicial?: { data?: string; hora?: string; profissionalId?: string; duracao?: number };
 }) {
   const t = useT();
   const tm = t.marcar;
@@ -77,9 +77,10 @@ export function MarcarConsultaModal({
     if (inicial?.data) setData(inicial.data);
     if (inicial?.hora) setHora(inicial.hora);
     if (inicial?.profissionalId) setProfissionalId(inicial.profissionalId);
+    if (inicial?.duracao) setDuracao(inicial.duracao);
     setErro(null);
     setSemVaga(false);
-  }, [open, inicial?.data, inicial?.hora, inicial?.profissionalId]);
+  }, [open, inicial?.data, inicial?.hora, inicial?.profissionalId, inicial?.duracao]);
 
   // Horários, ausências e consultas dos próximos 30 dias (para avisos e "próxima vaga").
   useEffect(() => {
@@ -305,11 +306,13 @@ export function MarcarConsultaModal({
               value={duracao}
               onChange={(e) => setDuracao(Number(e.target.value))}
             >
-              {DURACOES.map((d) => (
-                <option key={d} value={d}>
-                  {t.ficha.duracao(d)}
-                </option>
-              ))}
+              {[...new Set([...DURACOES, duracao])]
+                .sort((a, b) => a - b)
+                .map((d) => (
+                  <option key={d} value={d}>
+                    {t.ficha.duracao(d)}
+                  </option>
+                ))}
             </select>
           </Field>
           <Field label={tm.tipo}>
