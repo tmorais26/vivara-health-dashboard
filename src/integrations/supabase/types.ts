@@ -47,6 +47,12 @@ export type Database = {
         Update: { codigo?: string; criado_em?: string; titular?: string; user_id?: string }
         Relationships: Rel[]
       }
+      utente_contas: {
+        Row: { ligado_em: string; origem: string; user_id: string; utente_id: string }
+        Insert: { ligado_em?: string; origem?: string; user_id: string; utente_id: string }
+        Update: { ligado_em?: string; origem?: string; user_id?: string; utente_id?: string }
+        Relationships: Rel[]
+      }
       servicos: {
         Row: { ativo: boolean; criado_em: string; duracao_min: number; espaco_id: string; id: string; iva_isencao: string | null; iva_taxa: number; nome: string; preco: number }
         Insert: { ativo?: boolean; criado_em?: string; duracao_min?: number; espaco_id: string; id?: string; iva_isencao?: string | null; iva_taxa?: number; nome: string; preco: number }
@@ -239,6 +245,12 @@ export type Database = {
       usar_exportacao: { Args: { p_pedido: string }; Returns: undefined }
       meu_codigo: { Args: never; Returns: string }
       validar_codigo: { Args: { p_codigo: string }; Returns: boolean }
+      minhas_conversas: {
+        Args: never
+        Returns: { utente_id: string; espaco_id: string; espaco_nome: string; profissionais: string | null; estado: string; ultima_mensagem_em: string | null; ultima_mensagem: string | null; ultima_do_utente: boolean | null }[]
+      }
+      enviar_mensagem_app: { Args: { p_utente: string; p_texto: string; p_anexos?: Json }; Returns: string }
+      aceitar_convite_app: { Args: { p_token: string }; Returns: string }
       resumo_faturacao: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
       definir_video_padrao: { Args: { p_espaco: string; p_link: string | null }; Returns: undefined }
       consultas_para_lembrete: {

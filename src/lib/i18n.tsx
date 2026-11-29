@@ -322,6 +322,7 @@ const pt = {
     naoEncontrado: "Utente não encontrado ou sem acesso.",
     exemplo: "Utente de exemplo — dados fictícios para conhecer a ficha clínica.",
     segue: "Segue este utente",
+    appLigada: "App ligada",
     naoSegue: "Não segue este utente",
     naoSegueTexto:
       "Vê apenas os dados de identificação e as observações partilhadas consigo. A ficha clínica e os diários ficam disponíveis quando tiver uma consulta marcada com este utente.",
@@ -1334,6 +1335,7 @@ const en: Dicionario = {
     naoEncontrado: "Patient not found or no access.",
     exemplo: "Example patient — fictitious data to explore the clinical record.",
     segue: "You follow this patient",
+    appLigada: "App connected",
     naoSegue: "You don't follow this patient",
     naoSegueTexto:
       "You only see identification data and notes shared with you. The clinical record and journals become available once you have an appointment with this patient.",
