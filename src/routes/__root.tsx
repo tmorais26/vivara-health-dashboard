@@ -42,7 +42,12 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "theme-color", content: "#111111" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Vivara" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { title: "Vivara Health — Portal Clínico" },
       { name: "description", content: "Plataforma de medicina de longevidade. Vista longitudinal de marcadores, alertas funcionais e plano integrado do utente." },
       { name: "author", content: "Vivara Health" },
@@ -57,6 +62,9 @@ export const Route = createRootRoute({
       { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b64e4bf8-bcc3-4325-b2a7-28fca4a17857/id-preview-821a575e--64d2db24-842c-4393-a6fc-a246bd0495a8.lovable.app-1778049508289.png" },
     ],
     links: [
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

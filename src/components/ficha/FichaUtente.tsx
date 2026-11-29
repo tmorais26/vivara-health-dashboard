@@ -7,6 +7,7 @@ import {
   Lock,
   Mail,
   MessageSquare,
+  Pencil,
   Phone,
   Trash2,
   Users,
@@ -21,6 +22,7 @@ import { Documentos } from "@/components/ficha/Documentos";
 import { Medicacao } from "@/components/ficha/Medicacao";
 import { Analises } from "@/components/ficha/Analises";
 import { Pendencias } from "@/components/ficha/Pendencias";
+import { EditarUtenteModal } from "@/components/ficha/EditarUtenteModal";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, e_clinico, iniciais, useAlinharEspaco, useSessao } from "@/lib/sessao";
 import {
@@ -81,6 +83,7 @@ export function FichaUtente({
     SEPARADORES.includes(separadorInicial as Tab) ? (separadorInicial as Tab) : "resumo",
   );
   const [marcarOpen, setMarcarOpen] = useState(false);
+  const [editarOpen, setEditarOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [naApp, setNaApp] = useState(false);
 
@@ -322,6 +325,14 @@ export function FichaUtente({
                 {tf.chat}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setEditarOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:bg-accent"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              {t.editarUtente.botao}
+            </button>
             {sigo && <ConvidarApp utente={utente} />}
             {sigo && <PedirExportacao utente={utente} />}
             <button
@@ -472,6 +483,12 @@ export function FichaUtente({
         </section>
       </main>
       <MobileNavTabs />
+      <EditarUtenteModal
+        open={editarOpen}
+        onClose={() => setEditarOpen(false)}
+        utente={utente}
+        onGuardado={setUtente}
+      />
       <MarcarConsultaModal
         open={marcarOpen}
         onClose={() => setMarcarOpen(false)}
