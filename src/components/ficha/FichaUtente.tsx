@@ -23,6 +23,7 @@ import { Medicacao } from "@/components/ficha/Medicacao";
 import { Analises } from "@/components/ficha/Analises";
 import { Pendencias } from "@/components/ficha/Pendencias";
 import { EditarUtenteModal } from "@/components/ficha/EditarUtenteModal";
+import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, e_clinico, iniciais, useAlinharEspaco, useSessao } from "@/lib/sessao";
 import {
@@ -374,6 +375,11 @@ export function FichaUtente({
         </nav>
 
         <section className="mt-6">
+          {tab === "resumo" && sigo && (
+            <div className="mb-4">
+              <ResumoConsulta utenteId={utente.id} />
+            </div>
+          )}
           {tab === "resumo" && (
             <div className="grid gap-4 lg:grid-cols-2">
               <Pendencias

@@ -14,6 +14,7 @@ import {
   ChevronRight,
   AlarmClock,
   Video,
+  Sparkles,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -57,6 +58,7 @@ function DefinicoesPage() {
           <ContaCard />
           <NotificacoesGlobais />
           <LembretesCard />
+          <IaCard />
           <VideoCard />
           <RecomendarCard />
           <AgendaCard />
@@ -394,6 +396,60 @@ function LembretesCard() {
         </div>
         {admin ? (
           <Toggle checked={ativo} onChange={(v) => void mudar(v)} labelledBy="pref-lembretes" />
+        ) : (
+          <span className="text-xs text-muted-foreground">{ativo ? "✓" : "—"}</span>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function IaCard() {
+  const t = useT().resumoIa;
+  const tc = useT().conta;
+  const sessao = useSessao();
+  const atual = sessao.atual;
+  const admin = e_admin(atual);
+  const [ativo, setAtivo] = useState(!!atual?.espaco.ia_resumo);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => setAtivo(!!atual?.espaco.ia_resumo), [atual?.espaco.ia_resumo]);
+
+  async function mudar(v: boolean) {
+    if (!atual || !admin) return;
+    if (v && !window.confirm(t.confirmarLigar)) return;
+    setAtivo(v);
+    setErro(null);
+    const { error } = await supabase.rpc("definir_ia_resumo", {
+      p_espaco: atual.espaco_id,
+      p_ligar: v,
+    });
+    if (error) {
+      setAtivo(!v);
+      setErro(tc.erroGenerico);
+      return;
+    }
+    await sessao.recarregar();
+  }
+
+  return (
+    <Card icon={<Sparkles className="h-4 w-4" />} title={t.cartaoTitulo} sub={t.cartaoSub}>
+      <div className="flex items-center justify-between gap-4 px-5 py-4">
+        <div>
+          <p id="pref-ia" className="text-sm text-foreground">
+            {t.ligar}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {admin ? t.explicacao : t.soAdmin}
+          </p>
+          {erro && (
+            <p role="alert" className="mt-1 text-xs text-state-alert">
+              {erro}
+            </p>
+          )}
+        </div>
+        {admin ? (
+          <Toggle checked={ativo} onChange={(v) => void mudar(v)} labelledBy="pref-ia" />
         ) : (
           <span className="text-xs text-muted-foreground">{ativo ? "✓" : "—"}</span>
         )}
