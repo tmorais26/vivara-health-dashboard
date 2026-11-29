@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ComecarRouteImport } from './routes/comecar'
 import { Route as DefinicoesRouteImport } from './routes/definicoes'
 import { Route as EquipaRouteImport } from './routes/equipa'
+import { Route as FaturacaoRouteImport } from './routes/faturacao'
 import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as NovaPalavraPasseRouteImport } from './routes/nova-palavra-passe'
@@ -52,6 +53,11 @@ const DefinicoesRoute = DefinicoesRouteImport.update({
 const EquipaRoute = EquipaRouteImport.update({
   id: '/equipa',
   path: '/equipa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaturacaoRoute = FaturacaoRouteImport.update({
+  id: '/faturacao',
+  path: '/faturacao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MensagensRoute = MensagensRouteImport.update({
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/comecar': typeof ComecarRoute
   '/definicoes': typeof DefinicoesRoute
   '/equipa': typeof EquipaRoute
+  '/faturacao': typeof FaturacaoRoute
   '/mensagens': typeof MensagensRoute
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/comecar': typeof ComecarRoute
   '/definicoes': typeof DefinicoesRoute
   '/equipa': typeof EquipaRoute
+  '/faturacao': typeof FaturacaoRoute
   '/mensagens': typeof MensagensRoute
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
@@ -135,6 +143,7 @@ export interface FileRoutesById {
   '/comecar': typeof ComecarRoute
   '/definicoes': typeof DefinicoesRoute
   '/equipa': typeof EquipaRoute
+  '/faturacao': typeof FaturacaoRoute
   '/mensagens': typeof MensagensRoute
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
@@ -153,6 +162,7 @@ export interface FileRouteTypes {
     | '/comecar'
     | '/definicoes'
     | '/equipa'
+    | '/faturacao'
     | '/mensagens'
     | '/notificacoes'
     | '/nova-palavra-passe'
@@ -169,6 +179,7 @@ export interface FileRouteTypes {
     | '/comecar'
     | '/definicoes'
     | '/equipa'
+    | '/faturacao'
     | '/mensagens'
     | '/notificacoes'
     | '/nova-palavra-passe'
@@ -185,6 +196,7 @@ export interface FileRouteTypes {
     | '/comecar'
     | '/definicoes'
     | '/equipa'
+    | '/faturacao'
     | '/mensagens'
     | '/notificacoes'
     | '/nova-palavra-passe'
@@ -202,6 +214,7 @@ export interface RootRouteChildren {
   ComecarRoute: typeof ComecarRoute
   DefinicoesRoute: typeof DefinicoesRoute
   EquipaRoute: typeof EquipaRoute
+  FaturacaoRoute: typeof FaturacaoRoute
   MensagensRoute: typeof MensagensRoute
   NotificacoesRoute: typeof NotificacoesRoute
   NovaPalavraPasseRoute: typeof NovaPalavraPasseRoute
@@ -254,6 +267,13 @@ declare module '@tanstack/react-router' {
       path: '/equipa'
       fullPath: '/equipa'
       preLoaderRoute: typeof EquipaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faturacao': {
+      id: '/faturacao'
+      path: '/faturacao'
+      fullPath: '/faturacao'
+      preLoaderRoute: typeof FaturacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mensagens': {
@@ -322,6 +342,7 @@ const rootRouteChildren: RootRouteChildren = {
   ComecarRoute: ComecarRoute,
   DefinicoesRoute: DefinicoesRoute,
   EquipaRoute: EquipaRoute,
+  FaturacaoRoute: FaturacaoRoute,
   MensagensRoute: MensagensRoute,
   NotificacoesRoute: NotificacoesRoute,
   NovaPalavraPasseRoute: NovaPalavraPasseRoute,

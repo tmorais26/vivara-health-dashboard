@@ -47,6 +47,24 @@ export type Database = {
         Update: { codigo?: string; criado_em?: string; titular?: string; user_id?: string }
         Relationships: Rel[]
       }
+      utente_contas: {
+        Row: { ligado_em: string; origem: string; user_id: string; utente_id: string }
+        Insert: { ligado_em?: string; origem?: string; user_id: string; utente_id: string }
+        Update: { ligado_em?: string; origem?: string; user_id?: string; utente_id?: string }
+        Relationships: Rel[]
+      }
+      servicos: {
+        Row: { ativo: boolean; criado_em: string; duracao_min: number; espaco_id: string; id: string; iva_isencao: string | null; iva_taxa: number; nome: string; preco: number }
+        Insert: { ativo?: boolean; criado_em?: string; duracao_min?: number; espaco_id: string; id?: string; iva_isencao?: string | null; iva_taxa?: number; nome: string; preco: number }
+        Update: { ativo?: boolean; criado_em?: string; duracao_min?: number; espaco_id?: string; id?: string; iva_isencao?: string | null; iva_taxa?: number; nome?: string; preco?: number }
+        Relationships: Rel[]
+      }
+      pagamentos: {
+        Row: { anulado_motivo: string | null; consulta_id: string | null; criado_em: string; espaco_id: string; estado: string; fatura_ref: string | null; id: string; metodo: string; nota: string | null; recebido_em: string; registado_por: string; utente_id: string; valor: number }
+        Insert: { anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id: string; estado?: string; fatura_ref?: string | null; id?: string; metodo: string; nota?: string | null; recebido_em?: string; registado_por: string; utente_id: string; valor: number }
+        Update: { anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id?: string; estado?: string; fatura_ref?: string | null; id?: string; metodo?: string; nota?: string | null; recebido_em?: string; registado_por?: string; utente_id?: string; valor?: number }
+        Relationships: Rel[]
+      }
       preferencias_notificacao: {
         Row: { atualizado_em: string; desligadas: string[]; user_id: string }
         Insert: { atualizado_em?: string; desligadas?: string[]; user_id: string }
@@ -114,9 +132,9 @@ export type Database = {
         Relationships: Rel[]
       }
       consultas: {
-        Row: { lembrete_enviado_em: string | null; criado_em: string; criado_por: string | null; duracao_min: number; espaco_id: string; estado: string; id: string; inicio: string; motivo: string | null; profissional_id: string; tipo: string; utente_id: string }
-        Insert: { lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id: string; estado?: string; id?: string; inicio: string; motivo?: string | null; profissional_id: string; tipo?: string; utente_id: string }
-        Update: { lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id?: string; estado?: string; id?: string; inicio?: string; motivo?: string | null; profissional_id?: string; tipo?: string; utente_id?: string }
+        Row: { servico_id: string | null; valor: number | null; video_link: string | null; lembrete_enviado_em: string | null; criado_em: string; criado_por: string | null; duracao_min: number; espaco_id: string; estado: string; id: string; inicio: string; motivo: string | null; profissional_id: string; tipo: string; utente_id: string }
+        Insert: { servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id: string; estado?: string; id?: string; inicio: string; motivo?: string | null; profissional_id: string; tipo?: string; utente_id: string }
+        Update: { servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id?: string; estado?: string; id?: string; inicio?: string; motivo?: string | null; profissional_id?: string; tipo?: string; utente_id?: string }
         Relationships: Rel[]
       }
       diario_partilhas: {
@@ -162,9 +180,9 @@ export type Database = {
         Relationships: Rel[]
       }
       membros: {
-        Row: { criado_em: string; espaco_id: string; estado: string; funcao: string; id: string; nome_exibicao: string; papel_admin: string | null; profissao: string | null; user_id: string }
-        Insert: { criado_em?: string; espaco_id: string; estado?: string; funcao: string; id?: string; nome_exibicao: string; papel_admin?: string | null; profissao?: string | null; user_id: string }
-        Update: { criado_em?: string; espaco_id?: string; estado?: string; funcao?: string; id?: string; nome_exibicao?: string; papel_admin?: string | null; profissao?: string | null; user_id?: string }
+        Row: { video_link_padrao: string | null; criado_em: string; espaco_id: string; estado: string; funcao: string; id: string; nome_exibicao: string; papel_admin: string | null; profissao: string | null; user_id: string }
+        Insert: { video_link_padrao?: string | null; criado_em?: string; espaco_id: string; estado?: string; funcao: string; id?: string; nome_exibicao: string; papel_admin?: string | null; profissao?: string | null; user_id: string }
+        Update: { video_link_padrao?: string | null; criado_em?: string; espaco_id?: string; estado?: string; funcao?: string; id?: string; nome_exibicao?: string; papel_admin?: string | null; profissao?: string | null; user_id?: string }
         Relationships: Rel[]
       }
       notificacoes: {
@@ -227,6 +245,14 @@ export type Database = {
       usar_exportacao: { Args: { p_pedido: string }; Returns: undefined }
       meu_codigo: { Args: never; Returns: string }
       validar_codigo: { Args: { p_codigo: string }; Returns: boolean }
+      minhas_conversas: {
+        Args: never
+        Returns: { utente_id: string; espaco_id: string; espaco_nome: string; profissionais: string | null; estado: string; ultima_mensagem_em: string | null; ultima_mensagem: string | null; ultima_do_utente: boolean | null }[]
+      }
+      enviar_mensagem_app: { Args: { p_utente: string; p_texto: string; p_anexos?: Json }; Returns: string }
+      aceitar_convite_app: { Args: { p_token: string }; Returns: string }
+      resumo_faturacao: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
+      definir_video_padrao: { Args: { p_espaco: string; p_link: string | null }; Returns: undefined }
       consultas_para_lembrete: {
         Args: { p_de: string; p_ate: string }
         Returns: { consulta_id: string; inicio: string; tipo: string; email: string; utente_nome: string; espaco_nome: string; profissional_nome: string }[]

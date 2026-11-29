@@ -82,12 +82,19 @@ export function FichaUtente({
   );
   const [marcarOpen, setMarcarOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [naApp, setNaApp] = useState(false);
 
   const carregar = useCallback(async () => {
     if (!atual) return;
     const { data: u } = await supabase.from("utentes").select("*").eq("id", utenteId).maybeSingle();
     setUtente(u ?? null);
     if (!u) return;
+    // A conta do utente na app fica ligada quando aceita o convite (só quem o segue vê isto).
+    void supabase
+      .from("utente_contas")
+      .select("utente_id", { count: "exact", head: true })
+      .eq("utente_id", u.id)
+      .then(({ count }) => setNaApp((count ?? 0) > 0));
     const [ms, ss, cs, ds, os] = await Promise.all([
       membrosDoEspaco(u.espaco_id),
       supabase.from("seguimentos").select("membro_id").eq("utente_id", u.id),
@@ -295,6 +302,11 @@ export function FichaUtente({
                   className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-medium ${sigo ? "bg-state-ok-soft text-state-ok" : "bg-accent text-muted-foreground"}`}
                 >
                   {sigo ? tf.segue : tf.naoSegue}
+                </span>
+              )}
+              {naApp && (
+                <span className="ml-1.5 mt-2 inline-flex rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-medium text-foreground">
+                  {tf.appLigada}
                 </span>
               )}
             </div>
