@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarX2,
+  DoorOpen,
   Cake,
   ClipboardList,
   MessageSquare,
@@ -13,6 +14,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
+import { ConsultaAcoes } from "@/components/agenda/ConsultaAcoes";
 import { membrosDoEspaco, rotuloMembro, soData, type ConsultaDb, type MembroDb } from "@/lib/dados";
 import { euros, podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -58,6 +60,7 @@ function HojePage() {
   const faturacao = podeFaturar(atual);
   const [dados, setDados] = useState<Dados | null>(null);
   const [membros, setMembros] = useState<MembroDb[]>([]);
+  const [aberta, setAberta] = useState<ConsultaDb | null>(null);
 
   const carregar = useCallback(async () => {
     if (!atual) return;
@@ -67,7 +70,7 @@ function HojePage() {
     const d2 = dia(agora, 2);
     const d7 = dia(agora, 7);
     const meu = <T extends { eq: (c: string, v: string) => T }>(q: T) =>
-      clinico ? q.eq("profissional_id", atual.id) : q;
+      clinico && !faturacao ? q.eq("profissional_id", atual.id) : q;
 
     const [cHoje, cAmanha, cFechar, cVagas, esp, msgs, ex, us, ms] = await Promise.all([
       meu(
@@ -213,6 +216,27 @@ function HojePage() {
     void carregar();
   }, [carregar]);
 
+  // Atualiza sozinho quando a receção marca uma chegada ou alguém mexe na agenda.
+  useEffect(() => {
+    if (!atual) return;
+    const canal = supabase
+      .channel(`hoje-${atual.espaco_id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "consultas",
+          filter: `espaco_id=eq.${atual.espaco_id}`,
+        },
+        () => void carregar(),
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(canal);
+    };
+  }, [atual, carregar]);
+
   const local = idioma === "pt" ? "pt-PT" : "en-GB";
   const hora = (s: string) =>
     new Date(s).toLocaleTimeString(local, { hour: "2-digit", minute: "2-digit" });
@@ -250,6 +274,41 @@ function HojePage() {
         ) : (
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
             <div className="space-y-4">
+              {clinico &&
+                atual &&
+                dados.hoje.some(
+                  (c) => c.presenca === "chegou" && c.profissional_id === atual.id,
+                ) && (
+                  <Cartao icone={DoorOpen} titulo={th.salaEspera}>
+                    <ul className="divide-y divide-border">
+                      {dados.hoje
+                        .filter((c) => c.presenca === "chegou" && c.profissional_id === atual.id)
+                        .map((c) => (
+                          <li
+                            key={c.id}
+                            className="flex flex-wrap items-center justify-between gap-2 py-2"
+                          >
+                            <span className="text-sm text-foreground">
+                              {nome(c.utente_id)}
+                              <span className="ml-2 text-[11px] text-muted-foreground">
+                                {th.marcadaChegou(
+                                  hora(c.inicio),
+                                  c.chegou_em ? hora(c.chegou_em) : "—",
+                                )}
+                              </span>
+                            </span>
+                            <Link
+                              to="/consulta/$eventoId"
+                              params={{ eventoId: c.id }}
+                              className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90"
+                            >
+                              {t.agendaDb.abrir}
+                            </Link>
+                          </li>
+                        ))}
+                    </ul>
+                  </Cartao>
+                )}
               <Cartao
                 icone={CalendarCheck}
                 titulo={th.consultasHoje(dados.hoje.length)}
@@ -290,27 +349,44 @@ function HojePage() {
                                 {t.ficha.estado[c.estado]}
                               </span>
                             )}
+                            {c.presenca && (
+                              <span className="rounded-full bg-state-warn-soft px-1.5 text-foreground">
+                                {c.presenca === "chegou" ? t.grelha.naSala : t.grelha.emConsulta}
+                              </span>
+                            )}
                             <ConfirmacaoBadge c={c} />
                           </div>
                         </div>
-                        {c.tipo === "video" && c.video_link && c.estado === "agendada" && (
-                          <a
-                            href={c.video_link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-full bg-state-ok px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
-                          >
-                            <Video className="h-3 w-3" />
-                            {t.video.entrar}
-                          </a>
-                        )}
-                        <Link
-                          to="/consulta/$eventoId"
-                          params={{ eventoId: c.id }}
-                          className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90"
+                        {clinico &&
+                          c.tipo === "video" &&
+                          c.video_link &&
+                          c.estado === "agendada" && (
+                            <a
+                              href={c.video_link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-state-ok px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                            >
+                              <Video className="h-3 w-3" />
+                              {t.video.entrar}
+                            </a>
+                          )}
+                        <button
+                          type="button"
+                          onClick={() => setAberta(c)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-medium ${clinico ? "border border-border text-foreground hover:bg-accent" : "bg-foreground text-background hover:opacity-90"}`}
                         >
-                          {t.agendaDb.abrir}
-                        </Link>
+                          {t.agendaDb.gerir}
+                        </button>
+                        {clinico && (
+                          <Link
+                            to="/consulta/$eventoId"
+                            params={{ eventoId: c.id }}
+                            className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90"
+                          >
+                            {t.agendaDb.abrir}
+                          </Link>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -499,6 +575,13 @@ function HojePage() {
         )}
       </main>
       <MobileNavTabs />
+      <ConsultaAcoes
+        consulta={aberta}
+        utenteNome={aberta ? nome(aberta.utente_id) : ""}
+        profissionalNome={aberta ? prof(aberta.profissional_id) : ""}
+        onClose={() => setAberta(null)}
+        onMudou={() => void carregar()}
+      />
     </PortalShell>
   );
 }

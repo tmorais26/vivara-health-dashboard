@@ -1,0 +1,312 @@
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  CalendarClock,
+  Check,
+  DoorOpen,
+  Receipt,
+  Stethoscope,
+  UserX,
+  Video,
+  X,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { SimpleModal, inputClass } from "@/components/portal/SimpleModal";
+import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
+import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
+import type { ConsultaDb } from "@/lib/dados";
+import { hhmm, isoDia, minutosDoDia } from "@/lib/agenda";
+import { euros, podeFaturar } from "@/lib/faturacao";
+import { useIdioma, useT } from "@/lib/i18n";
+import { e_clinico, useSessao } from "@/lib/sessao";
+
+const botao =
+  "inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50";
+const principal =
+  "inline-flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90 disabled:opacity-50";
+
+// Painel de uma consulta na agenda: o que cada perfil pode fazer (receção, profissional, faturação).
+export function ConsultaAcoes({
+  consulta,
+  utenteNome,
+  profissionalNome,
+  onClose,
+  onMudou,
+}: {
+  consulta: ConsultaDb | null;
+  utenteNome: string;
+  profissionalNome: string;
+  onClose: () => void;
+  onMudou: () => void;
+}) {
+  const t = useT();
+  const ta = t.acoesConsulta;
+  const idioma = useIdioma();
+  const { atual } = useSessao();
+  const clinico = e_clinico(atual);
+  const faturacao = podeFaturar(atual);
+  const [c, setC] = useState<ConsultaDb | null>(consulta);
+  const [pago, setPago] = useState(0);
+  const [reagendar, setReagendar] = useState(false);
+  const [data, setData] = useState("");
+  const [hora, setHora] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [aGuardar, setAGuardar] = useState(false);
+  const [cobrar, setCobrar] = useState(false);
+
+  useEffect(() => {
+    setC(consulta);
+    setReagendar(false);
+    setErro(null);
+    if (!consulta) return;
+    const d = new Date(consulta.inicio);
+    setData(isoDia(d));
+    setHora(hhmm(minutosDoDia(d)));
+    if (podeFaturar(atual))
+      void supabase
+        .from("pagamentos")
+        .select("valor")
+        .eq("consulta_id", consulta.id)
+        .eq("estado", "valido")
+        .then(({ data: ps }) => setPago((ps ?? []).reduce((s, p) => s + Number(p.valor), 0)));
+  }, [consulta, atual]);
+
+  if (!c) return null;
+
+  async function atualizar(campos: Partial<ConsultaDb>) {
+    if (!c) return;
+    setAGuardar(true);
+    setErro(null);
+    const { data: nova, error } = await supabase
+      .from("consultas")
+      .update(campos)
+      .eq("id", c.id)
+      .select("*")
+      .single();
+    setAGuardar(false);
+    if (error || !nova)
+      return setErro(/sobreposi/i.test(error?.message ?? "") ? t.marcar.sobreposicao : ta.erro);
+    setC(nova);
+    setReagendar(false);
+    onMudou();
+  }
+
+  async function guardarNovaHora() {
+    const inicio = new Date(`${data}T${hora}:00`);
+    if (Number.isNaN(inicio.getTime()) || inicio.getTime() < Date.now())
+      return setErro(t.marcar.passado);
+    await atualizar({ inicio: inicio.toISOString() });
+  }
+
+  const quando = new Date(c.inicio);
+  const futura = quando.getTime() + c.duracao_min * 60000 > Date.now();
+  const falta = c.valor === null ? null : Number(c.valor) - pago;
+
+  return (
+    <>
+      <SimpleModal
+        open={!cobrar}
+        onClose={onClose}
+        title={utenteNome}
+        description={`${quando.toLocaleString(idioma === "pt" ? "pt-PT" : "en-GB", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          hour: "2-digit",
+          minute: "2-digit",
+        })} · ${t.ficha.duracao(c.duracao_min)} · ${profissionalNome}`}
+        width="sm"
+      >
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
+            {c.tipo === "video" ? t.ficha.video : t.ficha.presencial}
+          </span>
+          <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
+            {c.presenca === "chegou"
+              ? t.grelha.naSala
+              : c.presenca === "em_consulta"
+                ? t.grelha.emConsulta
+                : t.ficha.estado[c.estado]}
+          </span>
+          <ConfirmacaoBadge c={c} />
+          {c.valor !== null && (
+            <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
+              {euros(Number(c.valor))}
+              {faturacao && pago > 0 ? ` · ${ta.pago(euros(pago))}` : ""}
+            </span>
+          )}
+        </div>
+        {c.motivo && <p className="mt-3 text-sm text-foreground">{c.motivo}</p>}
+
+        {/* Receção: chegada e saída */}
+        {c.estado === "agendada" && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {!c.presenca && (
+              <button
+                type="button"
+                disabled={aGuardar}
+                className={principal}
+                onClick={() => void atualizar({ presenca: "chegou" })}
+              >
+                <DoorOpen className="h-3.5 w-3.5" />
+                {ta.chegou}
+              </button>
+            )}
+            {c.presenca === "chegou" && (
+              <button
+                type="button"
+                disabled={aGuardar}
+                className={principal}
+                onClick={() => void atualizar({ presenca: "em_consulta" })}
+              >
+                <Stethoscope className="h-3.5 w-3.5" />
+                {ta.chamar}
+              </button>
+            )}
+            {c.presenca && (
+              <button
+                type="button"
+                disabled={aGuardar}
+                className={botao}
+                onClick={() => void atualizar({ presenca: null })}
+              >
+                {ta.desfazerChegada}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={aGuardar}
+              className={botao}
+              onClick={() => void atualizar({ estado: "realizada" })}
+            >
+              <Check className="h-3.5 w-3.5" />
+              {ta.realizada}
+            </button>
+            {!c.presenca && (
+              <button
+                type="button"
+                disabled={aGuardar}
+                className={botao}
+                onClick={() => void atualizar({ estado: "falta" })}
+              >
+                <UserX className="h-3.5 w-3.5" />
+                {ta.falta}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Reagendar / cancelar */}
+        {c.estado === "agendada" && futura && !c.presenca && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {!reagendar ? (
+              <>
+                <button type="button" className={botao} onClick={() => setReagendar(true)}>
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  {ta.reagendar}
+                </button>
+                <button
+                  type="button"
+                  className={botao}
+                  onClick={() => {
+                    if (window.confirm(t.agendaDb.confirmarCancelar))
+                      void atualizar({ estado: "cancelada" });
+                  }}
+                >
+                  <X className="h-3.5 w-3.5" />
+                  {ta.cancelar}
+                </button>
+                <CopiarLigacaoConfirmacao c={c} />
+              </>
+            ) : (
+              <div className="flex w-full flex-wrap items-end gap-2">
+                <input
+                  type="date"
+                  className={`${inputClass} w-auto`}
+                  value={data}
+                  min={isoDia(new Date())}
+                  onChange={(e) => setData(e.target.value)}
+                />
+                <input
+                  type="time"
+                  step={300}
+                  className={`${inputClass} w-auto`}
+                  value={hora}
+                  onChange={(e) => setHora(e.target.value)}
+                />
+                <button
+                  type="button"
+                  disabled={aGuardar}
+                  className={principal}
+                  onClick={() => void guardarNovaHora()}
+                >
+                  {ta.guardar}
+                </button>
+                <button type="button" className={botao} onClick={() => setReagendar(false)}>
+                  {ta.voltar}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(c.estado === "realizada" || c.estado === "falta") && (
+          <div className="mt-4">
+            <button
+              type="button"
+              disabled={aGuardar}
+              className={botao}
+              onClick={() => void atualizar({ estado: "agendada" })}
+            >
+              {ta.reabrir}
+            </button>
+          </div>
+        )}
+
+        {/* Faturação e profissional */}
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+          {faturacao && c.estado !== "cancelada" && (falta === null || falta > 0) && (
+            <button type="button" className={principal} onClick={() => setCobrar(true)}>
+              <Receipt className="h-3.5 w-3.5" />
+              {falta ? `${ta.cobrar} ${euros(falta)}` : ta.cobrar}
+            </button>
+          )}
+          {faturacao && falta !== null && falta <= 0 && (
+            <span className="rounded-full bg-state-ok-soft px-3 py-1.5 text-xs text-state-ok">
+              {ta.pagoTudo}
+            </span>
+          )}
+          {clinico && c.tipo === "video" && c.video_link && c.estado === "agendada" && (
+            <a href={c.video_link} target="_blank" rel="noopener noreferrer" className={botao}>
+              <Video className="h-3.5 w-3.5" />
+              {t.video.entrar}
+            </a>
+          )}
+          <Link to="/utentes/$utenteId" params={{ utenteId: c.utente_id }} className={botao}>
+            {ta.ficha}
+          </Link>
+          {clinico && (
+            <Link to="/consulta/$eventoId" params={{ eventoId: c.id }} className={botao}>
+              {ta.abrirConsulta}
+            </Link>
+          )}
+        </div>
+        {erro && (
+          <p role="alert" className="mt-3 text-xs text-state-alert">
+            {erro}
+          </p>
+        )}
+      </SimpleModal>
+      <RegistarPagamento
+        consulta={cobrar ? c : null}
+        jaPago={pago}
+        onClose={() => setCobrar(false)}
+        onGuardado={() => {
+          setCobrar(false);
+          onMudou();
+          onClose();
+        }}
+      />
+    </>
+  );
+}

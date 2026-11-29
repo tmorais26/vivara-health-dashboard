@@ -77,6 +77,18 @@ export type Database = {
         Update: { atualizado_em?: string; desligadas?: string[]; user_id?: string }
         Relationships: Rel[]
       }
+      horarios: {
+        Row: { dia_semana: number; espaco_id: string; fim: string; id: string; inicio: string; membro_id: string }
+        Insert: { dia_semana: number; espaco_id: string; fim: string; id?: string; inicio: string; membro_id: string }
+        Update: { dia_semana?: number; espaco_id?: string; fim?: string; id?: string; inicio?: string; membro_id?: string }
+        Relationships: Rel[]
+      }
+      ausencias: {
+        Row: { ate: string; criado_em: string; de: string; espaco_id: string; id: string; membro_id: string; motivo: string | null }
+        Insert: { ate: string; criado_em?: string; de: string; espaco_id: string; id?: string; membro_id: string; motivo?: string | null }
+        Update: { ate?: string; criado_em?: string; de?: string; espaco_id?: string; id?: string; membro_id?: string; motivo?: string | null }
+        Relationships: Rel[]
+      }
       lista_espera: {
         Row: { atualizado_em: string; criado_em: string; criado_por: string; espaco_id: string; estado: string; id: string; nota: string | null; profissional_id: string | null; utente_id: string }
         Insert: { atualizado_em?: string; criado_em?: string; criado_por: string; espaco_id: string; estado?: string; id?: string; nota?: string | null; profissional_id?: string | null; utente_id: string }
@@ -144,9 +156,9 @@ export type Database = {
         Relationships: Rel[]
       }
       consultas: {
-        Row: { confirmacao: string; confirmacao_em: string | null; confirmacao_token: string; servico_id: string | null; valor: number | null; video_link: string | null; lembrete_enviado_em: string | null; criado_em: string; criado_por: string | null; duracao_min: number; espaco_id: string; estado: string; id: string; inicio: string; motivo: string | null; profissional_id: string; tipo: string; utente_id: string }
-        Insert: { confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id: string; estado?: string; id?: string; inicio: string; motivo?: string | null; profissional_id: string; tipo?: string; utente_id: string }
-        Update: { confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id?: string; estado?: string; id?: string; inicio?: string; motivo?: string | null; profissional_id?: string; tipo?: string; utente_id?: string }
+        Row: { presenca: string | null; chegou_em: string | null; confirmacao: string; confirmacao_em: string | null; confirmacao_token: string; servico_id: string | null; valor: number | null; video_link: string | null; lembrete_enviado_em: string | null; criado_em: string; criado_por: string | null; duracao_min: number; espaco_id: string; estado: string; id: string; inicio: string; motivo: string | null; profissional_id: string; tipo: string; utente_id: string }
+        Insert: { presenca?: string | null; chegou_em?: string | null; confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id: string; estado?: string; id?: string; inicio: string; motivo?: string | null; profissional_id: string; tipo?: string; utente_id: string }
+        Update: { presenca?: string | null; chegou_em?: string | null; confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id?: string; estado?: string; id?: string; inicio?: string; motivo?: string | null; profissional_id?: string; tipo?: string; utente_id?: string }
         Relationships: Rel[]
       }
       diario_partilhas: {
