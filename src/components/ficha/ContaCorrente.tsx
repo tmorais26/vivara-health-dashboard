@@ -16,6 +16,7 @@ import { euros } from "@/lib/faturacao";
 import { soData, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { PedidosPagamento } from "@/components/pagamentos/PedidosPagamento";
 
 type Mov = {
   data: string;
@@ -98,6 +99,8 @@ export function ContaCorrente({ utente }: { utente: UtenteDb }) {
           </button>
         </div>
       </div>
+
+      <PedidosPagamento utente={utente} sugerido={saldo > 0 ? saldo : null} onPago={carregar} />
 
       {conta.movimentos.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border bg-surface-raised px-6 py-10 text-center text-sm text-muted-foreground">

@@ -21,11 +21,13 @@ import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as NovaPalavraPasseRouteImport } from './routes/nova-palavra-passe'
 import { Route as ReconsentimentoRouteImport } from './routes/reconsentimento'
+import { Route as ApiEasypayRouteImport } from './routes/api/easypay'
 import { Route as ApiLembretesRouteImport } from './routes/api/lembretes'
 import { Route as ConfirmarTokenRouteImport } from './routes/confirmar.$token'
 import { Route as ConsultaEventoIdRouteImport } from './routes/consulta.$eventoId'
 import { Route as DefinicoesRecomendarRouteImport } from './routes/definicoes_.recomendar'
 import { Route as MarcarSlugRouteImport } from './routes/marcar.$slug'
+import { Route as PagarTokenRouteImport } from './routes/pagar.$token'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -88,6 +90,11 @@ const ReconsentimentoRoute = ReconsentimentoRouteImport.update({
   path: '/reconsentimento',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEasypayRoute = ApiEasypayRouteImport.update({
+  id: '/api/easypay',
+  path: '/api/easypay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLembretesRoute = ApiLembretesRouteImport.update({
   id: '/api/lembretes',
   path: '/api/lembretes',
@@ -113,6 +120,11 @@ const MarcarSlugRoute = MarcarSlugRouteImport.update({
   path: '/marcar/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PagarTokenRoute = PagarTokenRouteImport.update({
+  id: '/pagar/$token',
+  path: '/pagar/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UtentesUtenteIdRoute = UtentesUtenteIdRouteImport.update({
   id: '/utentes/$utenteId',
   path: '/utentes/$utenteId',
@@ -132,11 +144,13 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes/recomendar': typeof DefinicoesRecomendarRoute
   '/marcar/$slug': typeof MarcarSlugRoute
+  '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
 }
 export interface FileRoutesByTo {
@@ -152,11 +166,13 @@ export interface FileRoutesByTo {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes/recomendar': typeof DefinicoesRecomendarRoute
   '/marcar/$slug': typeof MarcarSlugRoute
+  '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
 }
 export interface FileRoutesById {
@@ -173,11 +189,13 @@ export interface FileRoutesById {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes_/recomendar': typeof DefinicoesRecomendarRoute
   '/marcar/$slug': typeof MarcarSlugRoute
+  '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
 }
 export interface FileRouteTypes {
@@ -195,11 +213,13 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/api/easypay'
     | '/api/lembretes'
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes/recomendar'
     | '/marcar/$slug'
+    | '/pagar/$token'
     | '/utentes/$utenteId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -215,11 +235,13 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/api/easypay'
     | '/api/lembretes'
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes/recomendar'
     | '/marcar/$slug'
+    | '/pagar/$token'
     | '/utentes/$utenteId'
   id:
     | '__root__'
@@ -235,11 +257,13 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/api/easypay'
     | '/api/lembretes'
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes_/recomendar'
     | '/marcar/$slug'
+    | '/pagar/$token'
     | '/utentes/$utenteId'
   fileRoutesById: FileRoutesById
 }
@@ -256,11 +280,13 @@ export interface RootRouteChildren {
   NotificacoesRoute: typeof NotificacoesRoute
   NovaPalavraPasseRoute: typeof NovaPalavraPasseRoute
   ReconsentimentoRoute: typeof ReconsentimentoRoute
+  ApiEasypayRoute: typeof ApiEasypayRoute
   ApiLembretesRoute: typeof ApiLembretesRoute
   ConfirmarTokenRoute: typeof ConfirmarTokenRoute
   ConsultaEventoIdRoute: typeof ConsultaEventoIdRoute
   DefinicoesRecomendarRoute: typeof DefinicoesRecomendarRoute
   MarcarSlugRoute: typeof MarcarSlugRoute
+  PagarTokenRoute: typeof PagarTokenRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
 }
 
@@ -350,6 +376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReconsentimentoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/easypay': {
+      id: '/api/easypay'
+      path: '/api/easypay'
+      fullPath: '/api/easypay'
+      preLoaderRoute: typeof ApiEasypayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/lembretes': {
       id: '/api/lembretes'
       path: '/api/lembretes'
@@ -385,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MarcarSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pagar/$token': {
+      id: '/pagar/$token'
+      path: '/pagar/$token'
+      fullPath: '/pagar/$token'
+      preLoaderRoute: typeof PagarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/utentes/$utenteId': {
       id: '/utentes/$utenteId'
       path: '/utentes/$utenteId'
@@ -408,11 +448,13 @@ const rootRouteChildren: RootRouteChildren = {
   NotificacoesRoute: NotificacoesRoute,
   NovaPalavraPasseRoute: NovaPalavraPasseRoute,
   ReconsentimentoRoute: ReconsentimentoRoute,
+  ApiEasypayRoute: ApiEasypayRoute,
   ApiLembretesRoute: ApiLembretesRoute,
   ConfirmarTokenRoute: ConfirmarTokenRoute,
   ConsultaEventoIdRoute: ConsultaEventoIdRoute,
   DefinicoesRecomendarRoute: DefinicoesRecomendarRoute,
   MarcarSlugRoute: MarcarSlugRoute,
+  PagarTokenRoute: PagarTokenRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -65,10 +65,28 @@ export type Database = {
         Update: { online?: boolean; ativo?: boolean; criado_em?: string; duracao_min?: number; espaco_id?: string; id?: string; iva_isencao?: string | null; iva_taxa?: number; nome?: string; preco?: number }
         Relationships: Rel[]
       }
+      pagamentos_config: {
+        Row: { espaco_id: string; ativo: boolean; ambiente: string; account_id: string | null; api_key_id: string | null; metodos: string[]; validade_dias: number; atualizado_em: string }
+        Insert: { espaco_id: string; ativo?: boolean; ambiente?: string; account_id?: string | null; api_key_id?: string | null; metodos?: string[]; validade_dias?: number; atualizado_em?: string }
+        Update: { espaco_id?: string; ativo?: boolean; ambiente?: string; account_id?: string | null; api_key_id?: string | null; metodos?: string[]; validade_dias?: number; atualizado_em?: string }
+        Relationships: Rel[]
+      }
+      pedidos_pagamento: {
+        Row: { id: string; espaco_id: string; utente_id: string; consulta_id: string | null; valor: number; descricao: string; token: string; estado: string; metodo: string | null; mb_entidade: string | null; mb_referencia: string | null; mb_expira: string | null; pagamento_id: string | null; criado_por: string; criado_em: string; expira_em: string; pago_em: string | null }
+        Insert: { id?: string; espaco_id: string; utente_id: string; consulta_id?: string | null; valor: number; descricao: string; token?: string; estado?: string; metodo?: string | null; mb_entidade?: string | null; mb_referencia?: string | null; mb_expira?: string | null; pagamento_id?: string | null; criado_por: string; criado_em?: string; expira_em: string; pago_em?: string | null }
+        Update: { id?: string; espaco_id?: string; utente_id?: string; consulta_id?: string | null; valor?: number; descricao?: string; token?: string; estado?: string; metodo?: string | null; mb_entidade?: string | null; mb_referencia?: string | null; mb_expira?: string | null; pagamento_id?: string | null; criado_por?: string; criado_em?: string; expira_em?: string; pago_em?: string | null }
+        Relationships: Rel[]
+      }
+      pagamentos_tentativas: {
+        Row: { easypay_id: string; pedido_id: string; metodo: string; estado: string; criado_em: string }
+        Insert: { easypay_id: string; pedido_id: string; metodo: string; estado?: string; criado_em?: string }
+        Update: { easypay_id?: string; pedido_id?: string; metodo?: string; estado?: string; criado_em?: string }
+        Relationships: Rel[]
+      }
       pagamentos: {
-        Row: { item_id: string | null; anulado_motivo: string | null; consulta_id: string | null; criado_em: string; espaco_id: string; estado: string; fatura_ref: string | null; id: string; metodo: string; nota: string | null; recebido_em: string; registado_por: string; utente_id: string; valor: number }
-        Insert: { item_id?: string | null; anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id: string; estado?: string; fatura_ref?: string | null; id?: string; metodo: string; nota?: string | null; recebido_em?: string; registado_por: string; utente_id: string; valor: number }
-        Update: { item_id?: string | null; anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id?: string; estado?: string; fatura_ref?: string | null; id?: string; metodo?: string; nota?: string | null; recebido_em?: string; registado_por?: string; utente_id?: string; valor?: number }
+        Row: { item_id: string | null; online: boolean; anulado_motivo: string | null; consulta_id: string | null; criado_em: string; espaco_id: string; estado: string; fatura_ref: string | null; id: string; metodo: string; nota: string | null; recebido_em: string; registado_por: string; utente_id: string; valor: number }
+        Insert: { item_id?: string | null; online?: boolean; anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id: string; estado?: string; fatura_ref?: string | null; id?: string; metodo: string; nota?: string | null; recebido_em?: string; registado_por: string; utente_id: string; valor: number }
+        Update: { item_id?: string | null; online?: boolean; anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id?: string; estado?: string; fatura_ref?: string | null; id?: string; metodo?: string; nota?: string | null; recebido_em?: string; registado_por?: string; utente_id?: string; valor?: number }
         Relationships: Rel[]
       }
       preferencias_notificacao: {
@@ -344,6 +362,15 @@ export type Database = {
       definir_marcacao_membro: { Args: { p_membro: string; p_ligar: boolean }; Returns: undefined }
       vagas_por_token: { Args: { p_token: string; p_de: string; p_ate: string }; Returns: string[] }
       reagendar_por_token: { Args: { p_token: string; p_inicio: string }; Returns: Json }
+      definir_pagamentos_online: { Args: { p_espaco: string; p_ativo: boolean; p_ambiente: string; p_account_id: string | null; p_api_key: string | null; p_metodos: string[]; p_validade_dias: number }; Returns: undefined }
+      easypay_credenciais: { Args: { p_espaco: string }; Returns: { ambiente: string; account_id: string; api_key: string }[] }
+      criar_pedido_pagamento: { Args: { p_utente: string; p_consulta: string | null; p_valor: number; p_descricao: string }; Returns: Json }
+      cancelar_pedido_pagamento: { Args: { p_pedido: string }; Returns: undefined }
+      pedido_pagamento_por_token: { Args: { p_token: string }; Returns: Json }
+      registar_tentativa_pagamento: { Args: { p_token: string; p_easypay_id: string; p_metodo: string; p_entidade: string | null; p_referencia: string | null; p_mb_expira: string | null }; Returns: undefined }
+      confirmar_pagamento_online: { Args: { p_easypay_id: string; p_valor: number }; Returns: string }
+      falhar_tentativa_pagamento: { Args: { p_easypay_id: string }; Returns: undefined }
+      meus_pagamentos_app: { Args: Record<string, never>; Returns: { espaco_nome: string; descricao: string; valor: number; estado: string; token: string | null; criado_em: string; expira_em: string }[] }
       minhas_clinicas_app: { Args: Record<string, never>; Returns: { espaco_id: string; nome: string; slug: string | null; marcacao_online: boolean; marcacao_auto: boolean }[] }
       marcar_app: { Args: { p_slug: string; p_servico: string; p_profissional: string; p_inicio: string; p_nota: string | null }; Returns: Json }
       meus_pedidos_app: { Args: Record<string, never>; Returns: { pedido_id: string; espaco_nome: string; profissional: string; servico: string; inicio: string; estado: string }[] }

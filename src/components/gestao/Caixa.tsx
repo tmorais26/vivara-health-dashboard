@@ -62,6 +62,7 @@ export function Caixa() {
         .eq("espaco_id", atual.espaco_id)
         .eq("recebido_em", dia)
         .eq("estado", "valido")
+        .eq("online", false)
         .order("criado_em"),
     ]);
     setCaixa(c.data ?? null);

@@ -13,6 +13,7 @@ import {
   UsersRound,
   CalendarX2,
   DoorOpen,
+  Euro,
   Globe,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +22,7 @@ import { useIdioma, useT } from "@/lib/i18n";
 import { useNotificacoesDb } from "@/lib/notificacoes";
 import { dataHora, soData, type NotificacaoDb } from "@/lib/dados";
 import { useSessao } from "@/lib/sessao";
+import { euros } from "@/lib/faturacao";
 
 export const Route = createFileRoute("/notificacoes")({
   head: () => ({ meta: [{ title: "Notificações — Vivara Health" }] }),
@@ -44,6 +46,7 @@ const ICONES: Record<string, typeof FileText> = {
   utente_chegou: DoorOpen,
   marcacao_online: Globe,
   consulta_alterada: CalendarClock,
+  pagamento_online: Euro,
 };
 
 function NotificacoesPage() {
@@ -90,6 +93,7 @@ function NotificacoesPage() {
     else if (n.tipo === "membro") navigate({ to: "/" });
     else if (n.utente_id) {
       const separador =
+        n.tipo === "pagamento_online" ? "conta" :
         n.tipo === "medicacao_fim"
           ? "medicacao"
           : n.tipo === "exame_atrasado" || n.tipo === "analise" || n.tipo === "exame"
@@ -123,6 +127,8 @@ function NotificacoesPage() {
       nome?: string;
       de?: string;
       auto?: boolean;
+      valor?: number;
+      duplicado?: boolean;
     };
     const partes: (string | null | undefined)[] = [n.utente_id ? nomes.get(n.utente_id) : null];
     if (
@@ -150,6 +156,10 @@ function NotificacoesPage() {
       if (d.nome) partes.push(d.nome);
       if (d.inicio) partes.push(dataHora(d.inicio, idioma));
       partes.push(d.auto ? tn.marcadaOnline : tn.pedidoOnline);
+    }
+    if (n.tipo === "pagamento_online") {
+      if (d.valor) partes.push(euros(Number(d.valor)));
+      if (d.duplicado) partes.push(tn.pagoDuplicado);
     }
     if (n.tipo === "exame_atrasado" && d.descricao) partes.push(d.descricao);
     if (n.tipo === "medicacao_fim" && d.dci && d.fim)
