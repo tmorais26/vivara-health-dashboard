@@ -149,7 +149,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const isReconsentRoute = pathname === "/reconsentimento";
   const isNovaPalavraPasse = pathname === "/nova-palavra-passe";
   // Páginas públicas (ligações enviadas aos utentes por email): sem sessão nem espaço.
-  const isPublica = pathname.startsWith("/confirmar/");
+  const isPublica = pathname.startsWith("/confirmar/") || pathname.startsWith("/marcar/");
   const userId = session?.user.id;
 
   // Nova versão de um documento legal (ou aceitação em falta) → pede nova aceitação.

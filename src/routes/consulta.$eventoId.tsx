@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Lock, RotateCcw, UserX, Video } from "lucide-react";
+import { ArrowLeft, CalendarPlus, Check, Lock, RotateCcw, UserX, Video } from "lucide-react";
+import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { Editor, ListaRegistos } from "@/components/ficha/FichaUtente";
@@ -37,6 +38,7 @@ function ConsultaPage() {
   const [seguidores, setSeguidores] = useState<string[]>([]);
   const [registos, setRegistos] = useState<DiarioDb[]>([]);
   const [partilhas, setPartilhas] = useState<Record<string, string[]>>({});
+  const [proximaOpen, setProximaOpen] = useState(false);
 
   const carregar = useCallback(async () => {
     const { data: c } = await supabase
@@ -185,6 +187,12 @@ function ConsultaPage() {
                 {tc.reabrir}
               </button>
             )}
+            {consulta.estado !== "cancelada" && (
+              <button type="button" onClick={() => setProximaOpen(true)} className={botao}>
+                <CalendarPlus className="h-3.5 w-3.5" />
+                {t.acoesConsulta.proxima}
+              </button>
+            )}
           </div>
         </header>
 
@@ -228,6 +236,13 @@ function ConsultaPage() {
         </div>
       </main>
       <MobileNavTabs />
+      <MarcarConsultaModal
+        open={proximaOpen}
+        utenteFixo={{ id: utente.id, nome: utente.nome }}
+        inicial={{ profissionalId: consulta.profissional_id }}
+        onClose={() => setProximaOpen(false)}
+        onMarcada={() => setProximaOpen(false)}
+      />
     </PortalShell>
   );
 }

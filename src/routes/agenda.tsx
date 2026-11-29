@@ -16,6 +16,7 @@ import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/
 import { Grelha, Legenda, type Coluna } from "@/components/agenda/Grelha";
 import { ConsultaAcoes } from "@/components/agenda/ConsultaAcoes";
 import { HorariosModal } from "@/components/agenda/HorariosModal";
+import { PedidosMarcacao } from "@/components/marcacao/PedidosMarcacao";
 import { definirUsarAgenda, usePrefsMedico } from "@/lib/medico-prefs";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, iniciais, useSessao } from "@/lib/sessao";
@@ -376,6 +377,10 @@ function AgendaPage() {
               ))}
             </div>
           )}
+        </div>
+
+        <div className="mb-4">
+          <PedidosMarcacao nomeDe={nomeDe} onMudou={() => void carregar()} />
         </div>
 
         {vista !== "lista" && (

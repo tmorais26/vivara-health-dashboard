@@ -13,6 +13,7 @@ import {
   UsersRound,
   CalendarX2,
   DoorOpen,
+  Globe,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
@@ -41,6 +42,7 @@ const ICONES: Record<string, typeof FileText> = {
   partilha: Share2,
   consulta_desmarcada: CalendarX2,
   utente_chegou: DoorOpen,
+  marcacao_online: Globe,
 };
 
 function NotificacoesPage() {
@@ -73,7 +75,11 @@ function NotificacoesPage() {
       n.ref_id
     )
       navigate({ to: "/consulta/$eventoId", params: { eventoId: n.ref_id } });
-    else if (n.tipo === "agenda_hoje" || n.tipo === "consulta_desmarcada")
+    else if (
+      n.tipo === "agenda_hoje" ||
+      n.tipo === "consulta_desmarcada" ||
+      n.tipo === "marcacao_online"
+    )
       navigate({ to: "/agenda" });
     else if (n.tipo === "mensagem" && !d.chat) navigate({ to: "/mensagens" });
     else if (n.tipo === "exportacao_pedido") navigate({ to: "/equipa" });
@@ -110,6 +116,8 @@ function NotificacoesPage() {
       espaco?: string;
       chat?: boolean;
       espera?: number;
+      nome?: string;
+      auto?: boolean;
     };
     const partes: (string | null | undefined)[] = [n.utente_id ? nomes.get(n.utente_id) : null];
     if (
@@ -129,6 +137,11 @@ function NotificacoesPage() {
         ),
       );
     if (n.tipo === "consulta_desmarcada" && d.espera) partes.push(tn.emEspera(d.espera));
+    if (n.tipo === "marcacao_online") {
+      if (d.nome) partes.push(d.nome);
+      if (d.inicio) partes.push(dataHora(d.inicio, idioma));
+      partes.push(d.auto ? tn.marcadaOnline : tn.pedidoOnline);
+    }
     if (n.tipo === "exame_atrasado" && d.descricao) partes.push(d.descricao);
     if (n.tipo === "medicacao_fim" && d.dci && d.fim)
       partes.push(tn.medicacaoAte(d.dci, soData(d.fim, idioma)));
