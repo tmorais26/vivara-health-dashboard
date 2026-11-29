@@ -32,6 +32,7 @@ export function MarcacaoOnlineCard() {
     antecedencia: "12",
     dias: "60",
     mensagem: "",
+    alteracao: "24",
   });
   const [servicos, setServicos] = useState<Tables<"servicos">[]>([]);
   const [membros, setMembros] = useState<MembroDb[]>([]);
@@ -50,6 +51,7 @@ export function MarcacaoOnlineCard() {
       antecedencia: String(e.marcacao_antecedencia_h),
       dias: String(e.marcacao_dias),
       mensagem: e.marcacao_mensagem ?? "",
+      alteracao: String(e.alteracao_ate_h),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [espacoId]);
@@ -86,7 +88,8 @@ export function MarcacaoOnlineCard() {
     if (!SLUG.test(f.slug)) return setMsg({ ok: false, texto: tm.slugInvalido });
     const ant = Number(f.antecedencia);
     const dias = Number(f.dias);
-    if (!(ant >= 0 && ant <= 168) || !(dias >= 1 && dias <= 180))
+    const alt = Number(f.alteracao);
+    if (!(ant >= 0 && ant <= 168) || !(dias >= 1 && dias <= 180) || !(alt >= 0 && alt <= 168))
       return setMsg({ ok: false, texto: tm.valoresInvalidos });
     const { data: gravado, error } = await supabase
       .from("espacos")
@@ -97,6 +100,7 @@ export function MarcacaoOnlineCard() {
         marcacao_antecedencia_h: ant,
         marcacao_dias: dias,
         marcacao_mensagem: f.mensagem.trim() || null,
+        alteracao_ate_h: alt,
       })
       .eq("id", atual.espaco_id)
       .select("id");
@@ -215,6 +219,15 @@ export function MarcacaoOnlineCard() {
             />
           </label>
         </div>
+        <label className="block text-[11px] uppercase tracking-wider text-muted-foreground sm:w-1/3">
+          {tm.alteracao}
+          <input
+            className={`${inputClass} mt-1`}
+            inputMode="numeric"
+            value={f.alteracao}
+            onChange={(e) => setF({ ...f, alteracao: e.target.value })}
+          />
+        </label>
         <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
           {tm.mensagem}
           <input
