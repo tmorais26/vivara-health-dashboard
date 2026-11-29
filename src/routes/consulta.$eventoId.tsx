@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Lock, RotateCcw, UserX, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { Editor, ListaRegistos } from "@/components/ficha/FichaUtente";
+import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useAlinharEspaco, useSessao } from "@/lib/sessao";
 import { euros } from "@/lib/faturacao";
@@ -188,6 +189,7 @@ function ConsultaPage() {
         </header>
 
         <div className="mt-6 space-y-4">
+          {sigo && consulta.estado === "agendada" && <ResumoConsulta utenteId={utente.id} />}
           {sigo ? (
             <Editor
               tipo="diario"

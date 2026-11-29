@@ -162,9 +162,9 @@ export type Database = {
         Relationships: Rel[]
       }
       espacos: {
-        Row: { lembretes_email: boolean; criado_em: string; criado_por: string; id: string; nome: string; tipo: string }
-        Insert: { lembretes_email?: boolean; criado_em?: string; criado_por: string; id?: string; nome: string; tipo: string }
-        Update: { lembretes_email?: boolean; criado_em?: string; criado_por?: string; id?: string; nome?: string; tipo?: string }
+        Row: { ia_resumo: boolean; ia_resumo_ligado_por: string | null; ia_resumo_ligado_em: string | null; lembretes_email: boolean; criado_em: string; criado_por: string; id: string; nome: string; tipo: string }
+        Insert: { ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por: string; id?: string; nome: string; tipo: string }
+        Update: { ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por?: string; id?: string; nome?: string; tipo?: string }
         Relationships: Rel[]
       }
       medico_consentimento_marketing: {
@@ -266,6 +266,8 @@ export type Database = {
       resumo_faturacao: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
       consulta_por_token: { Args: { p_token: string }; Returns: Json }
       responder_confirmacao: { Args: { p_token: string; p_vem: boolean }; Returns: Json }
+      definir_ia_resumo: { Args: { p_espaco: string; p_ligar: boolean }; Returns: undefined }
+      registar_resumo_ia: { Args: { p_utente: string }; Returns: undefined }
       definir_video_padrao: { Args: { p_espaco: string; p_link: string | null }; Returns: undefined }
       consultas_para_lembrete: {
         Args: { p_de: string; p_ate: string }
