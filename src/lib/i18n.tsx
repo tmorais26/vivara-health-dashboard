@@ -1177,7 +1177,10 @@ const pt = {
   },
   grelha: {
     vista: "Vista",
-    vistas: { dia: "Dia", semana: "Semana", lista: "Lista" },
+    vistas: { dia: "Dia", semana: "Semana", mes: "Mês", lista: "Lista" },
+    todosProfissionais: "Todos os profissionais",
+    mais: (n: number) => `+${n} mais`,
+    erroMover: "Não foi possível mudar a consulta. Tente novamente.",
     hoje: "Hoje",
     anterior: "Anterior",
     seguinte: "Seguinte",
@@ -1192,7 +1195,7 @@ const pt = {
     legConfirmada: "Confirmada",
     legRealizada: "Realizada",
     legFalta: "Falta",
-    ajudaClique: "Clique numa vaga para marcar; clique numa consulta para a gerir.",
+    ajudaClique: "Clique ou arraste numa vaga para marcar; arraste uma consulta para a mudar de hora (ou puxe a borda de baixo para mudar a duração).",
   },
   acoesConsulta: {
     proxima: "Marcar próxima consulta",
@@ -2703,7 +2706,10 @@ const en: Dicionario = {
   },
   grelha: {
     vista: "View",
-    vistas: { dia: "Day", semana: "Week", lista: "List" },
+    vistas: { dia: "Day", semana: "Week", mes: "Month", lista: "List" },
+    todosProfissionais: "All professionals",
+    mais: (n: number) => `+${n} more`,
+    erroMover: "Could not change the appointment. Please try again.",
     hoje: "Today",
     anterior: "Previous",
     seguinte: "Next",
@@ -2718,7 +2724,7 @@ const en: Dicionario = {
     legConfirmada: "Confirmed",
     legRealizada: "Done",
     legFalta: "No-show",
-    ajudaClique: "Click a free slot to book; click an appointment to manage it.",
+    ajudaClique: "Click or drag on a free slot to book; drag an appointment to move it (or pull its bottom edge to change the duration).",
   },
   acoesConsulta: {
     proxima: "Book next appointment",

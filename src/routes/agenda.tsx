@@ -13,7 +13,7 @@ import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { ListaEspera, useListaEspera } from "@/components/agenda/ListaEspera";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
-import { Grelha, Legenda, type Coluna } from "@/components/agenda/Grelha";
+import { CORES, Grelha, Legenda, type Coluna } from "@/components/agenda/Grelha";
 import { ConsultaAcoes } from "@/components/agenda/ConsultaAcoes";
 import { HorariosModal } from "@/components/agenda/HorariosModal";
 import { PedidosMarcacao } from "@/components/marcacao/PedidosMarcacao";
@@ -38,13 +38,13 @@ export const Route = createFileRoute("/agenda")({
   component: AgendaPage,
 });
 
-type Vista = "dia" | "semana" | "lista";
+type Vista = "dia" | "semana" | "mes" | "lista";
 const CHAVE_VISTA = "vivara-agenda-vista";
 
 function vistaInicial(): Vista {
   try {
     const v = localStorage.getItem(CHAVE_VISTA);
-    if (v === "dia" || v === "semana" || v === "lista") return v;
+    if (v === "dia" || v === "semana" || v === "mes" || v === "lista") return v;
   } catch {
     /* sem armazenamento */
   }
@@ -85,7 +85,9 @@ function AgendaPage() {
     data?: string;
     hora?: string;
     profissionalId?: string;
+    duracao?: number;
   } | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [aberta, setAberta] = useState<ConsultaDb | null>(null);
   const [horariosOpen, setHorariosOpen] = useState(false);
   const [quando, setQuando] = useState<"proximas" | "anteriores">("proximas");
@@ -104,8 +106,18 @@ function AgendaPage() {
   );
   useEffect(() => {
     if (!profSemana && profissionais.length)
-      setProfSemana(clinico && atual ? atual.id : profissionais[0].id);
-  }, [profissionais, profSemana, clinico, atual]);
+      setProfSemana(clinico && atual && !rececao ? atual.id : "todos");
+  }, [profissionais, profSemana, clinico, rececao, atual]);
+  const corDe = useCallback(
+    (id: string) =>
+      CORES[
+        Math.max(
+          0,
+          profissionais.findIndex((p) => p.id === id),
+        ) % CORES.length
+      ],
+    [profissionais],
+  );
 
   const rot = { medico: t.ficha.medico, administrativo: t.ficha.administrativo };
   const nomeDe = (id: string) => {
@@ -119,6 +131,10 @@ function AgendaPage() {
     if (vista === "semana") {
       const s = segundaDaSemana(dia);
       return { de: s, ate: maisDias(s, 7) };
+    }
+    if (vista === "mes") {
+      const s = segundaDaSemana(new Date(dia.getFullYear(), dia.getMonth(), 1));
+      return { de: s, ate: maisDias(s, 42) };
     }
     return null;
   }, [vista, dia]);
@@ -201,7 +217,7 @@ function AgendaPage() {
         return {
           chave: isoDia(d),
           titulo: d.toLocaleDateString(local, { weekday: "short", day: "numeric" }),
-          membroId: profSemana,
+          membroId: profSemana === "todos" ? null : profSemana,
           dia: d,
         };
       });
@@ -229,12 +245,29 @@ function AgendaPage() {
 
   const segmento = "rounded-full px-3 py-1.5";
   const passo = vista === "semana" ? 7 : 1;
+  const mudarPeriodo = (sinal: number) =>
+    vista === "mes"
+      ? setDia(new Date(dia.getFullYear(), dia.getMonth() + sinal, 1))
+      : setDia(maisDias(dia, sinal * passo));
+
+  // Arrastar ou redimensionar na grelha: grava logo (a base de dados recusa sobreposições).
+  async function mover(c: ConsultaDb, inicio: Date, duracao: number, membroId: string) {
+    setAviso(null);
+    const { error } = await supabase
+      .from("consultas")
+      .update({ inicio: inicio.toISOString(), duracao_min: duracao, profissional_id: membroId })
+      .eq("id", c.id);
+    if (error) setAviso(/sobreposi/i.test(error.message) ? t.marcar.sobreposicao : tg.erroMover);
+    void carregar();
+  }
   const tituloPeriodo =
     vista === "dia"
       ? dia.toLocaleDateString(local, { weekday: "long", day: "numeric", month: "long" })
       : vista === "semana"
         ? `${segundaDaSemana(dia).toLocaleDateString(local, { day: "numeric", month: "short" })} – ${maisDias(segundaDaSemana(dia), 6).toLocaleDateString(local, { day: "numeric", month: "short" })}`
-        : "";
+        : vista === "mes"
+          ? dia.toLocaleDateString(local, { month: "long", year: "numeric" })
+          : "";
 
   return (
     <PortalShell>
@@ -274,7 +307,7 @@ function AgendaPage() {
             aria-label={tg.vista}
             className="flex rounded-full border border-border bg-surface-raised p-0.5"
           >
-            {(["dia", "semana", "lista"] as const).map((v) => (
+            {(["dia", "semana", "mes", "lista"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
@@ -292,7 +325,7 @@ function AgendaPage() {
               <button
                 type="button"
                 aria-label={tg.anterior}
-                onClick={() => setDia(maisDias(dia, -passo))}
+                onClick={() => mudarPeriodo(-1)}
                 className="rounded-full p-1.5 hover:bg-accent"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -307,7 +340,7 @@ function AgendaPage() {
               <button
                 type="button"
                 aria-label={tg.seguinte}
-                onClick={() => setDia(maisDias(dia, passo))}
+                onClick={() => mudarPeriodo(1)}
                 className="rounded-full p-1.5 hover:bg-accent"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -351,6 +384,7 @@ function AgendaPage() {
               onChange={(e) => setProfSemana(e.target.value)}
               className="rounded-full border border-border bg-background px-3 py-1.5"
             >
+              <option value="todos">{tg.todosProfissionais}</option>
               {profissionais.map((p) => (
                 <option key={p.id} value={p.id}>
                   {nomeDe(p.id)}
@@ -359,7 +393,7 @@ function AgendaPage() {
             </select>
           )}
 
-          {vista !== "semana" && clinica && clinico && (
+          {(vista === "dia" || vista === "lista") && clinica && clinico && (
             <div
               role="group"
               className="flex rounded-full border border-border bg-surface-raised p-0.5"
@@ -383,7 +417,29 @@ function AgendaPage() {
           <PedidosMarcacao nomeDe={nomeDe} onMudou={() => void carregar()} />
         </div>
 
-        {vista !== "lista" && (
+        {aviso && (
+          <p
+            role="alert"
+            className="mb-3 rounded-xl bg-state-alert-soft px-4 py-2 text-sm text-state-alert"
+          >
+            {aviso}
+          </p>
+        )}
+
+        {vista === "mes" && (
+          <VistaMes
+            dia={dia}
+            consultas={consultas}
+            nomes={nomes}
+            corDe={profissionais.length > 1 ? corDe : undefined}
+            onDia={(d) => {
+              setDia(d);
+              setVista("dia");
+            }}
+          />
+        )}
+
+        {(vista === "dia" || vista === "semana") && (
           <>
             {consultas === null ? (
               <div className="h-96 animate-pulse rounded-2xl border border-border bg-surface-raised" />
@@ -398,18 +454,36 @@ function AgendaPage() {
                 horarios={horarios}
                 ausencias={ausencias}
                 nomeUtente={(id) => nomes.get(id) ?? "—"}
-                onVaga={(membroId, q) =>
+                corDe={vista === "semana" && profSemana === "todos" ? corDe : undefined}
+                onVaga={(membroId, q, duracao) =>
                   setMarcar({
                     data: isoDia(q),
                     hora: hhmm(minutosDoDia(q)),
-                    profissionalId: membroId,
+                    profissionalId: membroId ?? undefined,
+                    duracao,
                   })
                 }
                 onConsulta={setAberta}
+                onMover={(c, ini, dur, membro) => void mover(c, ini, dur, membro)}
               />
             )}
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <Legenda />
+              <div className="flex flex-wrap items-center gap-3">
+                <Legenda />
+                {vista === "semana" && profSemana === "todos" && (
+                  <div className="flex flex-wrap gap-2 text-[10.5px] text-muted-foreground">
+                    {profissionais.map((p) => (
+                      <span key={p.id} className="inline-flex items-center gap-1">
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-sm"
+                          style={{ background: corDe(p.id) }}
+                        />
+                        {p.nome_exibicao}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
               <span className="text-[10.5px] text-muted-foreground">{tg.ajudaClique}</span>
             </div>
           </>
@@ -606,6 +680,95 @@ function Lista({
           </ul>
         </section>
       ))}
+    </div>
+  );
+}
+
+// Vista de mês: até 3 consultas por dia; clicar no dia abre a vista de dia.
+function VistaMes({
+  dia,
+  consultas,
+  nomes,
+  corDe,
+  onDia,
+}: {
+  dia: Date;
+  consultas: ConsultaDb[] | null;
+  nomes: Map<string, string>;
+  corDe?: (id: string) => string;
+  onDia: (d: Date) => void;
+}) {
+  const t = useT();
+  const idioma = useIdioma();
+  const local = idioma === "pt" ? "pt-PT" : "en-GB";
+  const inicio = segundaDaSemana(new Date(dia.getFullYear(), dia.getMonth(), 1));
+  const dias = Array.from({ length: 42 }, (_, i) => maisDias(inicio, i));
+  const porDia = useMemo(() => {
+    const m = new Map<string, ConsultaDb[]>();
+    for (const c of consultas ?? []) {
+      if (c.estado === "cancelada") continue;
+      const k = isoDia(new Date(c.inicio));
+      (m.get(k) ?? m.set(k, []).get(k)!).push(c);
+    }
+    return m;
+  }, [consultas]);
+  const hoje = isoDia(new Date());
+  if (consultas === null)
+    return (
+      <div className="h-96 animate-pulse rounded-2xl border border-border bg-surface-raised" />
+    );
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-surface-raised">
+      <div className="grid grid-cols-7 border-b border-border text-center text-[10.5px] uppercase tracking-wider text-muted-foreground">
+        {dias.slice(0, 7).map((d) => (
+          <div key={d.getDay()} className="py-2">
+            {d.toLocaleDateString(local, { weekday: "short" })}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7">
+        {dias.map((d) => {
+          const k = isoDia(d);
+          const cs = porDia.get(k) ?? [];
+          const doMes = d.getMonth() === dia.getMonth();
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onDia(d)}
+              className={`min-h-[92px] border-b border-l border-border p-1.5 text-left align-top hover:bg-accent/40 ${doMes ? "" : "bg-muted/40 text-muted-foreground"}`}
+            >
+              <span
+                className={`tabular inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${k === hoje ? "bg-foreground text-background" : ""}`}
+              >
+                {d.getDate()}
+              </span>
+              <div className="mt-0.5 space-y-0.5">
+                {cs.slice(0, 3).map((c) => (
+                  <div
+                    key={c.id}
+                    className="truncate rounded px-1 text-[10.5px] leading-4 text-foreground"
+                    style={{
+                      borderLeft: `3px solid ${corDe?.(c.profissional_id) ?? "var(--border)"}`,
+                    }}
+                  >
+                    {new Date(c.inicio).toLocaleTimeString(local, {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}{" "}
+                    {nomes.get(c.utente_id) ?? ""}
+                  </div>
+                ))}
+                {cs.length > 3 && (
+                  <div className="px-1 text-[10.5px] text-muted-foreground">
+                    {t.grelha.mais(cs.length - 3)}
+                  </div>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
