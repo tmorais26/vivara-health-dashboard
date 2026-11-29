@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { SeletorVagas } from "@/components/marcacao/SeletorVagas";
 import { CalendarCheck, CalendarX2, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -30,6 +31,8 @@ type Info = {
   utente: string;
   espaco: string;
   profissional: string;
+  pode_alterar?: boolean;
+  alterar_ate_h?: number;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,6 +46,39 @@ function ConfirmarPage() {
   const [aDesmarcar, setADesmarcar] = useState(r === "nao");
   const [aEnviar, setAEnviar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [aAlterar, setAAlterar] = useState(false);
+  const [nova, setNova] = useState("");
+  const [alterada, setAlterada] = useState(false);
+  const carregarVagas = useCallback(
+    async (de: string, ate: string) => {
+      const { data } = await supabase.rpc("vagas_por_token", {
+        p_token: token,
+        p_de: de,
+        p_ate: ate,
+      });
+      return ((data as unknown as string[]) ?? []).map(String);
+    },
+    [token],
+  );
+
+  async function alterar() {
+    if (!nova) return;
+    setAEnviar(true);
+    setErro(null);
+    const { data, error } = await supabase.rpc("reagendar_por_token", {
+      p_token: token,
+      p_inicio: nova,
+    });
+    setAEnviar(false);
+    if (error || !data) {
+      setNova("");
+      return setErro(/vaga/i.test(error?.message ?? "") ? tc.vagaOcupada : tc.erro);
+    }
+    setInfo(data as unknown as Info);
+    setAAlterar(false);
+    setAlterada(true);
+    setNova("");
+  }
 
   useEffect(() => {
     if (!UUID.test(token)) return setInfo(null);
@@ -103,7 +139,42 @@ function ConfirmarPage() {
               </div>
             </div>
 
-            {info.estado === "cancelada" ? (
+            {alterada && <Estado icone="ok" texto={tc.alterada} />}
+            {aAlterar ? (
+              <div className="mt-5">
+                <p className="text-sm font-medium text-foreground">{tc.escolherNova}</p>
+                <div className="mt-2">
+                  <SeletorVagas carregar={carregarVagas} escolhida={nova} onEscolher={setNova} />
+                </div>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    disabled={!nova || aEnviar}
+                    onClick={() => void alterar()}
+                    className="flex-1 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                  >
+                    {nova
+                      ? tc.mudarPara(
+                          new Date(nova).toLocaleString(local, {
+                            weekday: "short",
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }),
+                        )
+                      : tc.escolhaHora}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAAlterar(false)}
+                    className="flex-1 rounded-full border border-border px-4 py-2.5 text-sm text-foreground hover:bg-accent"
+                  >
+                    {tc.voltar}
+                  </button>
+                </div>
+              </div>
+            ) : info.estado === "cancelada" ? (
               <Estado
                 icone="x"
                 texto={info.confirmacao === "nao_vem" ? tc.desmarcada : tc.cancelada}
@@ -160,6 +231,24 @@ function ConfirmarPage() {
                   {tc.naoPosso}
                 </button>
               </div>
+            )}
+            {!aAlterar && !aDesmarcar && info.estado === "agendada" && !info.passou && (
+              <p className="mt-4 text-xs text-muted-foreground">
+                {info.pode_alterar ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErro(null);
+                      setAAlterar(true);
+                    }}
+                    className="underline hover:text-foreground"
+                  >
+                    {tc.alterar}
+                  </button>
+                ) : (
+                  tc.naoAltera(info.alterar_ate_h ?? 24)
+                )}
+              </p>
             )}
             {erro && (
               <p role="alert" className="mt-3 text-xs text-state-alert">

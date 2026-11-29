@@ -43,6 +43,7 @@ const ICONES: Record<string, typeof FileText> = {
   consulta_desmarcada: CalendarX2,
   utente_chegou: DoorOpen,
   marcacao_online: Globe,
+  consulta_alterada: CalendarClock,
 };
 
 function NotificacoesPage() {
@@ -71,7 +72,10 @@ function NotificacoesPage() {
       escolherEspaco(n.espaco_id);
     const d = (n.detalhe ?? {}) as { chat?: boolean };
     if (
-      (n.tipo === "consulta" || n.tipo === "consulta_por_fechar" || n.tipo === "utente_chegou") &&
+      (n.tipo === "consulta" ||
+        n.tipo === "consulta_por_fechar" ||
+        n.tipo === "utente_chegou" ||
+        n.tipo === "consulta_alterada") &&
       n.ref_id
     )
       navigate({ to: "/consulta/$eventoId", params: { eventoId: n.ref_id } });
@@ -117,6 +121,7 @@ function NotificacoesPage() {
       chat?: boolean;
       espera?: number;
       nome?: string;
+      de?: string;
       auto?: boolean;
     };
     const partes: (string | null | undefined)[] = [n.utente_id ? nomes.get(n.utente_id) : null];
@@ -137,6 +142,10 @@ function NotificacoesPage() {
         ),
       );
     if (n.tipo === "consulta_desmarcada" && d.espera) partes.push(tn.emEspera(d.espera));
+    if (n.tipo === "consulta_alterada") {
+      if (d.inicio) partes.push(dataHora(d.inicio, idioma));
+      if (d.de) partes.push(tn.alteradaDe(dataHora(d.de, idioma)));
+    }
     if (n.tipo === "marcacao_online") {
       if (d.nome) partes.push(d.nome);
       if (d.inicio) partes.push(dataHora(d.inicio, idioma));
