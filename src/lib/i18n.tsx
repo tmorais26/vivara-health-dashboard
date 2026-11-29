@@ -815,6 +815,9 @@ const pt = {
     aviso:
       "Este registo não é uma receita. As receitas são emitidas na PEM do SNS ou noutro software declarado conforme pela SPMS; registe aqui o número da receita.",
     prescreverPem: "Prescrever na PEM (SPMS)",
+    pemCopiado: (n: string) => `N.º de utente ${n} copiado: cole-o na pesquisa do doente na PEM. Depois de prescrever, registe aqui a medicação com o n.º da receita.`,
+    pemComSns: "Ao abrir a PEM, o n.º de utente do SNS é copiado para colar na pesquisa do doente.",
+    pemSemSns: "Dica: guarde o n.º de utente do SNS em «Editar dados» para o ter pronto ao abrir a PEM.",
     registar: "Registar medicação",
     editar: "Editar",
     ativa: "Medicação ativa",
@@ -2262,6 +2265,9 @@ const en: Dicionario = {
     aviso:
       "This record is not a prescription. Prescriptions are issued in the SNS PEM or other software declared conformant by SPMS; record the prescription number here.",
     prescreverPem: "Prescribe in PEM (SPMS)",
+    pemCopiado: (n: string) => `SNS number ${n} copied: paste it in PEM's patient search. After prescribing, record the medication here with the prescription number.`,
+    pemComSns: "When opening PEM, the patient's SNS number is copied so you can paste it in the patient search.",
+    pemSemSns: "Tip: save the SNS number in «Edit details» to have it ready when opening PEM.",
     registar: "Record medication",
     editar: "Edit",
     ativa: "Active medication",

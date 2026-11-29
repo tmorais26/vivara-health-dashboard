@@ -108,6 +108,7 @@ export function Medicacao({
     void carregar();
   }, [carregar]);
 
+  const [pemCopiado, setPemCopiado] = useState(false);
   const ativas = meds.filter((m) => m.estado === "ativa");
   const historico = meds.filter((m) => m.estado !== "ativa");
 
@@ -127,7 +128,20 @@ export function Medicacao({
       </p>
 
       <div className="flex flex-wrap gap-2">
-        <a href={URL_PEM_SPMS} target="_blank" rel="noopener noreferrer" className={botao}>
+        <a
+          href={URL_PEM_SPMS}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={botao}
+          onClick={() => {
+            // Abre a PEM e deixa o n.º de utente do SNS pronto a colar na pesquisa do doente.
+            if (utente.numero_sns) {
+              void navigator.clipboard?.writeText(utente.numero_sns).catch(() => undefined);
+              setPemCopiado(true);
+              setTimeout(() => setPemCopiado(false), 8000);
+            }
+          }}
+        >
           <ExternalLink className="h-3.5 w-3.5" />
           {tm.prescreverPem}
         </a>
@@ -140,6 +154,14 @@ export function Medicacao({
           {tm.registar}
         </button>
       </div>
+
+      <p className="text-[11px] text-muted-foreground">
+        {pemCopiado
+          ? tm.pemCopiado(utente.numero_sns ?? "")
+          : utente.numero_sns
+            ? tm.pemComSns
+            : tm.pemSemSns}
+      </p>
 
       <Alergias utente={utente} alergias={alergias} onMudou={carregar} />
 
