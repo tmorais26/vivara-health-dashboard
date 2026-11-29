@@ -30,6 +30,11 @@ import {
 import { gerarOrientacaoNutricional, getOrientacoesNutricionais, pedirValidacaoNutricional, type OrientacaoView, type OrientacoesState } from "@/lib/nutrition.functions";
 import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type MarkerReading, type NutritionProfile } from "@/lib/nutrition.rules";
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
+import { getMinhaClinica, entrarVideoconsulta, descarregarDocumentoClinico, guardarMeusDados } from "@/lib/clinic.functions";
+import {
+  demoClinica, splitConsultas, videoState, videoOpensAt, validateMeusDados, DOC_TIPO_LABEL, DEMO_DOC_BODY,
+  type MinhaClinica, type ConsultaView, type RequisicaoView, type DocumentoView, type MeusDados, type DadosErro,
+} from "@/lib/clinic";
 import "../app-v2.css";
 
 export const Route = createFileRoute("/app-v2")({
@@ -47,7 +52,8 @@ type RouteId =
   | "home" | "data" | "upload" | "messages" | "alerts"
   | "diary" | "consultas" | "profile" | "marker" | "summary" | "schedule" | "devices" | "assistente"
   | "recomendar" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
-  | "sintomas" | "nutricao" | "registos" | "documento" | "guardadas" | "calendario" | "condicoes";
+  | "sintomas" | "nutricao" | "registos" | "documento" | "guardadas" | "calendario" | "condicoes"
+  | "exames" | "documentos" | "meusdados";
 
 type NavRoute =
   | RouteId
@@ -838,19 +844,7 @@ function HomeScreenV2() {
 
         <PlanoHoje />
 
-        <section className="rv-section">
-          <div className="rv-next" onClick={() => go("consultas")} style={{cursor: "pointer"}}>
-            <div className="rv-next-when">
-              <div className="rv-next-when-day">12</div>
-              <div className="rv-next-when-month">Mai</div>
-            </div>
-            <div className="rv-next-meta">
-              <div className="rv-next-eyebrow">{t("home.nextEyebrow")}</div>
-              <div className="rv-next-name">{t("home.nextName")}</div>
-              <div className="rv-next-sub">{t("home.nextSub")}</div>
-            </div>
-          </div>
-        </section>
+        <HomeNextConsulta />
 
         <section className="rv-section">
           <div className="rv-diary-prompt" onClick={() => go("diary")}>
@@ -3681,79 +3675,479 @@ function DiarioScreen() {
   );
 }
 
-// ─── Consultas ───────────────────────────────────────
+// ─── A minha clínica: consultas, exames, documentos e dados ──
+// Vem do portal (com a conta real) ou de dados fictícios (demonstração).
+let demoClinicaCache: MinhaClinica | null = null;
+const getDemoClinica = () => (demoClinicaCache ??= demoClinica());
+
+function useMinhaClinica() {
+  const { mode } = useAccount();
+  const fetchClinica = useServerFn(getMinhaClinica);
+  const [data, setData] = useState<MinhaClinica | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    if (mode !== "real") { setData(getDemoClinica()); setStatus("ready"); return; }
+    setStatus("loading");
+    fetchClinica().then((d) => { if (alive) { setData(d); setStatus("ready"); } }).catch(() => { if (alive) setStatus("error"); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, attempt]);
+  return { data, status, retry: () => setAttempt((n) => n + 1), setData };
+}
+
+/** Relógio que avança a cada 20 s (para o botão da videoconsulta abrir sozinho). */
+function useNow(ms = 20_000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), ms); return () => clearInterval(t); }, [ms]);
+  return now;
+}
+
+const LISBON = "Europe/Lisbon";
+const fmtClock = (iso: string | Date, lang: Lang) =>
+  new Intl.DateTimeFormat(lang === "pt" ? "pt-PT" : "en-GB", { timeZone: LISBON, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const lisbonKey = (iso: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: LISBON }).format(new Date(iso));
+const fmtDayLisbon = (iso: string, lang: Lang, withYear = false) => fmtDay(lisbonKey(iso), lang, withYear);
+const dayParts = (iso: string, lang: Lang) => {
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat("pt-PT", { timeZone: LISBON, day: "numeric" }).format(d);
+  const month = new Intl.DateTimeFormat(lang === "pt" ? "pt-PT" : "en-GB", { timeZone: LISBON, month: "short" }).format(d).replace(/\./g, "");
+  return { day, month };
+};
+const isTodayLisbon = (iso: string, now: Date) => {
+  return lisbonKey(iso) === lisbonKey(now);
+};
+
+function ClinicState({ status, retry, what }: { status: "loading" | "error"; retry: () => void; what: string }) {
+  const { L } = useLang();
+  if (status === "loading") return <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A carregar…", "Loading…")}</span></div>;
+  return (
+    <div className="rv-ref-state" role="alert">
+      <span>{L(`Não foi possível carregar ${what}.`, `We couldn't load ${what}.`)}</span>
+      <button type="button" className="rv-device-btn" data-tone="primary" onClick={retry}>{L("Tentar de novo", "Try again")}</button>
+    </div>
+  );
+}
+
+function NotLinkedNote() {
+  const { L } = useLang();
+  return (
+    <div className="rv-src-note" style={{margin: "0 20px 14px"}}>
+      {L("A sua conta ainda não está ligada a uma clínica. Quando o seu médico o convidar pelo portal da Vivara, as consultas, os exames e os documentos aparecem aqui.",
+         "Your account isn't linked to a clinic yet. When your doctor invites you through the Vivara portal, your appointments, tests and documents will appear here.")}
+    </div>
+  );
+}
+
+const consultaTitle = (c: ConsultaView, L: (pt: string, en: string) => string) =>
+  c.titulo || (c.tipo === "video" ? L("Videoconsulta", "Video appointment") : L("Consulta", "Appointment"));
+
+function VideoJoinButton({ c, compact = false }: { c: ConsultaView; compact?: boolean }) {
+  const { L, lang } = useLang();
+  const { showToast } = useNav();
+  const { mode } = useAccount();
+  const enter = useServerFn(entrarVideoconsulta);
+  const now = useNow();
+  const [busy, setBusy] = useState(false);
+  if (c.tipo !== "video") return null;
+  const st = videoState(c.inicio, c.duracaoMin, now);
+  if (st === "terminada") return null;
+
+  const join = async () => {
+    if (mode !== "real") { showToast(L("Na demonstração a videochamada não abre", "On the demo the video call doesn't open")); return; }
+    // Abre a janela já (no clique), senão o browser bloqueia; o link chega a seguir.
+    const w = window.open("", "_blank");
+    setBusy(true);
+    try {
+      const r = await enter({ data: { id: c.id } });
+      if (r.result === "ok") {
+        if (w) { w.opener = null; w.location.href = r.url; } else window.location.href = r.url;
+        return;
+      }
+      w?.close();
+      showToast(r.result === "cedo" ? L("Ainda não é a hora da consulta", "It's not time for the appointment yet")
+        : r.result === "terminada" ? L("Esta consulta já terminou", "This appointment has ended")
+        : r.result === "sem_link" ? L("A clínica ainda não adicionou o link da videochamada", "The clinic hasn't added the video link yet")
+        : L("Não encontrámos esta consulta", "We couldn't find this appointment"));
+    } catch {
+      w?.close();
+      showToast(L("Não foi possível entrar. Tente de novo.", "Couldn't join. Please try again."));
+    } finally { setBusy(false); }
+  };
+
+  const open = st === "aberta";
+  const hint = !c.temVideo
+    ? L("A clínica ainda não adicionou o link. Se for a hora e não abrir, contacte a clínica.", "The clinic hasn't added the link yet. If it's time and it won't open, contact the clinic.")
+    : !open ? L(`Disponível a partir das ${fmtClock(videoOpensAt(c.inicio), lang)}${isTodayLisbon(c.inicio, now) ? "" : ` de ${fmtDayLisbon(c.inicio, lang)}`}`,
+                `Available from ${fmtClock(videoOpensAt(c.inicio), lang)}${isTodayLisbon(c.inicio, now) ? "" : ` on ${fmtDayLisbon(c.inicio, lang)}`}`)
+    : null;
+  return (
+    <div className="rv-video-join" data-compact={compact}>
+      <button type="button" className="rv-video-btn" data-open={open && c.temVideo} disabled={!open || !c.temVideo || busy}
+        onClick={(e) => { e.stopPropagation(); join(); }} aria-describedby={hint ? `vh-${c.id}` : undefined}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="2" stroke="currentColor" strokeWidth="1.4" fill="none"/><path d="M10.5 7 L14.5 4.8 V11.2 L10.5 9" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinejoin="round"/></svg>
+        {busy ? L("A abrir…", "Opening…") : L("Entrar na videoconsulta", "Join video appointment")}
+      </button>
+      {hint && <div id={`vh-${c.id}`} className="rv-field-hint">{hint}</div>}
+    </div>
+  );
+}
+
+function UpcomingConsultaCard({ c }: { c: ConsultaView }) {
+  const { L, lang } = useLang();
+  const { day, month } = dayParts(c.inicio, lang);
+  const kind = c.tipo === "video" ? L("Videoconsulta", "Video") : L("Presencial", "In person");
+  return (
+    <div className="rv-upcoming-card" style={{marginBottom: 12}}>
+      <div className="rv-upcoming-head" style={c.tipo === "video" ? undefined : {borderBottom: "none", paddingBottom: 0, marginBottom: 0}}>
+        <div className="rv-upcoming-date">
+          <div className="rv-upcoming-day">{day}</div>
+          <div className="rv-upcoming-month">{month}</div>
+        </div>
+        <div className="rv-upcoming-meta">
+          <div className="rv-upcoming-title">{consultaTitle(c, L)}</div>
+          <div className="rv-upcoming-when">{fmtClock(c.inicio, lang)} · {c.duracaoMin} min · {kind}{c.clinica ? ` · ${c.clinica}` : ""}</div>
+          <div className="rv-upcoming-who">{apptByLabel(L)}{c.profissional ? ` · ${c.profissional}` : ""}</div>
+        </div>
+      </div>
+      <VideoJoinButton c={c} />
+    </div>
+  );
+}
+
 function ConsultasScreen() {
   const { go } = useNav();
-  const { L } = useLang();
-  const past = [
-    { date: L("22 abr 2026", "22 Apr 2026"), label: L("Revisão trimestral", "Quarterly review"),    duration: "45 min", who: L("Equipa clínica", "Clinical team"), changes: 3 },
-    { date: L("03 fev 2026", "03 Feb 2026"), label: L("Revisão de resultados", "Results review"),    duration: "30 min", who: L("Equipa clínica", "Clinical team"), changes: 1 },
-    { date: L("10 dez 2025", "10 Dec 2025"), label: L("Primeira consulta", "First appointment"),     duration: "75 min", who: L("Equipa clínica", "Clinical team"), changes: 4 },
-  ];
+  const { L, lang } = useLang();
+  const { mode } = useAccount();
+  const { data, status, retry } = useMinhaClinica();
+  const now = useNow(60_000);
+  const { upcoming, past } = data ? splitConsultas(data.consultas, now) : { upcoming: [], past: [] };
   return (
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("home")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => go("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Consultas", "Appointments")}</div>
         <button className="rv-header-btn" onClick={() => go("calendario")} aria-label={L("Abrir calendário", "Open calendar")}>{CalIcon}</button>
       </header>
 
       <div className="rv-body">
-        <div className="rv-section-head" style={{margin: "0 20px 8px"}}><h3>{L("Próxima", "Next")}</h3></div>
-        <div className="rv-upcoming-card">
-          <div className="rv-upcoming-head">
-            <div className="rv-upcoming-date">
-              <div className="rv-upcoming-day">12</div>
-              <div className="rv-upcoming-month">{L("Mai", "May")}</div>
-            </div>
-            <div className="rv-upcoming-meta">
-              <div className="rv-upcoming-title">{L("Discussão sobre TRH personalizada", "Personalised HRT discussion")}</div>
-              <div className="rv-upcoming-when">{L("14:30 · Clínica Lumiar · 45 min", "14:30 · Lumiar Clinic · 45 min")}</div>
-              <div className="rv-upcoming-who">{L("Marcada pelo médico · Clínica Lumiar", "Booked by the doctor · Lumiar Clinic")}</div>
-            </div>
-          </div>
-          <div className="rv-upcoming-prep">
-            <div className="rv-upcoming-prep-head">{L("Antes da consulta", "Before the appointment")}</div>
-            <div className="rv-upcoming-prep-row" data-done="true">
-              <span className="rv-upcoming-check">✓</span>
-              <span>{L("Plano de hoje (12 dias seguidos)", "Today's plan (12-day streak)")}</span>
-            </div>
-            <div className="rv-upcoming-prep-row" data-done="false">
-              <span className="rv-upcoming-check"/>
-              <span>{L("Reanalisar Estradiol", "Re-test Estradiol")}</span>
-              <span className="rv-upcoming-prep-cta" style={{color: "var(--fg-50)", cursor: "default"}}>{L("até 10 mai", "by 10 May")}</span>
-            </div>
-            <div className="rv-upcoming-prep-row" data-done="false">
-              <span className="rv-upcoming-check"/>
-              <span>{L("Registar diário (3 das últimas 7 noites)", "Log diary (3 of last 7 nights)")}</span>
-              <span className="rv-upcoming-prep-cta" onClick={() => go("diary")}>{L("Abrir", "Open")}</span>
-            </div>
-          </div>
-        </div>
+        {status !== "ready" && <ClinicState status={status} retry={retry} what={L("as suas consultas", "your appointments")} />}
+        {status === "ready" && data && !data.ligado && <NotLinkedNote />}
+        {status === "ready" && data && data.ligado && (
+          <>
+            <div className="rv-section-head" style={{margin: "0 20px 8px"}}><h3>{L("Próximas", "Upcoming")}</h3></div>
+            {upcoming.length === 0
+              ? <div className="rv-src-note" style={{margin: "0 20px 14px"}}>{L("Não tem consultas marcadas. As consultas são marcadas pela clínica e aparecem aqui.", "You have no appointments booked. Appointments are booked by the clinic and appear here.")}</div>
+              : upcoming.map((c) => <UpcomingConsultaCard key={c.id} c={c} />)}
 
-        <div className="rv-section-head" style={{margin: "16px 20px 8px"}}>
-          <h3>{L("Anteriores", "Past")}</h3>
+            <div className="rv-list" style={{marginTop: 6}}>
+              <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("exames"); }}>
+                <div className="rv-list-icon">{Icon.flask}</div>
+                <div className="rv-list-text"><span className="rv-list-name">{L("Exames pedidos", "Requested tests")}</span><span className="rv-list-sub">{L("O que tem de fazer e a requisição em PDF", "What to do and the request form as PDF")}</span></div>
+                <span className="rv-chev">{Icon.chev}</span>
+              </a>
+              <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("documentos"); }}>
+                <div className="rv-list-icon">{Icon.doc}</div>
+                <div className="rv-list-text"><span className="rv-list-name">{L("Documentos", "Documents")}</span><span className="rv-list-sub">{L("Declarações de presença e atestados", "Attendance statements and certificates")}</span></div>
+                <span className="rv-chev">{Icon.chev}</span>
+              </a>
+            </div>
 
-        </div>
-        {past.map((c, i) => (
-          <div key={i} className="rv-past-row" onClick={() => i === 0 ? go("summary") : undefined} style={{cursor: "pointer"}}>
-            <div className="rv-past-date">
-              <div className="rv-past-day rv-mono">{c.date.split(" ")[0]}</div>
-              <div className="rv-past-month">{c.date.split(" ")[1]} {c.date.split(" ")[2]}</div>
-            </div>
-            <div className="rv-past-meta">
-              <div className="rv-past-label">{c.label}</div>
-              <div className="rv-past-sub">{c.who} · {c.duration} · {c.changes} {L("alterações no plano", "plan changes")}</div>
-            </div>
-            <div className="rv-chev">{Icon.chev}</div>
-          </div>
-        ))}
+            {past.length > 0 && <div className="rv-section-head" style={{margin: "16px 20px 8px"}}><h3>{L("Anteriores", "Past")}</h3></div>}
+            {past.map((c, i) => {
+              const { day, month } = dayParts(c.inicio, lang);
+              const toSummary = mode !== "real" && i === 0;
+              return (
+                <div key={c.id} className="rv-past-row" onClick={toSummary ? () => go("summary") : undefined} style={{cursor: toSummary ? "pointer" : "default"}}>
+                  <div className="rv-past-date">
+                    <div className="rv-past-day rv-mono">{day}</div>
+                    <div className="rv-past-month">{month} {new Date(c.inicio).getFullYear()}</div>
+                  </div>
+                  <div className="rv-past-meta">
+                    <div className="rv-past-label">{consultaTitle(c, L)}</div>
+                    <div className="rv-past-sub">
+                      {[c.profissional, `${c.duracaoMin} min`, c.tipo === "video" ? L("Videoconsulta", "Video") : null,
+                        c.estado === "falta" ? L("Faltou", "Missed") : null].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                  {toSummary && <div className="rv-chev">{Icon.chev}</div>}
+                </div>
+              );
+            })}
+            {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: consultas fictícias.", "Demo account: fictitious appointments.")}</p>}
+          </>
+        )}
         <div style={{height: 100}}/>
       </div>
 
       <TabBar active="home" />
     </div>
+  );
+}
+
+/** Cartão da próxima consulta no Início (com o botão da videoconsulta, se for o caso). */
+function HomeNextConsulta() {
+  const { go } = useNav();
+  const { L, lang, t } = useLang();
+  const { data, status } = useMinhaClinica();
+  const now = useNow();
+  if (status !== "ready" || !data?.ligado) return null;
+  const next = splitConsultas(data.consultas, now).upcoming[0];
+  if (!next) return null;
+  const { day, month } = dayParts(next.inicio, lang);
+  const kind = next.tipo === "video" ? L("Videoconsulta", "Video") : L("Presencial", "In person");
+  return (
+    <section className="rv-section">
+      <div className="rv-next" onClick={() => go("consultas")} style={{cursor: "pointer", flexWrap: "wrap"}}>
+        <div className="rv-next-when">
+          <div className="rv-next-when-day">{day}</div>
+          <div className="rv-next-when-month">{month}</div>
+        </div>
+        <div className="rv-next-meta">
+          <div className="rv-next-eyebrow">{t("home.nextEyebrow")}</div>
+          <div className="rv-next-name">{consultaTitle(next, L)}</div>
+          <div className="rv-next-sub">{fmtClock(next.inicio, lang)} · {kind}{next.profissional ? ` · ${next.profissional}` : ""}</div>
+        </div>
+        {next.tipo === "video" && videoState(next.inicio, next.duracaoMin, now) === "aberta" && (
+          <div style={{flexBasis: "100%"}}><VideoJoinButton c={next} compact /></div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// Descarregar um PDF (vindo do servidor em base64, ou gerado aqui na demonstração).
+function savePdfBytes(bytes: Uint8Array, filename: string) {
+  const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+const b64ToBytes = (b64: string) => { const s = atob(b64); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
+
+const DEMO_CAB = { nome: "Dra. Inês Carvalho", funcao: "Médica", cedula: "00000", espaco: "Clínica Lumiar", local: "Lisboa" };
+
+function useDownloadClinicDoc() {
+  const { mode } = useAccount();
+  const { showToast } = useNav();
+  const { L } = useLang();
+  const download = useServerFn(descarregarDocumentoClinico);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const run = async (kind: "requisicao" | "documento", id: string, demo?: () => Promise<{ bytes: Uint8Array; filename: string }>) => {
+    setBusyId(id);
+    try {
+      if (mode !== "real" && demo) { const r = await demo(); savePdfBytes(r.bytes, r.filename); return; }
+      const r = await download({ data: { kind, id } });
+      if (!r.ok) { showToast(L("Não encontrámos este documento", "We couldn't find this document")); return; }
+      savePdfBytes(b64ToBytes(r.base64), r.filename);
+    } catch {
+      showToast(L("Não foi possível descarregar. Tente de novo.", "Couldn't download. Please try again."));
+    } finally { setBusyId(null); }
+  };
+  return { run, busyId };
+}
+
+function ExamesScreen() {
+  const { go } = useNav();
+  const { L, lang } = useLang();
+  const { mode } = useAccount();
+  const { data, status, retry } = useMinhaClinica();
+  const { run, busyId } = useDownloadClinicDoc();
+  const day = (iso: string) => fmtDay(iso.slice(0, 10), lang, true);
+  const pend = data?.exames.filter((e) => e.estado === "pendente") ?? [];
+  const done = data?.exames.filter((e) => e.estado === "recebido") ?? [];
+
+  const demoReq = (q: RequisicaoView) => async () => {
+    const { buildClinicPdf } = await import("@/lib/clinic.pdf");
+    const bytes = await buildClinicPdf({ kind: "requisicao", cabecalho: DEMO_CAB, utente: { nome: "Maria Antunes" }, entidade: q.entidade,
+      numeroBeneficiario: null, exames: q.exames, informacaoClinica: null, urgente: q.urgente, emitidaEm: q.emitidaEm, demo: true });
+    return { bytes, filename: `requisicao-${q.emitidaEm.slice(0, 10)}.pdf` };
+  };
+
+  return (
+    <SubScreen title={L("Exames pedidos", "Requested tests")} onBack={() => go("consultas")}>
+      {status !== "ready" && <ClinicState status={status} retry={retry} what={L("os seus exames", "your tests")} />}
+      {status === "ready" && data && !data.ligado && <NotLinkedNote />}
+      {status === "ready" && data?.ligado && (
+        <>
+          <div className="rv-sub-section-head" style={{marginTop: 4}}>{L("Por fazer", "To do")}</div>
+          {pend.length === 0
+            ? <div className="rv-src-note" style={{margin: "0 20px 14px"}}>{L("Não tem exames por fazer.", "You have no tests to do.")}</div>
+            : (
+              <ul className="rv-ref-list">
+                {pend.map((e) => (
+                  <li key={e.id} className="rv-ref-row">
+                    <span>{e.descricao}</span>
+                    <span className="rv-ref-when">{e.prazo ? L(`Fazer até ${day(e.prazo)}`, `Do by ${day(e.prazo)}`) : L(`Pedido a ${day(e.pedidoEm)}`, `Requested ${day(e.pedidoEm)}`)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+          <div className="rv-sub-section-head">{L("Requisições", "Request forms")}</div>
+          {data.requisicoes.length === 0
+            ? <div className="rv-src-note" style={{margin: "0 20px 14px"}}>{L("Ainda não há requisições.", "No request forms yet.")}</div>
+            : data.requisicoes.map((q) => (
+              <div key={q.id} className="rv-clinic-doc">
+                <div className="rv-clinic-doc-head">
+                  <div>
+                    <div className="rv-clinic-doc-title">{L("Requisição de exames", "Test request form")}{q.urgente && <span className="rv-clinic-badge">{L("Urgente", "Urgent")}</span>}</div>
+                    <div className="rv-clinic-doc-sub">{[fmtDayLisbon(q.emitidaEm, lang, true), q.profissional, q.entidade].filter(Boolean).join(" · ")}</div>
+                  </div>
+                </div>
+                <ul className="rv-clinic-doc-items">{q.exames.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                <button type="button" className="rv-device-btn" data-tone="primary" disabled={busyId === q.id}
+                  onClick={() => run("requisicao", q.id, demoReq(q))}>
+                  {busyId === q.id ? L("A preparar…", "Preparing…") : L("Descarregar PDF", "Download PDF")}
+                </button>
+              </div>
+            ))}
+          <div className="rv-src-note" style={{margin: "4px 20px 14px"}}>
+            {L("Leve a requisição ao laboratório, impressa ou no telemóvel. Quando tiver o resultado, pode carregá-lo na app.", "Take the request form to the lab, printed or on your phone. Once you have the result, you can upload it in the app.")}
+            <button type="button" className="rv-link-btn" style={{marginLeft: 6}} onClick={() => go("upload")}>{L("Carregar análise", "Upload lab")}</button>
+          </div>
+
+          {done.length > 0 && (
+            <>
+              <div className="rv-sub-section-head">{L("Já feitos", "Done")}</div>
+              <ul className="rv-ref-list">
+                {done.map((e) => (
+                  <li key={e.id} className="rv-ref-row"><span>{e.descricao}</span><span className="rv-ref-when">{L("Resultado recebido", "Result received")}</span></li>
+                ))}
+              </ul>
+            </>
+          )}
+          {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: o PDF é fictício e não tem validade.", "Demo account: the PDF is fictitious and not valid.")}</p>}
+        </>
+      )}
+    </SubScreen>
+  );
+}
+
+function DocumentosClinicaScreen() {
+  const { go } = useNav();
+  const { L, lang } = useLang();
+  const { mode } = useAccount();
+  const { data, status, retry } = useMinhaClinica();
+  const { run, busyId } = useDownloadClinicDoc();
+
+  const demoDoc = (d: DocumentoView) => async () => {
+    const { buildClinicPdf } = await import("@/lib/clinic.pdf");
+    const bytes = await buildClinicPdf({ kind: "documento", cabecalho: DEMO_CAB, titulo: d.titulo, corpo: DEMO_DOC_BODY[d.id] ?? "", emitidoEm: d.emitidoEm, demo: true });
+    return { bytes, filename: `${d.tipo}-${d.emitidoEm.slice(0, 10)}.pdf` };
+  };
+
+  return (
+    <SubScreen title={L("Documentos", "Documents")} onBack={() => go("consultas")}>
+      {status !== "ready" && <ClinicState status={status} retry={retry} what={L("os seus documentos", "your documents")} />}
+      {status === "ready" && data && !data.ligado && <NotLinkedNote />}
+      {status === "ready" && data?.ligado && (
+        <>
+          <div className="rv-src-note" style={{margin: "4px 20px 14px"}}>
+            {L("Declarações de presença e atestados emitidos pelo seu médico. Pode descarregá-los quando precisar, por exemplo para o trabalho.",
+               "Attendance statements and certificates issued by your doctor. Download them whenever you need, for example for work.")}
+          </div>
+          {data.documentos.length === 0
+            ? <div className="rv-src-note" style={{margin: "0 20px 14px"}}>{L("Ainda não há documentos.", "No documents yet.")}</div>
+            : data.documentos.map((d) => (
+              <div key={d.id} className="rv-clinic-doc">
+                <div className="rv-clinic-doc-head">
+                  <div>
+                    <div className="rv-clinic-doc-eyebrow">{DOC_TIPO_LABEL[d.tipo]?.[lang] ?? d.tipo}</div>
+                    <div className="rv-clinic-doc-title">{d.titulo}</div>
+                    <div className="rv-clinic-doc-sub">{[fmtDayLisbon(d.emitidoEm, lang, true), d.profissional].filter(Boolean).join(" · ")}</div>
+                  </div>
+                </div>
+                <button type="button" className="rv-device-btn" data-tone="primary" disabled={busyId === d.id}
+                  onClick={() => run("documento", d.id, demoDoc(d))}>
+                  {busyId === d.id ? L("A preparar…", "Preparing…") : L("Descarregar PDF", "Download PDF")}
+                </button>
+              </div>
+            ))}
+          {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: documentos fictícios, sem validade.", "Demo account: fictitious documents, not valid.")}</p>}
+        </>
+      )}
+    </SubScreen>
+  );
+}
+
+function MeusDadosScreen() {
+  const { go, showToast } = useNav();
+  const { L } = useLang();
+  const { mode } = useAccount();
+  const { data, status, retry, setData } = useMinhaClinica();
+  const save = useServerFn(guardarMeusDados);
+  const [form, setForm] = useState<MeusDados | null>(null);
+  const [erros, setErros] = useState<DadosErro>({});
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (data && !form) setForm({ ...data.dados }); }, [data, form]);
+
+  const errText = (k: keyof MeusDados) => {
+    const e = erros[k];
+    if (!e) return null;
+    if (e === "nif") return L("Este NIF não é válido. Confirme os 9 dígitos.", "This tax number isn't valid. Check the 9 digits.");
+    if (e === "sns") return L("O n.º de utente do SNS tem 9 dígitos.", "The SNS number has 9 digits.");
+    return L("Texto demasiado longo.", "Text too long.");
+  };
+  const field = (k: keyof MeusDados, label: string, opts: { hint?: string; numeric?: boolean; max: number; auto?: string }) => (
+    <div className="rv-field">
+      <label className="rv-field-label" htmlFor={`md-${k}`}>{label}</label>
+      <input id={`md-${k}`} className="rv-field-input" value={form?.[k] ?? ""} maxLength={opts.max}
+        inputMode={opts.numeric ? "numeric" : undefined} autoComplete={opts.auto ?? "off"}
+        aria-invalid={!!erros[k]} aria-describedby={`md-${k}-h${erros[k] ? ` md-${k}-e` : ""}`}
+        onChange={(e) => { const v = e.target.value; setForm((f) => f && { ...f, [k]: v }); if (erros[k]) setErros((x) => ({ ...x, [k]: undefined })); }} />
+      {opts.hint && <div id={`md-${k}-h`} className="rv-field-hint">{opts.hint}</div>}
+      {errText(k) && <div id={`md-${k}-e`} className="rv-field-error" role="alert">{errText(k)}</div>}
+    </div>
+  );
+
+  const submit = async (e: { preventDefault: () => void }) => {
+    e.preventDefault();
+    if (!form) return;
+    const v = validateMeusDados(form);
+    if (!v.ok) { setErros(v.erros); return; }
+    setErros({});
+    if (mode !== "real") { showToast(L("Na conta de demonstração isto não é gravado", "Not saved on the demo account")); return; }
+    setBusy(true);
+    try {
+      const r = await save({ data: v.dados });
+      if (r.ok) {
+        setForm(v.dados);
+        setData((d) => d && { ...d, dados: v.dados });
+        showToast(L("Dados guardados", "Details saved"));
+      } else if (r.erros) setErros(r.erros);
+      else showToast(r.error === "sem_ficha" ? L("A sua conta ainda não está ligada a uma clínica", "Your account isn't linked to a clinic yet") : L("Não foi possível guardar. Tente de novo.", "Couldn't save. Please try again."));
+    } catch { showToast(L("Não foi possível guardar. Tente de novo.", "Couldn't save. Please try again.")); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <SubScreen title={L("Os meus dados", "My details")} onBack={() => go("profile")}>
+      {status !== "ready" && <ClinicState status={status} retry={retry} what={L("os seus dados", "your details")} />}
+      {status === "ready" && data && !data.ligado && <NotLinkedNote />}
+      {status === "ready" && data?.ligado && form && (
+        <form onSubmit={submit} noValidate>
+          <div className="rv-src-note" style={{margin: "4px 20px 16px"}}>
+            {L(`Estes dados vão para a sua ficha na clínica${data.clinicas.length ? ` (${data.clinicas.join(", ")})` : ""}, para faturas, requisições e o seu seguro. Só a clínica que o acompanha os vê. Todos são opcionais.`,
+               `These details go to your record${data.clinicas.length ? ` at ${data.clinicas.join(", ")}` : " at the clinic"}, for invoices, request forms and your insurance. Only the clinic that follows you sees them. All are optional.`)}
+          </div>
+          {field("nif", L("NIF", "Tax number (NIF)"), { numeric: true, max: 11, hint: L("Para as faturas. 9 dígitos.", "For invoices. 9 digits.") })}
+          {field("numeroSns", L("N.º de utente do SNS", "SNS number"), { numeric: true, max: 11, hint: L("Está no Cartão de Cidadão (verso). 9 dígitos.", "On the back of your Citizen Card. 9 digits.") })}
+          {field("seguro", L("Seguro ou subsistema", "Insurance or health scheme"), { max: 120, hint: L("Ex.: Médis, Multicare, ADSE. Deixe vazio se não tiver.", "E.g. Médis, Multicare, ADSE. Leave empty if you have none.") })}
+          {field("numeroBeneficiario", L("N.º de beneficiário / apólice", "Member / policy number"), { max: 40, hint: L("O número do cartão do seguro.", "The number on your insurance card.") })}
+          <div style={{margin: "6px 20px 0"}}>
+            <button type="submit" className="rv-device-btn" data-tone="primary" disabled={busy} style={{width: "100%", minHeight: 44, fontSize: 14, fontWeight: 600}}>
+              {busy ? L("A guardar…", "Saving…") : L("Guardar", "Save")}
+            </button>
+          </div>
+          {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: nada é gravado.", "Demo account: nothing is saved.")}</p>}
+        </form>
+      )}
+    </SubScreen>
   );
 }
 
@@ -3944,6 +4338,30 @@ function PerfilScreen() {
           <div className="rv-goal" data-tone="watch"><span className="rv-goal-name">ApoB &lt; 80 mg/dL</span><span className="rv-goal-state">102 → {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "30%"}}/></div></div>
           <div className="rv-goal"><span className="rv-goal-name">Vit. D &gt; 50 ng/mL</span><span className="rv-goal-state">52 ✓</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "100%"}}/></div></div>
           <div className="rv-goal"><span className="rv-goal-name">{L("Sono profundo","Deep sleep")} ≥ 70 min</span><span className="rv-goal-state">68 ≈ {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "92%"}}/></div></div>
+        </div>
+
+        <div className="rv-section-head" style={{margin: "0 20px 10px"}}><h3>{L("A minha clínica","My clinic")}</h3></div>
+        <div className="rv-list">
+          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("consultas"); }}>
+            <div className="rv-list-icon">{Icon.cal}</div>
+            <div className="rv-list-text"><span className="rv-list-name">{L("Consultas","Appointments")}</span><span className="rv-list-sub">{L("Próximas e videoconsulta","Upcoming and video calls")}</span></div>
+            <span className="rv-chev">{Icon.chev}</span>
+          </a>
+          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("exames"); }}>
+            <div className="rv-list-icon">{Icon.flask}</div>
+            <div className="rv-list-text"><span className="rv-list-name">{L("Exames pedidos","Requested tests")}</span><span className="rv-list-sub">{L("Requisições em PDF","Request forms as PDF")}</span></div>
+            <span className="rv-chev">{Icon.chev}</span>
+          </a>
+          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("documentos"); }}>
+            <div className="rv-list-icon">{Icon.doc}</div>
+            <div className="rv-list-text"><span className="rv-list-name">{L("Documentos","Documents")}</span><span className="rv-list-sub">{L("Declarações e atestados","Statements and certificates")}</span></div>
+            <span className="rv-chev">{Icon.chev}</span>
+          </a>
+          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("meusdados"); }}>
+            <div className="rv-list-icon">{Icon.profile}</div>
+            <div className="rv-list-text"><span className="rv-list-name">{L("Os meus dados","My details")}</span><span className="rv-list-sub">{L("NIF, SNS e seguro","Tax number, SNS and insurance")}</span></div>
+            <span className="rv-chev">{Icon.chev}</span>
+          </a>
         </div>
 
         <div className="rv-section-head" style={{margin: "0 20px 10px"}}><h3>{t("profile.integrations")}</h3></div>
@@ -5291,6 +5709,9 @@ function renderScreen(route: NavRoute): ReactNode {
     case "recomendar":   return <RecomendarMedicoScreen />;
     case "subscricao":   return <SubscricaoScreen />;
     case "orientacao":   return <OrientacaoNutricionalScreen />;
+    case "exames":       return <ExamesScreen />;
+    case "documentos":   return <DocumentosClinicaScreen />;
+    case "meusdados":    return <MeusDadosScreen />;
     default:          return <HomeScreenV2 />;
   }
 }

@@ -26,6 +26,8 @@ const nutri = await bundle("src/lib/nutrition.rules.ts", "nutrition.mjs");
 const { DEMO_GUIDANCE } = await bundle("src/lib/nutrition.demo.ts", "nutrition-demo.mjs");
 const { validateGenInput } = await bundle("src/lib/nutrition.input.ts", "nutrition-input.mjs");
 const { SIGNUP_CHECKBOXES, DOC_VERSIONS } = await bundle("src/lib/consent.config.ts", "consent-config.mjs");
+const clinic = await bundle("src/lib/clinic.ts", "clinic.mjs");
+const clinicPdf = await bundle("src/lib/clinic.pdf.ts", "clinic-pdf.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -354,6 +356,58 @@ test("pedido vindo do telemóvel: descarta lixo e limita tamanhos", () => {
   });
   assert.equal(v.markers.length, 1); assert.deepEqual(v.conditions, ["Rinite"]);
   assert.equal(v.pregnantOrBreastfeeding, false); assert.equal(v.profile.age, null); assert.equal(v.profile.sex, null); assert.equal(v.lang, "pt");
+});
+
+console.log("A minha clínica");
+test("NIF: dígito de controlo", () => {
+  assert.equal(clinic.isValidNif("123456789"), true);
+  assert.equal(clinic.isValidNif("123 456 789"), true);
+  assert.equal(clinic.isValidNif("123456780"), false);
+  assert.equal(clinic.isValidNif("12345678"), false);
+  assert.equal(clinic.isValidNif("504426290"), true);
+});
+test("dados: campos vazios aceites, NIF e SNS inválidos recusados, normaliza espaços", () => {
+  const ok = clinic.validateMeusDados({ nif: " 123 456 789 ", numeroSns: "", seguro: "  Médis  ", numeroBeneficiario: "" });
+  assert.equal(ok.ok, true); assert.equal(ok.dados.nif, "123456789"); assert.equal(ok.dados.seguro, "Médis");
+  const bad = clinic.validateMeusDados({ nif: "111111111", numeroSns: "12345", seguro: "x".repeat(121) });
+  assert.equal(bad.ok, false); assert.equal(bad.erros.nif, "nif"); assert.equal(bad.erros.numeroSns, "sns"); assert.equal(bad.erros.seguro, "longo");
+  assert.equal(clinic.validateMeusDados(null).ok, true);
+});
+test("videoconsulta: abre 10 min antes e fecha 30 min depois do fim", () => {
+  const start = "2026-12-01T14:30:00Z";
+  const at = (iso) => clinic.videoState(start, 30, new Date(iso));
+  assert.equal(at("2026-12-01T14:19:00Z"), "cedo");
+  assert.equal(at("2026-12-01T14:20:00Z"), "aberta");
+  assert.equal(at("2026-12-01T15:30:00Z"), "aberta");
+  assert.equal(at("2026-12-01T15:31:00Z"), "terminada");
+});
+test("videoconsulta: só links https sem espaços", () => {
+  assert.equal(clinic.safeVideoLink("https://meet.example.com/abc"), "https://meet.example.com/abc");
+  assert.equal(clinic.safeVideoLink("http://meet.example.com/abc"), null);
+  assert.equal(clinic.safeVideoLink("javascript:alert(1)"), null);
+  assert.equal(clinic.safeVideoLink("https://a b"), null);
+  assert.equal(clinic.safeVideoLink(null), null);
+});
+test("consultas: próximas por ordem, canceladas fora, a decorrer conta como próxima", () => {
+  const now = new Date("2026-12-01T14:40:00Z");
+  const c = (id, inicio, estado = "agendada") => ({ id, inicio, duracaoMin: 30, tipo: "video", estado, titulo: null, profissional: null, clinica: null, temVideo: true });
+  const { upcoming, past } = clinic.splitConsultas([
+    c("futura", "2026-12-10T10:00:00Z"), c("agora", "2026-12-01T14:30:00Z"), c("velha", "2026-11-01T10:00:00Z", "realizada"),
+    c("cancelada", "2026-12-05T10:00:00Z", "cancelada"), c("esquecida", "2026-11-20T10:00:00Z"),
+  ], now);
+  assert.deepEqual(upcoming.map((x) => x.id), ["agora", "futura"]);
+  assert.deepEqual(past.map((x) => x.id), ["esquecida", "velha"]);
+});
+test("demonstração: a videoconsulta está quase a abrir e tudo é coerente", () => {
+  const now = new Date("2026-12-01T09:02:00Z");
+  const d = clinic.demoClinica(now);
+  const v = d.consultas.find((x) => x.tipo === "video" && x.estado === "agendada");
+  assert.equal(clinic.videoState(v.inicio, v.duracaoMin, now), "aberta");
+  assert.ok(d.documentos.every((x) => clinic.DOC_TIPOS_UTENTE.includes(x.tipo)));
+  assert.ok(d.documentos.every((x) => clinic.DEMO_DOC_BODY[x.id]));
+});
+test("PDF: troca caracteres que a fonte não tem", () => {
+  assert.equal(clinicPdf.winAnsiSafe("Ação → ok ✓ “sim” 5 €"), "Ação -> ok ? “sim” 5 €");
 });
 
 console.log(`\n${passed} testes passaram${process.exitCode ? " — HÁ FALHAS" : ""}`);
