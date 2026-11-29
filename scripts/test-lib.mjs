@@ -445,10 +445,20 @@ test("pedidos, clínicas e página de marcação: leitura defensiva", () => {
   assert.equal(cons.asPaginaMarcacao({ servicos: [{ id: "s", nome: "Sem preço", duracao: 30, preco: null }], profissionais: [] }).servicos[0].preco, null);
 });
 test("marcar_app: só 'marcada' e 'pendente' são respostas válidas", () => {
-  assert.deepEqual(cons.asMarcar({ estado: "marcada", token: "t" }), { estado: "marcada", token: "t" });
-  assert.deepEqual(cons.asMarcar({ estado: "pendente", token: null }), { estado: "pendente", token: null });
+  assert.deepEqual(cons.asMarcar({ estado: "marcada", token: "t" }), { estado: "marcada", token: "t", pagamentoToken: null });
+  assert.deepEqual(cons.asMarcar({ estado: "pendente", token: null }), { estado: "pendente", token: null, pagamentoToken: null });
+  assert.equal(cons.asMarcar({ estado: "marcada", token: "t", pagamento_token: "11111111-1111-4111-8111-111111111111" }).pagamentoToken, "11111111-1111-4111-8111-111111111111");
+  assert.equal(cons.asMarcar({ estado: "marcada", token: "t", pagamento_token: "../x" }).pagamentoToken, null);
   assert.equal(cons.asMarcar({ estado: "xpto" }), null);
   assert.equal(cons.asMarcar(null), null);
+});
+test("pagar agora ou depois: só com pagamentos online na clínica e serviço com preço", () => {
+  assert.equal(cons.asPaginaMarcacao({ servicos: [], profissionais: [] }).pagarOnline, false);
+  assert.equal(cons.asPaginaMarcacao({ pagar_online: true, servicos: [], profissionais: [] }).pagarOnline, true);
+  assert.equal(cons.podeEscolherPagamento({ pagarOnline: true }, { preco: 60 }), true);
+  assert.equal(cons.podeEscolherPagamento({ pagarOnline: true }, { preco: 0 }), false);
+  assert.equal(cons.podeEscolherPagamento({ pagarOnline: true }, { preco: null }), false);
+  assert.equal(cons.podeEscolherPagamento({ pagarOnline: false }, { preco: 60 }), false);
 });
 test("link da videoconsulta: só https sem espaços", () => {
   assert.equal(cons.safeVideoLink("https://meet.example.com/abc"), "https://meet.example.com/abc");

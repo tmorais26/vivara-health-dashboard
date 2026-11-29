@@ -19,7 +19,8 @@ export interface ConsultasApi {
   minhasClinicas(): Promise<ClinicaApp[]>;
   paginaMarcacao(slug: string): Promise<PaginaMarcacao | null>;
   vagasOnline(slug: string, servico: string, profissional: string, de: string, ate: string): Promise<string[]>;
-  marcar(slug: string, servico: string, profissional: string, inicio: string, nota: string): Promise<MarcarResultado>;
+  /** `pagarAgora` só se envia quando a clínica oferece a escolha (função do portal com p_pagar_agora). */
+  marcar(slug: string, servico: string, profissional: string, inicio: string, nota: string, pagarAgora?: boolean): Promise<MarcarResultado>;
 }
 
 // O cliente gerado não conhece estas funções; chamamo-las pelo nome.
@@ -43,8 +44,10 @@ export const realApi: ConsultasApi = {
   async vagasOnline(slug, servico, profissional, de, ate) {
     return asSlots(await call("vagas_online", { p_slug: slug, p_servico: servico, p_profissional: profissional, p_de: de, p_ate: ate }));
   },
-  async marcar(slug, servico, profissional, inicio, nota) {
-    const r = asMarcar(await call("marcar_app", { p_slug: slug, p_servico: servico, p_profissional: profissional, p_inicio: inicio, p_nota: nota }));
+  async marcar(slug, servico, profissional, inicio, nota, pagarAgora) {
+    const args: Record<string, unknown> = { p_slug: slug, p_servico: servico, p_profissional: profissional, p_inicio: inicio, p_nota: nota };
+    if (pagarAgora !== undefined) args.p_pagar_agora = pagarAgora;
+    const r = asMarcar(await call("marcar_app", args));
     if (!r) throw new Error("resposta inesperada");
     return r;
   },
@@ -67,12 +70,12 @@ export function createDemoApi(now: () => Date = () => new Date()): ConsultasApi 
   ];
   const PAGINAS: Record<string, PaginaMarcacao> = {
     "clinica-lumiar": {
-      espaco: "Clínica Lumiar", mensagem: "Marcações com pelo menos 24 horas de antecedência.", auto: true, dias: 60,
+      espaco: "Clínica Lumiar", mensagem: "Marcações com pelo menos 24 horas de antecedência.", auto: true, dias: 60, pagarOnline: true,
       servicos: [{ id: "s1", nome: "Consulta de acompanhamento", duracao: 30, preco: 60 }, { id: "s2", nome: "Revisão de análises", duracao: 45, preco: 80 }],
       profissionais: [{ id: "p1", nome: "Dra. Inês Carvalho", profissao: "Médica" }, { id: "p2", nome: "Dr. Rui Matos", profissao: "Médico" }],
     },
     "clinica-atlantico": {
-      espaco: "Clínica Atlântico", mensagem: null, auto: false, dias: 45,
+      espaco: "Clínica Atlântico", mensagem: null, auto: false, dias: 45, pagarOnline: false,
       servicos: [{ id: "s3", nome: "Primeira consulta", duracao: 60, preco: null }],
       profissionais: [{ id: "p3", nome: "Dra. Sofia Lopes", profissao: "Nutricionista" }],
     },
@@ -143,7 +146,7 @@ export function createDemoApi(now: () => Date = () => new Date()): ConsultasApi 
       if (!p || !s) return [];
       return slotsBetween(de, ate, s.duracao >= 60 ? 60 : 30, minFrom());
     },
-    async marcar(slug, servico, prof, inicio, _nota) {
+    async marcar(slug, servico, prof, inicio, _nota, pagarAgora) {
       await sleep(350);
       const p = PAGINAS[slug];
       const s = p?.servicos.find((x) => x.id === servico);
@@ -157,10 +160,10 @@ export function createDemoApi(now: () => Date = () => new Date()): ConsultasApi 
       if (p.auto) {
         const token = tok();
         consultas.push({ id: `dn${seq}`, clinica: p.espaco, clinicaSlug: slug, profissional: pr.nome, inicio, duracaoMin: s.duracao, tipo: "presencial", estado: "agendada", confirmacao: "pendente", videoLink: null, token, podeAlterar: true, podeCancelar: true });
-        return { estado: "marcada", token };
+        return { estado: "marcada", token, pagamentoToken: pagarAgora ? `00000000-0000-4000-9000-${String(900 + seq).padStart(12, "0")}` : null };
       }
       pedidos.push({ id: `dp${++seq}`, clinica: p.espaco, profissional: pr.nome, servico: s.nome, inicio, estado: "pendente" });
-      return { estado: "pendente", token: null };
+      return { estado: "pendente", token: null, pagamentoToken: null };
     },
   };
 }
