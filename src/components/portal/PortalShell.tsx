@@ -9,6 +9,7 @@ import {
   Receipt,
   LogOut,
   Settings,
+  Sunrise,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -23,7 +24,15 @@ import { podeFaturar } from "@/lib/faturacao";
 
 type NavItem = {
   label: string;
-  to: "/" | "/agenda" | "/mensagens" | "/notificacoes" | "/equipa" | "/faturacao" | "/definicoes";
+  to:
+    | "/hoje"
+    | "/"
+    | "/agenda"
+    | "/mensagens"
+    | "/notificacoes"
+    | "/equipa"
+    | "/faturacao"
+    | "/definicoes";
   soDesktop?: boolean;
   icon: typeof Users;
   match?: (pathname: string) => boolean;
@@ -37,6 +46,7 @@ function useNavItems(): NavItem[] {
   const sessao = useSessaoOpcional();
   const clinica = sessao?.atual?.espaco.tipo === "clinica";
   const items: NavItem[] = [
+    { label: t.hoje.nav, to: "/hoje", icon: Sunrise },
     {
       label: t.nav.utentes,
       to: "/",

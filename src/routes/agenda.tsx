@@ -4,6 +4,8 @@ import { CalendarDays, CalendarPlus, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
+import { ListaEspera, useListaEspera } from "@/components/agenda/ListaEspera";
+import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
 import { definirUsarAgenda, usePrefsMedico } from "@/lib/medico-prefs";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, iniciais, useSessao } from "@/lib/sessao";
@@ -28,6 +30,7 @@ function AgendaPage() {
   const [itens, setItens] = useState<Item[] | null>(null);
   const [membros, setMembros] = useState<MembroDb[]>([]);
   const [marcarOpen, setMarcarOpen] = useState(false);
+  const espera = useListaEspera();
 
   const carregar = useCallback(async () => {
     if (!atual) return;
@@ -161,6 +164,16 @@ function AgendaPage() {
           )}
         </div>
 
+        <div className="mb-5">
+          <ListaEspera
+            lista={espera.lista}
+            carregar={espera.carregar}
+            membros={membros}
+            nomeDe={nomeDe}
+            onMarcada={() => void carregar()}
+          />
+        </div>
+
         {itens === null ? (
           <div className="h-24 animate-pulse rounded-2xl border border-border bg-surface-raised" />
         ) : porDia.length === 0 ? (
@@ -217,14 +230,27 @@ function AgendaPage() {
                             <span>· {nomeDe(c.profissional_id)}</span>
                           )}
                           {c.motivo && <span>· {c.motivo}</span>}
-                          {c.estado !== "agendada" && (
+                          {c.estado !== "agendada" && c.confirmacao !== "nao_vem" && (
                             <span className="rounded-full bg-accent px-1.5 text-foreground">
                               {t.ficha.estado[c.estado]}
                             </span>
                           )}
+                          <ConfirmacaoBadge c={c} />
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {c.estado === "cancelada" &&
+                          quando === "proximas" &&
+                          new Date(c.inicio).getTime() > Date.now() &&
+                          (espera.lista?.length ?? 0) > 0 && (
+                            <a
+                              href="#lista-espera"
+                              className="rounded-full bg-state-ok-soft px-3 py-1.5 text-xs font-medium text-state-ok hover:opacity-90"
+                            >
+                              {ta.vagaLivre(espera.lista?.length ?? 0)}
+                            </a>
+                          )}
+                        <CopiarLigacaoConfirmacao c={c} />
                         {c.tipo === "video" && c.video_link && c.estado === "agendada" && (
                           <a
                             href={c.video_link}

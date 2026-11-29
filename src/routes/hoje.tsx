@@ -1,0 +1,533 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarX2,
+  Cake,
+  ClipboardList,
+  MessageSquare,
+  Receipt,
+  Video,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
+import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
+import { membrosDoEspaco, rotuloMembro, soData, type ConsultaDb, type MembroDb } from "@/lib/dados";
+import { euros, podeFaturar } from "@/lib/faturacao";
+import { useIdioma, useT } from "@/lib/i18n";
+import { e_clinico, iniciais, nomeAtual, useSessao } from "@/lib/sessao";
+
+export const Route = createFileRoute("/hoje")({
+  head: () => ({ meta: [{ title: "Hoje — Vivara Health" }] }),
+  component: HojePage,
+});
+
+type Pedido = {
+  id: string;
+  utente_id: string;
+  descricao: string;
+  pedido_em: string;
+  prazo: string | null;
+};
+
+type Dados = {
+  hoje: ConsultaDb[];
+  amanha: ConsultaDb[];
+  porFechar: ConsultaDb[];
+  vagas: ConsultaDb[];
+  espera: number;
+  mensagens: { utente_id: string; criada_em: string }[];
+  exames: Pedido[];
+  porCobrar: { n: number; valor: number } | null;
+  aniversarios: { id: string; nome: string; anos: number }[];
+  nomes: Map<string, string>;
+};
+
+const dia = (d: Date, mais = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + mais);
+const isoDia = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function HojePage() {
+  const t = useT();
+  const th = t.hoje;
+  const idioma = useIdioma();
+  const sessao = useSessao();
+  const { atual } = sessao;
+  const clinico = e_clinico(atual);
+  const faturacao = podeFaturar(atual);
+  const [dados, setDados] = useState<Dados | null>(null);
+  const [membros, setMembros] = useState<MembroDb[]>([]);
+
+  const carregar = useCallback(async () => {
+    if (!atual) return;
+    const agora = new Date();
+    const d0 = dia(agora);
+    const d1 = dia(agora, 1);
+    const d2 = dia(agora, 2);
+    const d7 = dia(agora, 7);
+    const meu = <T extends { eq: (c: string, v: string) => T }>(q: T) =>
+      clinico ? q.eq("profissional_id", atual.id) : q;
+
+    const [cHoje, cAmanha, cFechar, cVagas, esp, msgs, ex, us, ms] = await Promise.all([
+      meu(
+        supabase
+          .from("consultas")
+          .select("*")
+          .eq("espaco_id", atual.espaco_id)
+          .gte("inicio", d0.toISOString())
+          .lt("inicio", d1.toISOString())
+          .neq("estado", "cancelada"),
+      ).order("inicio"),
+      meu(
+        supabase
+          .from("consultas")
+          .select("*")
+          .eq("espaco_id", atual.espaco_id)
+          .gte("inicio", d1.toISOString())
+          .lt("inicio", d2.toISOString())
+          .eq("estado", "agendada"),
+      ).order("inicio"),
+      meu(
+        supabase
+          .from("consultas")
+          .select("*")
+          .eq("espaco_id", atual.espaco_id)
+          .eq("estado", "agendada")
+          .lt("inicio", d0.toISOString()),
+      )
+        .order("inicio", { ascending: false })
+        .limit(20),
+      meu(
+        supabase
+          .from("consultas")
+          .select("*")
+          .eq("espaco_id", atual.espaco_id)
+          .eq("estado", "cancelada")
+          .eq("confirmacao", "nao_vem")
+          .gte("inicio", agora.toISOString())
+          .lt("inicio", d7.toISOString()),
+      ).order("inicio"),
+      supabase
+        .from("lista_espera")
+        .select("id", { count: "exact", head: true })
+        .eq("espaco_id", atual.espaco_id)
+        .eq("estado", "ativo"),
+      clinico
+        ? supabase
+            .from("chat_mensagens")
+            .select("utente_id, do_utente, criada_em")
+            .eq("espaco_id", atual.espaco_id)
+            .order("criada_em", { ascending: false })
+            .limit(300)
+        : Promise.resolve({
+            data: [] as { utente_id: string; do_utente: boolean; criada_em: string }[],
+          }),
+      clinico
+        ? supabase
+            .from("pedidos_exame")
+            .select("id, utente_id, descricao, pedido_em, prazo")
+            .eq("espaco_id", atual.espaco_id)
+            .eq("estado", "pendente")
+            .order("pedido_em")
+        : Promise.resolve({ data: [] as Pedido[] }),
+      supabase
+        .from("utentes")
+        .select("id, nome, data_nascimento")
+        .eq("espaco_id", atual.espaco_id)
+        .limit(5000),
+      membrosDoEspaco(atual.espaco_id),
+    ]);
+
+    // Mensagens de utentes cuja última mensagem é do utente (por responder).
+    const ultima = new Map<string, { do_utente: boolean; criada_em: string }>();
+    for (const m of msgs.data ?? []) if (!ultima.has(m.utente_id)) ultima.set(m.utente_id, m);
+    const mensagens = [...ultima.entries()]
+      .filter(([, m]) => m.do_utente)
+      .map(([utente_id, m]) => ({ utente_id, criada_em: m.criada_em }));
+
+    // Exames pedidos fora de prazo (ou há mais de 30 dias, sem prazo).
+    const hojeIso = isoDia(agora);
+    const limite = isoDia(dia(agora, -30));
+    const exames = ((ex.data ?? []) as Pedido[]).filter((p) =>
+      p.prazo ? p.prazo < hojeIso : p.pedido_em < limite,
+    );
+
+    let porCobrar: Dados["porCobrar"] = null;
+    if (faturacao) {
+      const [c, p] = await Promise.all([
+        supabase
+          .from("consultas")
+          .select("id, valor")
+          .eq("espaco_id", atual.espaco_id)
+          .eq("estado", "realizada")
+          .not("valor", "is", null)
+          .limit(1000),
+        supabase
+          .from("pagamentos")
+          .select("consulta_id, valor")
+          .eq("espaco_id", atual.espaco_id)
+          .eq("estado", "valido"),
+      ]);
+      const pagas = new Map<string, number>();
+      for (const x of p.data ?? [])
+        if (x.consulta_id)
+          pagas.set(x.consulta_id, (pagas.get(x.consulta_id) ?? 0) + Number(x.valor));
+      let n = 0;
+      let valor = 0;
+      for (const x of c.data ?? []) {
+        const falta = Number(x.valor) - (pagas.get(x.id) ?? 0);
+        if (falta > 0) {
+          n++;
+          valor += falta;
+        }
+      }
+      porCobrar = { n, valor };
+    }
+
+    const mmdd = hojeIso.slice(5);
+    const aniversarios = (us.data ?? [])
+      .filter((u) => u.data_nascimento?.slice(5) === mmdd)
+      .map((u) => ({
+        id: u.id,
+        nome: u.nome,
+        anos: agora.getFullYear() - Number(u.data_nascimento!.slice(0, 4)),
+      }));
+
+    setMembros(ms);
+    setDados({
+      hoje: cHoje.data ?? [],
+      amanha: (cAmanha.data ?? []).filter((c) => c.confirmacao !== "confirmada"),
+      porFechar: cFechar.data ?? [],
+      vagas: cVagas.data ?? [],
+      espera: esp.count ?? 0,
+      mensagens,
+      exames,
+      porCobrar,
+      aniversarios,
+      nomes: new Map((us.data ?? []).map((u) => [u.id, u.nome])),
+    });
+  }, [atual, clinico, faturacao]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  const local = idioma === "pt" ? "pt-PT" : "en-GB";
+  const hora = (s: string) =>
+    new Date(s).toLocaleTimeString(local, { hour: "2-digit", minute: "2-digit" });
+  const nome = (id: string) => dados?.nomes.get(id) ?? "—";
+  const rot = { medico: t.ficha.medico, administrativo: t.ficha.administrativo };
+  const prof = (id: string) => {
+    const m = membros.find((x) => x.id === id);
+    return m ? rotuloMembro(m, rot) : "";
+  };
+  const h = new Date().getHours();
+  const saudacao = h < 13 ? th.bomDia : h < 20 ? th.boaTarde : th.boaNoite;
+  // "Dra. Ana Teste" → "Dra. Ana"; "Ana Teste" → "Ana".
+  const partes = nomeAtual(sessao).trim().split(/\s+/);
+  const primeiro = (partes[0]?.endsWith(".") ? partes.slice(0, 2) : partes.slice(0, 1)).join(" ");
+
+  return (
+    <PortalShell>
+      <main className="mx-auto max-w-[1100px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
+        <div className="mb-6">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            {new Date().toLocaleDateString(local, {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
+          </div>
+          <h1 className="font-serif mt-2 text-3xl text-foreground sm:text-4xl">
+            {saudacao}
+            {primeiro ? `, ${primeiro}` : ""}
+          </h1>
+        </div>
+
+        {dados === null ? (
+          <div className="h-40 animate-pulse rounded-2xl border border-border bg-surface-raised" />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+            <div className="space-y-4">
+              <Cartao
+                icone={CalendarCheck}
+                titulo={th.consultasHoje(dados.hoje.length)}
+                acao={
+                  <Link
+                    to="/agenda"
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {th.verAgenda}
+                  </Link>
+                }
+              >
+                {dados.hoje.length === 0 ? (
+                  <Vazio>{th.semConsultas}</Vazio>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {dados.hoje.map((c) => (
+                      <li key={c.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                        <span className="tabular w-12 text-sm text-foreground">
+                          {hora(c.inicio)}
+                        </span>
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-[10px] font-medium">
+                          {iniciais(nome(c.utente_id))}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            to="/utentes/$utenteId"
+                            params={{ utenteId: c.utente_id }}
+                            className="text-sm text-foreground hover:underline"
+                          >
+                            {nome(c.utente_id)}
+                          </Link>
+                          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+                            {c.tipo === "video" && <Video className="h-3 w-3" />}
+                            {!clinico && <span>{prof(c.profissional_id)}</span>}
+                            {c.estado !== "agendada" && (
+                              <span className="rounded-full bg-accent px-1.5 text-foreground">
+                                {t.ficha.estado[c.estado]}
+                              </span>
+                            )}
+                            <ConfirmacaoBadge c={c} />
+                          </div>
+                        </div>
+                        {c.tipo === "video" && c.video_link && c.estado === "agendada" && (
+                          <a
+                            href={c.video_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-state-ok px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                          >
+                            <Video className="h-3 w-3" />
+                            {t.video.entrar}
+                          </a>
+                        )}
+                        <Link
+                          to="/consulta/$eventoId"
+                          params={{ eventoId: c.id }}
+                          className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90"
+                        >
+                          {t.agendaDb.abrir}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Cartao>
+
+              <Cartao icone={CalendarClock} titulo={th.amanhaPorConfirmar(dados.amanha.length)}>
+                {dados.amanha.length === 0 ? (
+                  <Vazio>{th.amanhaTudo}</Vazio>
+                ) : (
+                  <>
+                    <p className="mb-2 text-[11px] text-muted-foreground">{th.amanhaAjuda}</p>
+                    <ul className="divide-y divide-border">
+                      {dados.amanha.map((c) => (
+                        <li key={c.id} className="flex flex-wrap items-center gap-3 py-2">
+                          <span className="tabular w-12 text-sm text-foreground">
+                            {hora(c.inicio)}
+                          </span>
+                          <Link
+                            to="/utentes/$utenteId"
+                            params={{ utenteId: c.utente_id }}
+                            className="min-w-0 flex-1 text-sm text-foreground hover:underline"
+                          >
+                            {nome(c.utente_id)}
+                            {!clinico && (
+                              <span className="ml-2 text-[11px] text-muted-foreground">
+                                {prof(c.profissional_id)}
+                              </span>
+                            )}
+                          </Link>
+                          <span className="text-[11px]">
+                            <ConfirmacaoBadge c={c} />
+                          </span>
+                          <CopiarLigacaoConfirmacao c={c} />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </Cartao>
+
+              {dados.porFechar.length > 0 && (
+                <Cartao icone={CalendarCheck} titulo={th.porFechar(dados.porFechar.length)}>
+                  <ul className="divide-y divide-border">
+                    {dados.porFechar.map((c) => (
+                      <li key={c.id} className="flex items-center justify-between gap-3 py-2">
+                        <span className="text-sm text-foreground">
+                          {nome(c.utente_id)}
+                          <span className="ml-2 text-[11px] text-muted-foreground">
+                            {soData(c.inicio, idioma)}
+                          </span>
+                        </span>
+                        <Link
+                          to="/consulta/$eventoId"
+                          params={{ eventoId: c.id }}
+                          className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
+                        >
+                          {th.fechar}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Cartao>
+              )}
+            </div>
+
+            <div className="space-y-4">
+              {(dados.vagas.length > 0 || dados.espera > 0) && (
+                <Cartao icone={CalendarX2} titulo={th.vagas}>
+                  {dados.vagas.length === 0 ? (
+                    <Vazio>{th.semVagas}</Vazio>
+                  ) : (
+                    <ul className="space-y-1 text-sm text-foreground">
+                      {dados.vagas.map((c) => (
+                        <li key={c.id}>
+                          {soData(c.inicio, idioma)} · {hora(c.inicio)}
+                          {!clinico && (
+                            <span className="text-[11px] text-muted-foreground">
+                              {" "}
+                              · {prof(c.profissional_id)}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Link
+                    to="/agenda"
+                    hash="lista-espera"
+                    className="mt-3 inline-block text-xs text-muted-foreground underline hover:text-foreground"
+                  >
+                    {th.emEspera(dados.espera)}
+                  </Link>
+                </Cartao>
+              )}
+
+              {clinico && (
+                <Cartao icone={MessageSquare} titulo={th.mensagens(dados.mensagens.length)}>
+                  {dados.mensagens.length === 0 ? (
+                    <Vazio>{th.semMensagens}</Vazio>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {dados.mensagens.map((m) => (
+                        <li
+                          key={m.utente_id}
+                          className="flex items-center justify-between gap-2 text-sm"
+                        >
+                          <Link
+                            to="/utentes/$utenteId"
+                            params={{ utenteId: m.utente_id }}
+                            className="text-foreground hover:underline"
+                          >
+                            {nome(m.utente_id)}
+                          </Link>
+                          <span className="text-[11px] text-muted-foreground">
+                            {soData(m.criada_em, idioma)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Cartao>
+              )}
+
+              {clinico && dados.exames.length > 0 && (
+                <Cartao icone={ClipboardList} titulo={th.exames(dados.exames.length)}>
+                  <ul className="space-y-1.5">
+                    {dados.exames.slice(0, 8).map((p) => (
+                      <li key={p.id} className="text-sm">
+                        <Link
+                          to="/utentes/$utenteId"
+                          params={{ utenteId: p.utente_id }}
+                          search={{ separador: "analises" }}
+                          className="text-foreground hover:underline"
+                        >
+                          {nome(p.utente_id)}
+                        </Link>
+                        <span className="text-[11px] text-muted-foreground"> · {p.descricao}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Cartao>
+              )}
+
+              {dados.porCobrar && (
+                <Cartao icone={Receipt} titulo={th.porCobrar}>
+                  {dados.porCobrar.n === 0 ? (
+                    <Vazio>{th.nadaPorCobrar}</Vazio>
+                  ) : (
+                    <p className="text-sm text-foreground">
+                      {th.porCobrarN(dados.porCobrar.n, euros(dados.porCobrar.valor))}
+                    </p>
+                  )}
+                  <Link
+                    to="/faturacao"
+                    className="mt-2 inline-block text-xs text-muted-foreground underline hover:text-foreground"
+                  >
+                    {th.verFaturacao}
+                  </Link>
+                </Cartao>
+              )}
+
+              {dados.aniversarios.length > 0 && (
+                <Cartao icone={Cake} titulo={th.aniversarios}>
+                  <ul className="space-y-1 text-sm">
+                    {dados.aniversarios.map((u) => (
+                      <li key={u.id}>
+                        <Link
+                          to="/utentes/$utenteId"
+                          params={{ utenteId: u.id }}
+                          className="text-foreground hover:underline"
+                        >
+                          {u.nome}
+                        </Link>
+                        <span className="text-[11px] text-muted-foreground">
+                          {" "}
+                          · {th.anos(u.anos)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Cartao>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+      <MobileNavTabs />
+    </PortalShell>
+  );
+}
+
+function Cartao({
+  icone: Icone,
+  titulo,
+  acao,
+  children,
+}: {
+  icone: typeof CalendarCheck;
+  titulo: string;
+  acao?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-border bg-surface-raised p-5">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <Icone className="h-4 w-4 text-muted-foreground" />
+          {titulo}
+        </h2>
+        {acao}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Vazio({ children }: { children: ReactNode }) {
+  return <p className="text-xs text-muted-foreground">{children}</p>;
+}
