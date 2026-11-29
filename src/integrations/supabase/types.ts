@@ -77,6 +77,12 @@ export type Database = {
         Update: { atualizado_em?: string; desligadas?: string[]; user_id?: string }
         Relationships: Rel[]
       }
+      lista_espera: {
+        Row: { atualizado_em: string; criado_em: string; criado_por: string; espaco_id: string; estado: string; id: string; nota: string | null; profissional_id: string | null; utente_id: string }
+        Insert: { atualizado_em?: string; criado_em?: string; criado_por: string; espaco_id: string; estado?: string; id?: string; nota?: string | null; profissional_id?: string | null; utente_id: string }
+        Update: { atualizado_em?: string; criado_em?: string; criado_por?: string; espaco_id?: string; estado?: string; id?: string; nota?: string | null; profissional_id?: string | null; utente_id?: string }
+        Relationships: Rel[]
+      }
       pedidos_exame: {
         Row: { analise_id: string | null; atualizado_em: string; autor_id: string; criado_em: string; descricao: string; espaco_id: string; estado: string; id: string; pedido_em: string; prazo: string | null; utente_id: string }
         Insert: { analise_id?: string | null; atualizado_em?: string; autor_id: string; criado_em?: string; descricao: string; espaco_id: string; estado?: string; id?: string; pedido_em?: string; prazo?: string | null; utente_id: string }
@@ -138,9 +144,9 @@ export type Database = {
         Relationships: Rel[]
       }
       consultas: {
-        Row: { servico_id: string | null; valor: number | null; video_link: string | null; lembrete_enviado_em: string | null; criado_em: string; criado_por: string | null; duracao_min: number; espaco_id: string; estado: string; id: string; inicio: string; motivo: string | null; profissional_id: string; tipo: string; utente_id: string }
-        Insert: { servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id: string; estado?: string; id?: string; inicio: string; motivo?: string | null; profissional_id: string; tipo?: string; utente_id: string }
-        Update: { servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id?: string; estado?: string; id?: string; inicio?: string; motivo?: string | null; profissional_id?: string; tipo?: string; utente_id?: string }
+        Row: { confirmacao: string; confirmacao_em: string | null; confirmacao_token: string; servico_id: string | null; valor: number | null; video_link: string | null; lembrete_enviado_em: string | null; criado_em: string; criado_por: string | null; duracao_min: number; espaco_id: string; estado: string; id: string; inicio: string; motivo: string | null; profissional_id: string; tipo: string; utente_id: string }
+        Insert: { confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id: string; estado?: string; id?: string; inicio: string; motivo?: string | null; profissional_id: string; tipo?: string; utente_id: string }
+        Update: { confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id?: string; estado?: string; id?: string; inicio?: string; motivo?: string | null; profissional_id?: string; tipo?: string; utente_id?: string }
         Relationships: Rel[]
       }
       diario_partilhas: {
@@ -258,6 +264,8 @@ export type Database = {
       enviar_mensagem_app: { Args: { p_utente: string; p_texto: string; p_anexos?: Json }; Returns: string }
       aceitar_convite_app: { Args: { p_token: string }; Returns: string }
       resumo_faturacao: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
+      consulta_por_token: { Args: { p_token: string }; Returns: Json }
+      responder_confirmacao: { Args: { p_token: string; p_vem: boolean }; Returns: Json }
       definir_video_padrao: { Args: { p_espaco: string; p_link: string | null }; Returns: undefined }
       consultas_para_lembrete: {
         Args: { p_de: string; p_ate: string }

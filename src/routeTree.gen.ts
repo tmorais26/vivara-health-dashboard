@@ -16,11 +16,13 @@ import { Route as ComecarRouteImport } from './routes/comecar'
 import { Route as DefinicoesRouteImport } from './routes/definicoes'
 import { Route as EquipaRouteImport } from './routes/equipa'
 import { Route as FaturacaoRouteImport } from './routes/faturacao'
+import { Route as HojeRouteImport } from './routes/hoje'
 import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as NovaPalavraPasseRouteImport } from './routes/nova-palavra-passe'
 import { Route as ReconsentimentoRouteImport } from './routes/reconsentimento'
 import { Route as ApiLembretesRouteImport } from './routes/api/lembretes'
+import { Route as ConfirmarTokenRouteImport } from './routes/confirmar.$token'
 import { Route as ConsultaEventoIdRouteImport } from './routes/consulta.$eventoId'
 import { Route as DefinicoesRecomendarRouteImport } from './routes/definicoes_.recomendar'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
@@ -60,6 +62,11 @@ const FaturacaoRoute = FaturacaoRouteImport.update({
   path: '/faturacao',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HojeRoute = HojeRouteImport.update({
+  id: '/hoje',
+  path: '/hoje',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MensagensRoute = MensagensRouteImport.update({
   id: '/mensagens',
   path: '/mensagens',
@@ -83,6 +90,11 @@ const ReconsentimentoRoute = ReconsentimentoRouteImport.update({
 const ApiLembretesRoute = ApiLembretesRouteImport.update({
   id: '/api/lembretes',
   path: '/api/lembretes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfirmarTokenRoute = ConfirmarTokenRouteImport.update({
+  id: '/confirmar/$token',
+  path: '/confirmar/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConsultaEventoIdRoute = ConsultaEventoIdRouteImport.update({
@@ -109,11 +121,13 @@ export interface FileRoutesByFullPath {
   '/definicoes': typeof DefinicoesRoute
   '/equipa': typeof EquipaRoute
   '/faturacao': typeof FaturacaoRoute
+  '/hoje': typeof HojeRoute
   '/mensagens': typeof MensagensRoute
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
   '/api/lembretes': typeof ApiLembretesRoute
+  '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes/recomendar': typeof DefinicoesRecomendarRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
@@ -126,11 +140,13 @@ export interface FileRoutesByTo {
   '/definicoes': typeof DefinicoesRoute
   '/equipa': typeof EquipaRoute
   '/faturacao': typeof FaturacaoRoute
+  '/hoje': typeof HojeRoute
   '/mensagens': typeof MensagensRoute
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
   '/api/lembretes': typeof ApiLembretesRoute
+  '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes/recomendar': typeof DefinicoesRecomendarRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
@@ -144,11 +160,13 @@ export interface FileRoutesById {
   '/definicoes': typeof DefinicoesRoute
   '/equipa': typeof EquipaRoute
   '/faturacao': typeof FaturacaoRoute
+  '/hoje': typeof HojeRoute
   '/mensagens': typeof MensagensRoute
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
   '/api/lembretes': typeof ApiLembretesRoute
+  '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes_/recomendar': typeof DefinicoesRecomendarRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
@@ -163,11 +181,13 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/equipa'
     | '/faturacao'
+    | '/hoje'
     | '/mensagens'
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
     | '/api/lembretes'
+    | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes/recomendar'
     | '/utentes/$utenteId'
@@ -180,11 +200,13 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/equipa'
     | '/faturacao'
+    | '/hoje'
     | '/mensagens'
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
     | '/api/lembretes'
+    | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes/recomendar'
     | '/utentes/$utenteId'
@@ -197,11 +219,13 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/equipa'
     | '/faturacao'
+    | '/hoje'
     | '/mensagens'
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
     | '/api/lembretes'
+    | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes_/recomendar'
     | '/utentes/$utenteId'
@@ -215,11 +239,13 @@ export interface RootRouteChildren {
   DefinicoesRoute: typeof DefinicoesRoute
   EquipaRoute: typeof EquipaRoute
   FaturacaoRoute: typeof FaturacaoRoute
+  HojeRoute: typeof HojeRoute
   MensagensRoute: typeof MensagensRoute
   NotificacoesRoute: typeof NotificacoesRoute
   NovaPalavraPasseRoute: typeof NovaPalavraPasseRoute
   ReconsentimentoRoute: typeof ReconsentimentoRoute
   ApiLembretesRoute: typeof ApiLembretesRoute
+  ConfirmarTokenRoute: typeof ConfirmarTokenRoute
   ConsultaEventoIdRoute: typeof ConsultaEventoIdRoute
   DefinicoesRecomendarRoute: typeof DefinicoesRecomendarRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
@@ -276,6 +302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FaturacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hoje': {
+      id: '/hoje'
+      path: '/hoje'
+      fullPath: '/hoje'
+      preLoaderRoute: typeof HojeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mensagens': {
       id: '/mensagens'
       path: '/mensagens'
@@ -311,6 +344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLembretesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/confirmar/$token': {
+      id: '/confirmar/$token'
+      path: '/confirmar/$token'
+      fullPath: '/confirmar/$token'
+      preLoaderRoute: typeof ConfirmarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/consulta/$eventoId': {
       id: '/consulta/$eventoId'
       path: '/consulta/$eventoId'
@@ -343,11 +383,13 @@ const rootRouteChildren: RootRouteChildren = {
   DefinicoesRoute: DefinicoesRoute,
   EquipaRoute: EquipaRoute,
   FaturacaoRoute: FaturacaoRoute,
+  HojeRoute: HojeRoute,
   MensagensRoute: MensagensRoute,
   NotificacoesRoute: NotificacoesRoute,
   NovaPalavraPasseRoute: NovaPalavraPasseRoute,
   ReconsentimentoRoute: ReconsentimentoRoute,
   ApiLembretesRoute: ApiLembretesRoute,
+  ConfirmarTokenRoute: ConfirmarTokenRoute,
   ConsultaEventoIdRoute: ConsultaEventoIdRoute,
   DefinicoesRecomendarRoute: DefinicoesRecomendarRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,

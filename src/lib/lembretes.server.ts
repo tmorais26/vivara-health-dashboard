@@ -57,6 +57,7 @@ export function emailLembrete(c: {
   espaco_nome: string;
   profissional_nome: string;
   video_link?: string | null;
+  confirmar_url?: string | null;
 }) {
   const quando = new Date(c.inicio);
   const dia = quando.toLocaleDateString("pt-PT", {
@@ -81,7 +82,9 @@ export function emailLembrete(c: {
     ...(c.video_link
       ? [`Para entrar na videoconsulta, use esta ligação à hora marcada: ${c.video_link}`, ""]
       : []),
-    `Se não puder comparecer, avise ${c.espaco_nome} com antecedência.`,
+    ...(c.confirmar_url
+      ? [`Confirme a sua presença ou desmarque aqui: ${c.confirmar_url}`, ""]
+      : [`Se não puder comparecer, avise ${c.espaco_nome} com antecedência.`]),
     "",
     "Este é um email automático; não responda a esta mensagem.",
   ];
@@ -89,13 +92,22 @@ export function emailLembrete(c: {
 <p>Olá ${escapar(primeiro)},</p>
 <p>Lembramos que tem uma consulta <strong>amanhã, ${escapar(dia)}, às ${escapar(hora)}</strong>, ${escapar(onde)}, com ${escapar(c.profissional_nome)}.</p>
 ${c.video_link ? `<p><a href="${escapar(c.video_link)}" style="display:inline-block;background:#111;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Entrar na videoconsulta</a></p>` : ""}
-<p>Se não puder comparecer, avise ${escapar(c.espaco_nome)} com antecedência.</p>
+${
+  c.confirmar_url
+    ? `<p style="margin:20px 0 8px">Vai poder comparecer?</p>
+<p><a href="${escapar(c.confirmar_url)}?r=sim" style="display:inline-block;background:#111;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;margin-right:8px">Confirmo a presença</a>
+<a href="${escapar(c.confirmar_url)}?r=nao" style="display:inline-block;border:1px solid #ccc;color:#111;padding:9px 18px;border-radius:999px;text-decoration:none">Não posso ir</a></p>
+<p style="font-size:13px;color:#555">Se não puder ir, ao desmarcar a vaga fica livre para outra pessoa.</p>`
+    : `<p>Se não puder comparecer, avise ${escapar(c.espaco_nome)} com antecedência.</p>`
+}
 <p style="font-size:12px;color:#666">Este é um email automático; não responda a esta mensagem.</p>
 </div>`;
   return { assunto, texto: linhas.join("\n"), html };
 }
 
-export async function enviarLembretesDeAmanha() {
+// Base das ligações de confirmação: APP_URL (se definido) ou o endereço que recebeu o pedido.
+export async function enviarLembretesDeAmanha(origem?: string) {
+  const base = (process.env.APP_URL || origem || "").replace(/\/$/, "");
   const chave = process.env.RESEND_API_KEY;
   const remetente = process.env.EMAIL_REMETENTE;
   if (!chave || !remetente) return { estado: "nao_configurado" as const, enviados: 0, falhados: 0 };
@@ -109,21 +121,27 @@ export async function enviarLembretesDeAmanha() {
 
   let enviados = 0;
   let falhados = 0;
-  // Links de videoconsulta das consultas a lembrar.
-  const ids = (data ?? []).filter((c) => c.tipo === "video").map((c) => c.consulta_id);
+  // Links de videoconsulta e ligação de confirmação das consultas a lembrar.
+  const ids = (data ?? []).map((c) => c.consulta_id);
   const links = new Map<string, string | null>();
+  const tokens = new Map<string, string>();
   if (ids.length) {
     const { data: vs } = await supabaseAdmin
       .from("consultas")
-      .select("id, video_link")
+      .select("id, video_link, confirmacao_token")
       .in("id", ids);
-    for (const v of vs ?? []) links.set(v.id, v.video_link);
+    for (const v of vs ?? []) {
+      links.set(v.id, v.video_link);
+      tokens.set(v.id, v.confirmacao_token);
+    }
   }
 
   for (const c of data ?? []) {
     const { assunto, texto, html } = emailLembrete({
       ...c,
       video_link: links.get(c.consulta_id) ?? null,
+      confirmar_url:
+        base && tokens.get(c.consulta_id) ? `${base}/confirmar/${tokens.get(c.consulta_id)}` : null,
     });
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",

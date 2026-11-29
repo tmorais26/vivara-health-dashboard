@@ -148,7 +148,7 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/" });
+      if (data.session) navigate({ to: "/hoje" });
     });
   }, [navigate]);
 
@@ -234,7 +234,7 @@ function AuthPage() {
           } catch {
             setInfo(t.conta.erroAceitacao);
           }
-          navigate({ to: "/" });
+          navigate({ to: "/hoje" });
         } else {
           setInfo(t.conta.avisoConfirmarEmail);
           setMode("login");
@@ -242,7 +242,7 @@ function AuthPage() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
-        navigate({ to: "/" });
+        navigate({ to: "/hoje" });
       }
     } catch (err: unknown) {
       setError(mensagemErroAuth(err, t.conta));

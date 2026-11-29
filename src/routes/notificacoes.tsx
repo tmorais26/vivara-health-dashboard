@@ -11,6 +11,7 @@ import {
   Pill,
   Share2,
   UsersRound,
+  CalendarX2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
@@ -37,6 +38,7 @@ const ICONES: Record<string, typeof FileText> = {
   exame_atrasado: ClipboardList,
   medicacao_fim: Pill,
   partilha: Share2,
+  consulta_desmarcada: CalendarX2,
 };
 
 function NotificacoesPage() {
@@ -66,7 +68,8 @@ function NotificacoesPage() {
     const d = (n.detalhe ?? {}) as { chat?: boolean };
     if ((n.tipo === "consulta" || n.tipo === "consulta_por_fechar") && n.ref_id)
       navigate({ to: "/consulta/$eventoId", params: { eventoId: n.ref_id } });
-    else if (n.tipo === "agenda_hoje") navigate({ to: "/agenda" });
+    else if (n.tipo === "agenda_hoje" || n.tipo === "consulta_desmarcada")
+      navigate({ to: "/agenda" });
     else if (n.tipo === "mensagem" && !d.chat) navigate({ to: "/mensagens" });
     else if (n.tipo === "exportacao_pedido") navigate({ to: "/equipa" });
     else if (n.tipo === "membro") navigate({ to: "/" });
@@ -101,9 +104,15 @@ function NotificacoesPage() {
       registo?: string;
       espaco?: string;
       chat?: boolean;
+      espera?: number;
     };
     const partes: (string | null | undefined)[] = [n.utente_id ? nomes.get(n.utente_id) : null];
-    if ((n.tipo === "consulta" || n.tipo === "consulta_por_fechar") && d.inicio)
+    if (
+      (n.tipo === "consulta" ||
+        n.tipo === "consulta_por_fechar" ||
+        n.tipo === "consulta_desmarcada") &&
+      d.inicio
+    )
       partes.push(dataHora(d.inicio, idioma));
     if (n.tipo === "exportacao_decisao" && d.estado)
       partes.push(d.estado === "aprovado" ? tn.aprovada : tn.recusada);
@@ -114,6 +123,7 @@ function NotificacoesPage() {
           new Date(d.primeira).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }),
         ),
       );
+    if (n.tipo === "consulta_desmarcada" && d.espera) partes.push(tn.emEspera(d.espera));
     if (n.tipo === "exame_atrasado" && d.descricao) partes.push(d.descricao);
     if (n.tipo === "medicacao_fim" && d.dci && d.fim)
       partes.push(tn.medicacaoAte(d.dci, soData(d.fim, idioma)));

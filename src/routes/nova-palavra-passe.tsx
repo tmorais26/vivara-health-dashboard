@@ -34,8 +34,13 @@ function NovaPalavraPasse() {
     setAGuardar(true);
     const { error } = await supabase.auth.updateUser({ password: p1 });
     setAGuardar(false);
-    if (error) return setErro(error.code === "weak_password" || error.code === "same_password" ? t.erroPalavraPasseFraca : t.erroGenerico);
-    navigate({ to: "/" });
+    if (error)
+      return setErro(
+        error.code === "weak_password" || error.code === "same_password"
+          ? t.erroPalavraPasseFraca
+          : t.erroGenerico,
+      );
+    navigate({ to: "/hoje" });
   }
 
   return (
@@ -47,7 +52,10 @@ function NovaPalavraPasse() {
             <p role="alert" className="mt-3 text-sm text-foreground">
               {t.novaExpirado}
             </p>
-            <Link to="/auth" className="mt-4 inline-block text-sm font-medium text-foreground underline">
+            <Link
+              to="/auth"
+              className="mt-4 inline-block text-sm font-medium text-foreground underline"
+            >
               {t.voltarEntrar}
             </Link>
           </>
@@ -56,11 +64,25 @@ function NovaPalavraPasse() {
             <p className="text-sm text-muted-foreground">{t.novaSub}</p>
             <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
               {t.palavraPasse}
-              <input type="password" autoComplete="new-password" className={inputClass} value={p1} onChange={(e) => setP1(e.target.value)} aria-invalid={!!erro} />
+              <input
+                type="password"
+                autoComplete="new-password"
+                className={inputClass}
+                value={p1}
+                onChange={(e) => setP1(e.target.value)}
+                aria-invalid={!!erro}
+              />
             </label>
             <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
               {t.novaConfirmar}
-              <input type="password" autoComplete="new-password" className={inputClass} value={p2} onChange={(e) => setP2(e.target.value)} aria-invalid={!!erro} />
+              <input
+                type="password"
+                autoComplete="new-password"
+                className={inputClass}
+                value={p2}
+                onChange={(e) => setP2(e.target.value)}
+                aria-invalid={!!erro}
+              />
             </label>
             {erro && (
               <p role="alert" className="text-xs text-state-alert">

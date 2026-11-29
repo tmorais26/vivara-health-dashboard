@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/lembretes")({
           return new Response("Não autorizado", { status: 401 });
         }
         try {
-          const resultado = await enviarLembretesDeAmanha();
+          const resultado = await enviarLembretesDeAmanha(new URL(request.url).origin);
           return Response.json(resultado, { status: resultado.estado === "ok" ? 200 : 503 });
         } catch {
           return Response.json({ estado: "erro" }, { status: 500 });

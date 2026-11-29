@@ -49,17 +49,37 @@ export const Route = createRootRoute({
       { name: "apple-mobile-web-app-title", content: "Vivara" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { title: "Vivara Health — Portal Clínico" },
-      { name: "description", content: "Plataforma de medicina de longevidade. Vista longitudinal de marcadores, alertas funcionais e plano integrado do utente." },
+      {
+        name: "description",
+        content:
+          "Plataforma de medicina de longevidade. Vista longitudinal de marcadores, alertas funcionais e plano integrado do utente.",
+      },
       { name: "author", content: "Vivara Health" },
       { property: "og:title", content: "Vivara Health — Portal Clínico" },
-      { property: "og:description", content: "Plataforma de medicina de longevidade. Vista longitudinal de marcadores, alertas funcionais e plano integrado do utente." },
+      {
+        property: "og:description",
+        content:
+          "Plataforma de medicina de longevidade. Vista longitudinal de marcadores, alertas funcionais e plano integrado do utente.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@VivaraHealth" },
       { name: "twitter:title", content: "Vivara Health — Portal Clínico" },
-      { name: "twitter:description", content: "Plataforma de medicina de longevidade. Vista longitudinal de marcadores, alertas funcionais e plano integrado do utente." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b64e4bf8-bcc3-4325-b2a7-28fca4a17857/id-preview-821a575e--64d2db24-842c-4393-a6fc-a246bd0495a8.lovable.app-1778049508289.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b64e4bf8-bcc3-4325-b2a7-28fca4a17857/id-preview-821a575e--64d2db24-842c-4393-a6fc-a246bd0495a8.lovable.app-1778049508289.png" },
+      {
+        name: "twitter:description",
+        content:
+          "Plataforma de medicina de longevidade. Vista longitudinal de marcadores, alertas funcionais e plano integrado do utente.",
+      },
+      {
+        property: "og:image",
+        content:
+          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b64e4bf8-bcc3-4325-b2a7-28fca4a17857/id-preview-821a575e--64d2db24-842c-4393-a6fc-a246bd0495a8.lovable.app-1778049508289.png",
+      },
+      {
+        name: "twitter:image",
+        content:
+          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b64e4bf8-bcc3-4325-b2a7-28fca4a17857/id-preview-821a575e--64d2db24-842c-4393-a6fc-a246bd0495a8.lovable.app-1778049508289.png",
+      },
     ],
     links: [
       { rel: "manifest", href: "/manifest.webmanifest" },
@@ -128,6 +148,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const isAuthRoute = pathname === "/auth";
   const isReconsentRoute = pathname === "/reconsentimento";
   const isNovaPalavraPasse = pathname === "/nova-palavra-passe";
+  // Páginas públicas (ligações enviadas aos utentes por email): sem sessão nem espaço.
+  const isPublica = pathname.startsWith("/confirmar/");
   const userId = session?.user.id;
 
   // Nova versão de um documento legal (ou aceitação em falta) → pede nova aceitação.
@@ -149,18 +171,28 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }, [userId]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || isPublica) return;
     if (!session && !isAuthRoute && !isNovaPalavraPasse) {
       navigate({ to: "/auth" });
     }
     if (session && isAuthRoute) {
-      navigate({ to: "/" });
+      navigate({ to: "/hoje" });
     }
     if (session && precisaConsentir && !isReconsentRoute && !isNovaPalavraPasse) {
       navigate({ to: "/reconsentimento" });
     }
-  }, [ready, session, isAuthRoute, isReconsentRoute, isNovaPalavraPasse, precisaConsentir, navigate]);
+  }, [
+    ready,
+    session,
+    isAuthRoute,
+    isReconsentRoute,
+    isNovaPalavraPasse,
+    isPublica,
+    precisaConsentir,
+    navigate,
+  ]);
 
+  if (isPublica) return <>{children}</>;
   if (!ready) return <Carregar />;
 
   if (!session && !isAuthRoute && !isNovaPalavraPasse) return null;
@@ -195,7 +227,7 @@ function EspacoGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (semEspaco && !naComecar && pathname !== "/auth") navigate({ to: "/comecar" });
-    if (!carregando && !semEspaco && naComecar) navigate({ to: "/" });
+    if (!carregando && !semEspaco && naComecar) navigate({ to: "/hoje" });
   }, [semEspaco, naComecar, carregando, pathname, navigate]);
 
   if (carregando) return <Carregar />;

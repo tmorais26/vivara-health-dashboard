@@ -80,7 +80,7 @@ function Comecar() {
         data: { plano: null, funcao: null, profissao: null, nome_clinica: null },
       });
       await sessao.recarregar();
-      navigate({ to: "/" });
+      navigate({ to: "/hoje" });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -115,7 +115,7 @@ function Comecar() {
       return;
     }
     await sessao.recarregar();
-    navigate({ to: "/" });
+    navigate({ to: "/hoje" });
   }
 
   async function verificar() {
