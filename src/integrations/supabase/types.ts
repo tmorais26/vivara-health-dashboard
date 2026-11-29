@@ -138,7 +138,7 @@ export type Database = {
         Relationships: Rel[]
       }
       marcacoes_online: {
-        Row: { id: string; espaco_id: string; servico_id: string; profissional_id: string; inicio: string; duracao_min: number; nome: string; email: string | null; telefone: string; data_nascimento: string | null; nota: string | null; consentimento_em: string; estado: string; consulta_id: string | null; utente_id: string | null; decidido_por: string | null; decidido_em: string | null; criado_em: string }
+        Row: { id: string; espaco_id: string; servico_id: string; profissional_id: string; inicio: string; duracao_min: number; nome: string; email: string | null; telefone: string | null; data_nascimento: string | null; nota: string | null; consentimento_em: string; estado: string; consulta_id: string | null; utente_id: string | null; decidido_por: string | null; decidido_em: string | null; criado_em: string }
         Insert: { id?: string; espaco_id: string; servico_id: string; profissional_id: string; inicio: string; duracao_min: number; nome: string; email?: string | null; telefone: string; data_nascimento?: string | null; nota?: string | null; consentimento_em: string; estado?: string; consulta_id?: string | null; utente_id?: string | null; decidido_por?: string | null; decidido_em?: string | null; criado_em?: string }
         Update: { id?: string; espaco_id?: string; servico_id?: string; profissional_id?: string; inicio?: string; duracao_min?: number; nome?: string; email?: string | null; telefone?: string; data_nascimento?: string | null; nota?: string | null; consentimento_em?: string; estado?: string; consulta_id?: string | null; utente_id?: string | null; decidido_por?: string | null; decidido_em?: string | null; criado_em?: string }
         Relationships: Rel[]
@@ -344,6 +344,9 @@ export type Database = {
       definir_marcacao_membro: { Args: { p_membro: string; p_ligar: boolean }; Returns: undefined }
       vagas_por_token: { Args: { p_token: string; p_de: string; p_ate: string }; Returns: string[] }
       reagendar_por_token: { Args: { p_token: string; p_inicio: string }; Returns: Json }
+      minhas_clinicas_app: { Args: Record<string, never>; Returns: { espaco_id: string; nome: string; slug: string | null; marcacao_online: boolean; marcacao_auto: boolean }[] }
+      marcar_app: { Args: { p_slug: string; p_servico: string; p_profissional: string; p_inicio: string; p_nota: string | null }; Returns: Json }
+      meus_pedidos_app: { Args: Record<string, never>; Returns: { pedido_id: string; espaco_nome: string; profissional: string; servico: string; inicio: string; estado: string }[] }
       definir_video_padrao: { Args: { p_espaco: string; p_link: string | null }; Returns: undefined }
       consultas_para_lembrete: {
         Args: { p_de: string; p_ate: string }
