@@ -12,6 +12,7 @@ import {
   Share2,
   UsersRound,
   CalendarX2,
+  DoorOpen,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
@@ -39,6 +40,7 @@ const ICONES: Record<string, typeof FileText> = {
   medicacao_fim: Pill,
   partilha: Share2,
   consulta_desmarcada: CalendarX2,
+  utente_chegou: DoorOpen,
 };
 
 function NotificacoesPage() {
@@ -66,7 +68,10 @@ function NotificacoesPage() {
     if (n.espaco_id && membros.some((m) => m.espaco_id === n.espaco_id))
       escolherEspaco(n.espaco_id);
     const d = (n.detalhe ?? {}) as { chat?: boolean };
-    if ((n.tipo === "consulta" || n.tipo === "consulta_por_fechar") && n.ref_id)
+    if (
+      (n.tipo === "consulta" || n.tipo === "consulta_por_fechar" || n.tipo === "utente_chegou") &&
+      n.ref_id
+    )
       navigate({ to: "/consulta/$eventoId", params: { eventoId: n.ref_id } });
     else if (n.tipo === "agenda_hoje" || n.tipo === "consulta_desmarcada")
       navigate({ to: "/agenda" });

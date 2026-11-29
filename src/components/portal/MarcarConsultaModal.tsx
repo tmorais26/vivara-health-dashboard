@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarSearch, TriangleAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Field,
@@ -13,6 +14,16 @@ import { e_clinico, useSessao } from "@/lib/sessao";
 import { membrosDoEspaco, rotuloMembro, type MembroDb, type UtenteDb } from "@/lib/dados";
 import { euros } from "@/lib/faturacao";
 import type { Tables } from "@/integrations/supabase/types";
+import {
+  ausenciaEm,
+  dentroDoHorario,
+  hhmm,
+  isoDia,
+  minutosDoDia,
+  proximaVaga,
+  type AusenciaDb,
+  type HorarioDb,
+} from "@/lib/agenda";
 
 const DURACOES = [15, 20, 30, 45, 60, 90, 120];
 const LINK_VALIDO = /^https:\/\/\S{4,500}$/;
@@ -27,11 +38,14 @@ export function MarcarConsultaModal({
   onClose,
   onMarcada,
   utenteFixo,
+  inicial,
 }: {
   open: boolean;
   onClose: () => void;
   onMarcada: () => void;
   utenteFixo?: Pick<UtenteDb, "id" | "nome">;
+  /** Vaga escolhida na grelha da agenda. */
+  inicial?: { data?: string; hora?: string; profissionalId?: string };
 }) {
   const t = useT();
   const tm = t.marcar;
@@ -50,6 +64,74 @@ export function MarcarConsultaModal({
   const [videoLink, setVideoLink] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
+  const [horarios, setHorarios] = useState<HorarioDb[]>([]);
+  const [ausencias, setAusencias] = useState<AusenciaDb[]>([]);
+  const [ocupadas, setOcupadas] = useState<
+    Pick<Tables<"consultas">, "id" | "inicio" | "duracao_min" | "estado" | "profissional_id">[]
+  >([]);
+  const [semVaga, setSemVaga] = useState(false);
+
+  // Vaga escolhida na grelha.
+  useEffect(() => {
+    if (!open) return;
+    if (inicial?.data) setData(inicial.data);
+    if (inicial?.hora) setHora(inicial.hora);
+    if (inicial?.profissionalId) setProfissionalId(inicial.profissionalId);
+    setErro(null);
+    setSemVaga(false);
+  }, [open, inicial?.data, inicial?.hora, inicial?.profissionalId]);
+
+  // Horários, ausências e consultas dos próximos 30 dias (para avisos e "próxima vaga").
+  useEffect(() => {
+    if (!open || !atual) return;
+    const agora = new Date();
+    const ate = new Date(agora.getTime() + 31 * 86400000);
+    void Promise.all([
+      supabase.from("horarios").select("*").eq("espaco_id", atual.espaco_id),
+      supabase
+        .from("ausencias")
+        .select("*")
+        .eq("espaco_id", atual.espaco_id)
+        .gte("ate", agora.toISOString()),
+      supabase
+        .from("consultas")
+        .select("id, inicio, duracao_min, estado, profissional_id")
+        .eq("espaco_id", atual.espaco_id)
+        .in("estado", ["agendada", "realizada"])
+        .gte("inicio", new Date(agora.getTime() - 86400000).toISOString())
+        .lt("inicio", ate.toISOString()),
+    ]).then(([h, a, c]) => {
+      setHorarios(h.data ?? []);
+      setAusencias(a.data ?? []);
+      setOcupadas(c.data ?? []);
+    });
+  }, [open, atual]);
+
+  const aviso = useMemo(() => {
+    if (!profissionalId || !data || !hora) return null;
+    const ini = new Date(`${data}T${hora}:00`);
+    if (Number.isNaN(ini.getTime())) return null;
+    const fim = new Date(ini.getTime() + duracao * 60000);
+    const aus = ausenciaEm(ausencias, profissionalId, ini, fim);
+    if (aus) return tm.ausente(aus.motivo ?? "");
+    if (!dentroDoHorario(horarios, profissionalId, ini, duracao)) return tm.foraHorario;
+    return null;
+  }, [profissionalId, data, hora, duracao, horarios, ausencias, tm]);
+
+  function irParaProximaVaga() {
+    const v = proximaVaga({
+      horarios,
+      ausencias,
+      consultas: ocupadas,
+      membroId: profissionalId,
+      duracao,
+      desde: new Date(Date.now() + 15 * 60000),
+    });
+    setSemVaga(!v);
+    if (!v) return;
+    setData(isoDia(v));
+    setHora(hhmm(minutosDoDia(v)));
+  }
 
   useEffect(() => {
     if (!open || !atual) return;
@@ -131,7 +213,8 @@ export function MarcarConsultaModal({
       video_link: tipo === "video" ? videoLink.trim() || null : null,
     });
     setAGuardar(false);
-    if (error) return setErro(t.conta.erroGenerico);
+    if (error)
+      return setErro(/sobreposi/i.test(error.message) ? tm.sobreposicao : t.conta.erroGenerico);
     setMotivo("");
     setServicoId("");
     onMarcada();
@@ -250,6 +333,22 @@ export function MarcarConsultaModal({
               placeholder="https://meet.google.com/…"
             />
           </Field>
+        )}
+        {aviso && (
+          <p className="flex items-start gap-1.5 rounded-xl bg-state-warn-soft px-3 py-2 text-xs text-foreground">
+            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {aviso}
+          </p>
+        )}
+        {profissionalId && horarios.some((h) => h.membro_id === profissionalId) && (
+          <button
+            type="button"
+            onClick={irParaProximaVaga}
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground underline hover:text-foreground"
+          >
+            <CalendarSearch className="h-3.5 w-3.5" />
+            {semVaga ? tm.semVaga : tm.proximaVaga}
+          </button>
         )}
         <Field label={tm.motivo}>
           <input
