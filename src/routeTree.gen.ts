@@ -25,6 +25,7 @@ import { Route as ApiLembretesRouteImport } from './routes/api/lembretes'
 import { Route as ConfirmarTokenRouteImport } from './routes/confirmar.$token'
 import { Route as ConsultaEventoIdRouteImport } from './routes/consulta.$eventoId'
 import { Route as DefinicoesRecomendarRouteImport } from './routes/definicoes_.recomendar'
+import { Route as MarcarSlugRouteImport } from './routes/marcar.$slug'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -107,6 +108,11 @@ const DefinicoesRecomendarRoute = DefinicoesRecomendarRouteImport.update({
   path: '/definicoes/recomendar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MarcarSlugRoute = MarcarSlugRouteImport.update({
+  id: '/marcar/$slug',
+  path: '/marcar/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UtentesUtenteIdRoute = UtentesUtenteIdRouteImport.update({
   id: '/utentes/$utenteId',
   path: '/utentes/$utenteId',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes/recomendar': typeof DefinicoesRecomendarRoute
+  '/marcar/$slug': typeof MarcarSlugRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
 }
 export interface FileRoutesByTo {
@@ -149,6 +156,7 @@ export interface FileRoutesByTo {
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes/recomendar': typeof DefinicoesRecomendarRoute
+  '/marcar/$slug': typeof MarcarSlugRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
 }
 export interface FileRoutesById {
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes_/recomendar': typeof DefinicoesRecomendarRoute
+  '/marcar/$slug': typeof MarcarSlugRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
 }
 export interface FileRouteTypes {
@@ -190,6 +199,7 @@ export interface FileRouteTypes {
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes/recomendar'
+    | '/marcar/$slug'
     | '/utentes/$utenteId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes/recomendar'
+    | '/marcar/$slug'
     | '/utentes/$utenteId'
   id:
     | '__root__'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes_/recomendar'
+    | '/marcar/$slug'
     | '/utentes/$utenteId'
   fileRoutesById: FileRoutesById
 }
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   ConfirmarTokenRoute: typeof ConfirmarTokenRoute
   ConsultaEventoIdRoute: typeof ConsultaEventoIdRoute
   DefinicoesRecomendarRoute: typeof DefinicoesRecomendarRoute
+  MarcarSlugRoute: typeof MarcarSlugRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
 }
 
@@ -365,6 +378,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DefinicoesRecomendarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/marcar/$slug': {
+      id: '/marcar/$slug'
+      path: '/marcar/$slug'
+      fullPath: '/marcar/$slug'
+      preLoaderRoute: typeof MarcarSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/utentes/$utenteId': {
       id: '/utentes/$utenteId'
       path: '/utentes/$utenteId'
@@ -392,6 +412,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfirmarTokenRoute: ConfirmarTokenRoute,
   ConsultaEventoIdRoute: ConsultaEventoIdRoute,
   DefinicoesRecomendarRoute: DefinicoesRecomendarRoute,
+  MarcarSlugRoute: MarcarSlugRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,
 }
 export const routeTree = rootRouteImport

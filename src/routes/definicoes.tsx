@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MarcacaoOnlineCard } from "@/components/marcacao/MarcacaoOnlineCard";
 import {
   BellRing,
   Languages,
@@ -59,6 +60,7 @@ function DefinicoesPage() {
           <NotificacoesGlobais />
           <LembretesCard />
           <IaCard />
+          <MarcacaoOnlineCard />
           <VideoCard />
           <RecomendarCard />
           <AgendaCard />

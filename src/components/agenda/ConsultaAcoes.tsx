@@ -13,6 +13,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { SimpleModal, inputClass } from "@/components/portal/SimpleModal";
 import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
+import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
 import type { ConsultaDb } from "@/lib/dados";
 import { hhmm, isoDia, minutosDoDia } from "@/lib/agenda";
@@ -53,6 +54,7 @@ export function ConsultaAcoes({
   const [erro, setErro] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
   const [cobrar, setCobrar] = useState(false);
+  const [proxima, setProxima] = useState(false);
 
   useEffect(() => {
     setC(consulta);
@@ -105,7 +107,7 @@ export function ConsultaAcoes({
   return (
     <>
       <SimpleModal
-        open={!cobrar}
+        open={!cobrar && !proxima}
         onClose={onClose}
         title={utenteNome}
         description={`${quando.toLocaleString(idioma === "pt" ? "pt-PT" : "en-GB", {
@@ -282,6 +284,12 @@ export function ConsultaAcoes({
               {t.video.entrar}
             </a>
           )}
+          {c.estado !== "cancelada" && (
+            <button type="button" className={botao} onClick={() => setProxima(true)}>
+              <CalendarClock className="h-3.5 w-3.5" />
+              {ta.proxima}
+            </button>
+          )}
           <Link to="/utentes/$utenteId" params={{ utenteId: c.utente_id }} className={botao}>
             {ta.ficha}
           </Link>
@@ -297,6 +305,17 @@ export function ConsultaAcoes({
           </p>
         )}
       </SimpleModal>
+      <MarcarConsultaModal
+        open={proxima}
+        utenteFixo={{ id: c.utente_id, nome: utenteNome }}
+        inicial={{ profissionalId: c.profissional_id }}
+        onClose={() => setProxima(false)}
+        onMarcada={() => {
+          setProxima(false);
+          onMudou();
+          onClose();
+        }}
+      />
       <RegistarPagamento
         consulta={cobrar ? c : null}
         jaPago={pago}

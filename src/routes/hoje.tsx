@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
 import { ConsultaAcoes } from "@/components/agenda/ConsultaAcoes";
+import { PedidosMarcacao } from "@/components/marcacao/PedidosMarcacao";
 import { membrosDoEspaco, rotuloMembro, soData, type ConsultaDb, type MembroDb } from "@/lib/dados";
 import { euros, podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -274,6 +275,7 @@ function HojePage() {
         ) : (
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
             <div className="space-y-4">
+              <PedidosMarcacao nomeDe={prof} onMudou={() => void carregar()} />
               {clinico &&
                 atual &&
                 dados.hoje.some(
