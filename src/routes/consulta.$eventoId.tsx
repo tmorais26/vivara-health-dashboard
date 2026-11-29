@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Lock, RotateCcw, UserX } from "lucide-react";
+import { ArrowLeft, Check, Lock, RotateCcw, UserX, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { Editor, ListaRegistos } from "@/components/ficha/FichaUtente";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useAlinharEspaco, useSessao } from "@/lib/sessao";
+import { euros } from "@/lib/faturacao";
 import {
   dataHora,
   membrosDoEspaco,
@@ -136,7 +137,18 @@ function ConsultaPage() {
               {consulta.tipo === "video" ? tf.video : tf.presencial} ·{" "}
               {nomeDe(consulta.profissional_id)}
             </p>
+            {consulta.valor !== null && (
+              <p className="mt-1 text-xs text-muted-foreground">{euros(Number(consulta.valor))}</p>
+            )}
             {consulta.motivo && <p className="mt-1 text-sm text-foreground">{consulta.motivo}</p>}
+            {consulta.tipo === "video" && (
+              <VideoConsulta
+                consultaId={consulta.id}
+                link={consulta.video_link}
+                podeEditar={consulta.estado === "agendada"}
+                onGuardado={carregar}
+              />
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
               <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
                 {tf.estado[consulta.estado]}
@@ -215,5 +227,87 @@ function ConsultaPage() {
       </main>
       <MobileNavTabs />
     </PortalShell>
+  );
+}
+
+// Videoconsulta: botão para entrar na sala e, antes da consulta, alterar o link.
+function VideoConsulta({
+  consultaId,
+  link,
+  podeEditar,
+  onGuardado,
+}: {
+  consultaId: string;
+  link: string | null;
+  podeEditar: boolean;
+  onGuardado: () => void;
+}) {
+  const tv = useT().video;
+  const [aEditar, setAEditar] = useState(false);
+  const [valor, setValor] = useState(link ?? "");
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function guardar() {
+    const v = valor.trim();
+    if (v && !/^https:\/\/\S{4,500}$/.test(v)) return setErro(tv.linkInvalido);
+    const { error } = await supabase
+      .from("consultas")
+      .update({ video_link: v || null })
+      .eq("id", consultaId);
+    if (error) return setErro(tv.linkInvalido);
+    setErro(null);
+    setAEditar(false);
+    onGuardado();
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {link && !aEditar && (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-state-ok px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
+        >
+          <Video className="h-3.5 w-3.5" />
+          {tv.entrar}
+        </a>
+      )}
+      {!link && !aEditar && <span className="text-xs text-muted-foreground">{tv.semLink}</span>}
+      {podeEditar && !aEditar && (
+        <button
+          type="button"
+          onClick={() => setAEditar(true)}
+          className="rounded-full border border-border px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
+        >
+          {tv.editar}
+        </button>
+      )}
+      {aEditar && (
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <input
+            type="url"
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
+            placeholder="https://meet.google.com/…"
+            aria-label={tv.linkConsulta}
+            className="min-w-[260px] flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-foreground"
+            autoFocus
+          />
+          <button
+            type="button"
+            onClick={() => void guardar()}
+            className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background"
+          >
+            OK
+          </button>
+          {erro && (
+            <span role="alert" className="text-xs text-state-alert">
+              {erro}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

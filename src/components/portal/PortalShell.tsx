@@ -6,6 +6,7 @@ import {
   Calendar,
   MessagesSquare,
   UsersRound,
+  Receipt,
   LogOut,
   Settings,
   ShieldCheck,
@@ -18,10 +19,11 @@ import { useT } from "@/lib/i18n";
 import { useNotificacoesDb } from "@/lib/notificacoes";
 import { usePrefsMedico } from "@/lib/medico-prefs";
 import { iniciais, nomeAtual, useSessaoOpcional } from "@/lib/sessao";
+import { podeFaturar } from "@/lib/faturacao";
 
 type NavItem = {
   label: string;
-  to: "/" | "/agenda" | "/mensagens" | "/notificacoes" | "/equipa" | "/definicoes";
+  to: "/" | "/agenda" | "/mensagens" | "/notificacoes" | "/equipa" | "/faturacao" | "/definicoes";
   soDesktop?: boolean;
   icon: typeof Users;
   match?: (pathname: string) => boolean;
@@ -46,6 +48,9 @@ function useNavItems(): NavItem[] {
       ? [{ label: t.mensagens.nav, to: "/mensagens" as const, icon: MessagesSquare }]
       : []),
     { label: t.notifDb.titulo, to: "/notificacoes", icon: Bell, badge: naoLidas },
+    ...(podeFaturar(sessao?.atual)
+      ? [{ label: t.faturacao.nav, to: "/faturacao" as const, icon: Receipt, soDesktop: true }]
+      : []),
     ...(clinica
       ? [{ label: t.equipa.nav, to: "/equipa" as const, icon: UsersRound, soDesktop: true }]
       : []),

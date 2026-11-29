@@ -56,6 +56,7 @@ export function emailLembrete(c: {
   utente_nome: string;
   espaco_nome: string;
   profissional_nome: string;
+  video_link?: string | null;
 }) {
   const quando = new Date(c.inicio);
   const dia = quando.toLocaleDateString("pt-PT", {
@@ -77,6 +78,9 @@ export function emailLembrete(c: {
     "",
     `Lembramos que tem uma consulta amanhã, ${dia}, às ${hora}, ${onde}, com ${c.profissional_nome}.`,
     "",
+    ...(c.video_link
+      ? [`Para entrar na videoconsulta, use esta ligação à hora marcada: ${c.video_link}`, ""]
+      : []),
     `Se não puder comparecer, avise ${c.espaco_nome} com antecedência.`,
     "",
     "Este é um email automático; não responda a esta mensagem.",
@@ -84,6 +88,7 @@ export function emailLembrete(c: {
   const html = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111;max-width:520px">
 <p>Olá ${escapar(primeiro)},</p>
 <p>Lembramos que tem uma consulta <strong>amanhã, ${escapar(dia)}, às ${escapar(hora)}</strong>, ${escapar(onde)}, com ${escapar(c.profissional_nome)}.</p>
+${c.video_link ? `<p><a href="${escapar(c.video_link)}" style="display:inline-block;background:#111;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Entrar na videoconsulta</a></p>` : ""}
 <p>Se não puder comparecer, avise ${escapar(c.espaco_nome)} com antecedência.</p>
 <p style="font-size:12px;color:#666">Este é um email automático; não responda a esta mensagem.</p>
 </div>`;
@@ -104,8 +109,22 @@ export async function enviarLembretesDeAmanha() {
 
   let enviados = 0;
   let falhados = 0;
+  // Links de videoconsulta das consultas a lembrar.
+  const ids = (data ?? []).filter((c) => c.tipo === "video").map((c) => c.consulta_id);
+  const links = new Map<string, string | null>();
+  if (ids.length) {
+    const { data: vs } = await supabaseAdmin
+      .from("consultas")
+      .select("id, video_link")
+      .in("id", ids);
+    for (const v of vs ?? []) links.set(v.id, v.video_link);
+  }
+
   for (const c of data ?? []) {
-    const { assunto, texto, html } = emailLembrete(c);
+    const { assunto, texto, html } = emailLembrete({
+      ...c,
+      video_link: links.get(c.consulta_id) ?? null,
+    });
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },

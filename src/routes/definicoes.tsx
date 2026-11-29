@@ -13,11 +13,12 @@ import {
   Gift,
   ChevronRight,
   AlarmClock,
+  Video,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { e_admin, useSessao } from "@/lib/sessao";
+import { e_admin, e_clinico, useSessao } from "@/lib/sessao";
 import { definirUsarAgenda, usePrefsMedico } from "@/lib/medico-prefs";
 import { exportarEspaco } from "@/lib/exportacao";
 import { ImportarUtentesModal } from "@/components/portal/ImportarUtentesModal";
@@ -56,6 +57,7 @@ function DefinicoesPage() {
           <ContaCard />
           <NotificacoesGlobais />
           <LembretesCard />
+          <VideoCard />
           <RecomendarCard />
           <AgendaCard />
           <DadosCard />
@@ -278,6 +280,71 @@ function RecomendarCard() {
       </span>
       <ChevronRight className="h-4 w-4 text-muted-foreground" />
     </Link>
+  );
+}
+
+// Link pessoal da sala de videoconsulta (por espaço de trabalho).
+function VideoCard() {
+  const tv = useT().video;
+  const guardarTxt = useT().faturacao.guardar;
+  const sessao = useSessao();
+  const atual = sessao.atual;
+  const [link, setLink] = useState(atual?.video_link_padrao ?? "");
+  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  useEffect(() => setLink(atual?.video_link_padrao ?? ""), [atual?.video_link_padrao]);
+  if (!atual || !e_clinico(atual)) return null;
+
+  async function guardar() {
+    if (!atual) return;
+    const v = link.trim();
+    if (v && !/^https:\/\/\S{4,500}$/.test(v)) return setMsg({ ok: false, texto: tv.linkInvalido });
+    const { error } = await supabase.rpc("definir_video_padrao", {
+      p_espaco: atual.espaco_id,
+      p_link: v || null,
+    });
+    if (error) return setMsg({ ok: false, texto: tv.linkInvalido });
+    setMsg({ ok: true, texto: tv.guardado });
+    await sessao.recarregar();
+  }
+
+  return (
+    <Card icon={<Video className="h-4 w-4" />} title={tv.titulo} sub={tv.sub}>
+      <div className="px-5 py-4">
+        <label htmlFor="video-padrao" className="text-sm text-foreground">
+          {tv.linkPadrao}
+        </label>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <input
+            id="video-padrao"
+            type="url"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              setMsg(null);
+            }}
+            placeholder="https://meet.google.com/abc-defg-hij"
+            className="min-w-[240px] flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+          />
+          <button
+            type="button"
+            onClick={() => void guardar()}
+            className="rounded-full bg-foreground px-4 py-2 text-xs font-medium text-background hover:opacity-90"
+          >
+            {guardarTxt}
+          </button>
+        </div>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">{tv.linkPadraoAjuda}</p>
+        {msg && (
+          <p
+            role={msg.ok ? "status" : "alert"}
+            className={`mt-1 text-xs ${msg.ok ? "text-state-ok" : "text-state-alert"}`}
+          >
+            {msg.texto}
+          </p>
+        )}
+      </div>
+    </Card>
   );
 }
 
