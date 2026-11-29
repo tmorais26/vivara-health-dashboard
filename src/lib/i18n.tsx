@@ -1144,6 +1144,8 @@ const pt = {
   marcacaoConfig: {
     titulo: "Marcação online",
     sub: "Página pública onde os utentes marcam nas vagas livres dos horários",
+    soClinicas:
+      "A marcação online e a alteração de consultas pelo utente (na página e na app) estão disponíveis no Plano Clínica, para cada médico da clínica.",
     ligar: "Permitir marcações online",
     endereco: "Endereço da página",
     modo: "Ao marcar",
@@ -2685,6 +2687,8 @@ const en: Dicionario = {
   marcacaoConfig: {
     titulo: "Online booking",
     sub: "Public page where patients book free slots from the schedules",
+    soClinicas:
+      "Online booking and appointment changes by the patient (on the page and in the app) are available on the Clinic Plan, for each doctor in the clinic.",
     ligar: "Allow online bookings",
     endereco: "Page address",
     modo: "When booking",

@@ -76,6 +76,19 @@ export function MarcacaoOnlineCard() {
   }, [carregar]);
 
   if (!atual) return null;
+  // Só clínicas (e cada médico da clínica); médicos individuais não têm agendamento online.
+  if (atual.espaco.tipo !== "clinica") {
+    if (!admin) return null;
+    return (
+      <section className="flex items-start gap-3 rounded-2xl border border-border bg-surface-raised px-5 py-4">
+        <Globe className="mt-0.5 h-4 w-4 text-muted-foreground" />
+        <div>
+          <h2 className="text-sm font-medium text-foreground">{tm.titulo}</h2>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{tm.soClinicas}</p>
+        </div>
+      </section>
+    );
+  }
   const profissionais = membros.filter(
     (m) => m.estado === "ativo" && (m.funcao === "medico" || m.funcao === "profissional"),
   );

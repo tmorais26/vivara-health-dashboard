@@ -67,7 +67,8 @@ export function PedidosMarcacao({
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
             <div className="min-w-0 text-sm">
               <div className="text-foreground">
-                {p.nome} · <span className="tabular">{p.telefone}</span>
+                {p.nome}
+                {p.telefone ? <> · <span className="tabular">{p.telefone}</span></> : null}
                 {p.email ? <span className="text-muted-foreground"> · {p.email}</span> : null}
               </div>
               <div className="text-[11px] text-muted-foreground">
