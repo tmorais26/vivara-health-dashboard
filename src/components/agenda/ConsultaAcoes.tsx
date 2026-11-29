@@ -17,7 +17,7 @@ import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
 import type { ConsultaDb } from "@/lib/dados";
 import { hhmm, isoDia, minutosDoDia } from "@/lib/agenda";
-import { euros, podeFaturar } from "@/lib/faturacao";
+import { euros, gestaoCompleta } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
 
@@ -45,7 +45,7 @@ export function ConsultaAcoes({
   const idioma = useIdioma();
   const { atual } = useSessao();
   const clinico = e_clinico(atual);
-  const faturacao = podeFaturar(atual);
+  const faturacao = gestaoCompleta(atual);
   const [c, setC] = useState<ConsultaDb | null>(consulta);
   const [pago, setPago] = useState(0);
   const [reagendar, setReagendar] = useState(false);
@@ -64,7 +64,7 @@ export function ConsultaAcoes({
     const d = new Date(consulta.inicio);
     setData(isoDia(d));
     setHora(hhmm(minutosDoDia(d)));
-    if (podeFaturar(atual))
+    if (gestaoCompleta(atual))
       void supabase
         .from("pagamentos")
         .select("valor")
