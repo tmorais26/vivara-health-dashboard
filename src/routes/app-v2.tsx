@@ -2892,7 +2892,7 @@ function AvisosScreen() {
   const { L, lang } = useLang();
   const notifs = useNotifications();
 
-  const tone = (k: AppNotif["kind"]) => (k === "analise" ? "success" : k === "pedido" ? "alert" : "info");
+  const tone = (k: AppNotif["kind"]) => (k === "analise" ? "success" : k === "pedido" || k === "pagamento" ? "alert" : "info");
   const icon = (k: AppNotif["kind"]) => (k === "consulta" ? CalIcon : k === "pedido" ? Icon.bell : Icon.doc);
 
   const open = (n: AppNotif) => {
@@ -3113,7 +3113,7 @@ const hhmm = (iso: string) => (iso.slice(11, 16) && iso.slice(11, 16) !== "00:00
 interface AppNotif {
   id: string;
   iso: string;
-  kind: "consulta" | "analise" | "pedido" | "resumo";
+  kind: "consulta" | "analise" | "pedido" | "resumo" | "pagamento";
   titlePt: string; titleEn: string;
   bodyPt: string; bodyEn: string;
   to: NavRoute;
@@ -3149,11 +3149,28 @@ function useConditions() {
   };
 }
 
+/** Pagamentos por pagar como notificações (vêm do portal; ficam por ler até a pessoa as abrir). */
+function paymentNotifs(list: PagamentoApp[] | null): AppNotif[] {
+  if (!list) return [];
+  return splitPagamentos(list).porPagar.map((p) => {
+    const due = p.expiraEm ? fmtDayLisbon(p.expiraEm, "pt") : null;
+    const dueEn = p.expiraEm ? fmtDayLisbon(p.expiraEm, "en") : null;
+    return {
+      id: `pagamento-${p.token}`, iso: p.criadoEm, kind: "pagamento" as const,
+      titlePt: "Pagamento por pagar", titleEn: "Payment due",
+      bodyPt: `${p.clinica} · ${fmtEuro(p.valor, "pt")}${due ? ` · pagar até ${due}` : ""}`,
+      bodyEn: `${p.clinica} · ${fmtEuro(p.valor, "en")}${dueEn ? ` · pay by ${dueEn}` : ""}`,
+      to: "pagamentos" as const,
+    };
+  });
+}
+
 function useNotifications() {
   const [read, setRead] = useState<string[]>([]);
   useEffect(() => { setRead(loadRead()); }, []);
+  const { list: pagamentos } = usePagamentos();
   const isRead = (n: AppNotif) => !!n.readByDefault || read.includes(n.id);
-  const items = [...APP_NOTIFS].sort((a, b) => b.iso.localeCompare(a.iso));
+  const items = [...paymentNotifs(pagamentos), ...APP_NOTIFS].sort((a, b) => b.iso.localeCompare(a.iso));
   return {
     items,
     isRead,
