@@ -16,6 +16,7 @@ import { euros } from "@/lib/faturacao";
 import { soData, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { envioRotulo } from "@/components/pagamentos/PagamentosEmAberto";
 
 type Pedido = Tables<"pedidos_pagamento">;
 
@@ -117,6 +118,8 @@ export function PedidosPagamento({
                   <span className="tabular text-foreground">· {euros(Number(p.valor))}</span>
                   <div className="text-[11px] text-muted-foreground">
                     {soData(p.criado_em, idioma)}
+                    {p.origem === "auto" ? ` · ${tp.automatico}` : ""}
+                    {e === "pendente" ? ` · ${envioRotulo(p, tp)}` : ""}
                     {p.metodo ? ` · ${tp[p.metodo as "mbw" | "mb" | "cc"]}` : ""}
                   </div>
                 </div>

@@ -32,12 +32,6 @@ export const verificarPagamentoOnline = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const escapar = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
-  );
-
 export type EstadoEnvio = "ok" | "sem_email" | "nao_configurado" | "erro";
 
 // Envia ao utente a ligação de pagamento (sem dados de saúde no email).
@@ -52,53 +46,36 @@ export const enviarPedidoPagamento = createServerFn({ method: "POST" })
     // Lido com a sessão de quem pede: só a faturação desse espaço vê o pedido.
     const { data: p } = await context.supabase
       .from("pedidos_pagamento")
-      .select("token, valor, estado, expira_em, utentes(nome, email), espacos(nome)")
+      .select("id, token, valor, descricao, estado, expira_em, utentes(nome, email), espacos(nome)")
       .eq("id", data.pedidoId)
       .maybeSingle();
     if (!p || p.estado !== "pendente") return { estado: "erro" };
     const utente = p.utentes as unknown as { nome: string; email: string | null } | null;
     const espaco = (p.espacos as unknown as { nome: string } | null)?.nome ?? "";
     if (!utente?.email) return { estado: "sem_email" };
-    const chave = process.env.RESEND_API_KEY;
-    const remetente = process.env.EMAIL_REMETENTE;
-    if (!chave || !remetente) return { estado: "nao_configurado" };
+    const { emailConfigurado, enviarEmail, emailPagamento, garantirReferencia } =
+      await import("@/lib/cobrancas.server");
+    if (!emailConfigurado()) return { estado: "nao_configurado" };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const req = getRequest();
     const base = (process.env.APP_URL || (req ? new URL(req.url).origin : "")).replace(/\/$/, "");
-    const ligacao = `${base}/pagar/${p.token}`;
-    const valor = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(
-      Number(p.valor),
-    );
-    const ate = new Date(p.expira_em).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" });
-    const nome = utente.nome.trim().split(/\s+/)[0];
-    const assunto = `Pagamento — ${espaco}`;
-    const texto = [
-      `Olá ${nome},`,
-      "",
-      `Tem um pagamento de ${valor} para ${espaco}.`,
-      `Pode pagar por MB WAY, referência Multibanco ou cartão até ${ate}:`,
-      ligacao,
-      "",
-      "Se já pagou, ignore este email.",
-    ].join("\n");
-    const html = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111;max-width:520px">
-<p>Olá ${escapar(nome)},</p>
-<p>Tem um pagamento de <strong>${escapar(valor)}</strong> para ${escapar(espaco)}.</p>
-<p>Pode pagar por MB WAY, referência Multibanco ou cartão até ${escapar(ate)}.</p>
-<p><a href="${escapar(ligacao)}" style="display:inline-block;background:#111;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Pagar</a></p>
-<p style="font-size:13px;color:#555">Se já pagou, ignore este email.</p>
-<p style="font-size:12px;color:#666">Este é um email automático; não responda a esta mensagem.</p>
-</div>`;
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: remetente,
-        to: [utente.email],
-        subject: assunto,
-        text: texto,
-        html,
+    const ref = await garantirReferencia(p.token).catch(() => null);
+    const ok = await enviarEmail(
+      utente.email,
+      emailPagamento({
+        tipo: "inicial",
+        nome: utente.nome,
+        espaco,
+        valor: Number(p.valor),
+        descricao: p.descricao,
+        entidade: ref?.entidade ?? null,
+        referencia: ref?.referencia ?? null,
+        ate: p.expira_em,
+        ligacao: `${base}/pagar/${p.token}`,
       }),
-    }).catch(() => null);
-    return { estado: r?.ok ? "ok" : "erro" };
+    );
+    // Conta como enviado: os lembretes automáticos seguem a partir daqui.
+    if (ok) await supabaseAdmin.rpc("marcar_envio_cobranca", { p_pedido: p.id, p_tipo: "inicial" });
+    return { estado: ok ? "ok" : "erro" };
   });

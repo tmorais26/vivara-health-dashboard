@@ -17,6 +17,7 @@ import { dataHora, membrosDoEspaco, rotuloMembro, soData, type MembroDb } from "
 import { lerNumero } from "@/lib/marcadores";
 import { euros, podeFaturar } from "@/lib/faturacao";
 import { Insights, type PeriodoInsights } from "@/components/gestao/Insights";
+import { PagamentosEmAberto } from "@/components/pagamentos/PagamentosEmAberto";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
 import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
@@ -283,6 +284,7 @@ function PorCobrar() {
     );
   return (
     <>
+      <PagamentosEmAberto />
       <p className="mb-3 text-xs text-muted-foreground">{tf.cobrarAjuda}</p>
       {porCobrar.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border bg-surface-raised px-6 py-10 text-center text-sm text-muted-foreground">

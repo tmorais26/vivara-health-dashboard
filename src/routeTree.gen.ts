@@ -21,6 +21,7 @@ import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as NovaPalavraPasseRouteImport } from './routes/nova-palavra-passe'
 import { Route as ReconsentimentoRouteImport } from './routes/reconsentimento'
+import { Route as ApiCobrancasRouteImport } from './routes/api/cobrancas'
 import { Route as ApiEasypayRouteImport } from './routes/api/easypay'
 import { Route as ApiLembretesRouteImport } from './routes/api/lembretes'
 import { Route as ConfirmarTokenRouteImport } from './routes/confirmar.$token'
@@ -90,6 +91,11 @@ const ReconsentimentoRoute = ReconsentimentoRouteImport.update({
   path: '/reconsentimento',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCobrancasRoute = ApiCobrancasRouteImport.update({
+  id: '/api/cobrancas',
+  path: '/api/cobrancas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiEasypayRoute = ApiEasypayRouteImport.update({
   id: '/api/easypay',
   path: '/api/easypay',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
     | '/confirmar/$token'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
     | '/confirmar/$token'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
     | '/confirmar/$token'
@@ -280,6 +292,7 @@ export interface RootRouteChildren {
   NotificacoesRoute: typeof NotificacoesRoute
   NovaPalavraPasseRoute: typeof NovaPalavraPasseRoute
   ReconsentimentoRoute: typeof ReconsentimentoRoute
+  ApiCobrancasRoute: typeof ApiCobrancasRoute
   ApiEasypayRoute: typeof ApiEasypayRoute
   ApiLembretesRoute: typeof ApiLembretesRoute
   ConfirmarTokenRoute: typeof ConfirmarTokenRoute
@@ -376,6 +389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReconsentimentoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cobrancas': {
+      id: '/api/cobrancas'
+      path: '/api/cobrancas'
+      fullPath: '/api/cobrancas'
+      preLoaderRoute: typeof ApiCobrancasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/easypay': {
       id: '/api/easypay'
       path: '/api/easypay'
@@ -448,6 +468,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificacoesRoute: NotificacoesRoute,
   NovaPalavraPasseRoute: NovaPalavraPasseRoute,
   ReconsentimentoRoute: ReconsentimentoRoute,
+  ApiCobrancasRoute: ApiCobrancasRoute,
   ApiEasypayRoute: ApiEasypayRoute,
   ApiLembretesRoute: ApiLembretesRoute,
   ConfirmarTokenRoute: ConfirmarTokenRoute,

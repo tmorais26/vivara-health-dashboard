@@ -66,13 +66,13 @@ export type Database = {
         Relationships: Rel[]
       }
       pagamentos_config: {
-        Row: { espaco_id: string; ativo: boolean; ambiente: string; account_id: string | null; api_key_id: string | null; metodos: string[]; validade_dias: number; atualizado_em: string }
+        Row: { espaco_id: string; ativo: boolean; ambiente: string; account_id: string | null; api_key_id: string | null; metodos: string[]; validade_dias: number; atualizado_em: string; cobranca_auto: boolean; espera_horas: number; lembrete1_dias: number; lembrete2_dias: number }
         Insert: { espaco_id: string; ativo?: boolean; ambiente?: string; account_id?: string | null; api_key_id?: string | null; metodos?: string[]; validade_dias?: number; atualizado_em?: string }
         Update: { espaco_id?: string; ativo?: boolean; ambiente?: string; account_id?: string | null; api_key_id?: string | null; metodos?: string[]; validade_dias?: number; atualizado_em?: string }
         Relationships: Rel[]
       }
       pedidos_pagamento: {
-        Row: { id: string; espaco_id: string; utente_id: string; consulta_id: string | null; valor: number; descricao: string; token: string; estado: string; metodo: string | null; mb_entidade: string | null; mb_referencia: string | null; mb_expira: string | null; pagamento_id: string | null; criado_por: string; criado_em: string; expira_em: string; pago_em: string | null }
+        Row: { id: string; espaco_id: string; utente_id: string; consulta_id: string | null; valor: number; descricao: string; token: string; estado: string; metodo: string | null; mb_entidade: string | null; mb_referencia: string | null; mb_expira: string | null; pagamento_id: string | null; criado_por: string; criado_em: string; expira_em: string; pago_em: string | null; origem: string; enviado_em: string | null; lembrete1_em: string | null; lembrete2_em: string | null }
         Insert: { id?: string; espaco_id: string; utente_id: string; consulta_id?: string | null; valor: number; descricao: string; token?: string; estado?: string; metodo?: string | null; mb_entidade?: string | null; mb_referencia?: string | null; mb_expira?: string | null; pagamento_id?: string | null; criado_por: string; criado_em?: string; expira_em: string; pago_em?: string | null }
         Update: { id?: string; espaco_id?: string; utente_id?: string; consulta_id?: string | null; valor?: number; descricao?: string; token?: string; estado?: string; metodo?: string | null; mb_entidade?: string | null; mb_referencia?: string | null; mb_expira?: string | null; pagamento_id?: string | null; criado_por?: string; criado_em?: string; expira_em?: string; pago_em?: string | null }
         Relationships: Rel[]
@@ -372,6 +372,12 @@ export type Database = {
       falhar_tentativa_pagamento: { Args: { p_easypay_id: string }; Returns: undefined }
       meus_pagamentos_app: { Args: Record<string, never>; Returns: { espaco_nome: string; descricao: string; valor: number; estado: string; token: string | null; criado_em: string; expira_em: string }[] }
       insights_financeiros: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
+      definir_cobranca_auto: { Args: { p_espaco: string; p_ligar: boolean; p_espera_horas: number; p_lembrete1: number; p_lembrete2: number }; Returns: undefined }
+      cobrancas_devidas: { Args: Record<string, never>; Returns: { consulta_id: string; espaco_id: string; utente_id: string; valor: number; inicio: string }[] }
+      criar_pedido_auto: { Args: { p_consulta: string; p_valor: number }; Returns: string | null }
+      envios_cobranca_pendentes: { Args: Record<string, never>; Returns: { pedido_id: string; token: string; tipo: string; email: string; nome: string; espaco: string; valor: number; descricao: string; mb_entidade: string | null; mb_referencia: string | null; expira_em: string; metodos: string[] }[] }
+      marcar_envio_cobranca: { Args: { p_pedido: string; p_tipo: string }; Returns: undefined }
+      validar_segredo_cron: { Args: { p_segredo: string }; Returns: boolean }
       minhas_clinicas_app: { Args: Record<string, never>; Returns: { espaco_id: string; nome: string; slug: string | null; marcacao_online: boolean; marcacao_auto: boolean }[] }
       marcar_app: { Args: { p_slug: string; p_servico: string; p_profissional: string; p_inicio: string; p_nota: string | null }; Returns: Json }
       meus_pedidos_app: { Args: Record<string, never>; Returns: { pedido_id: string; espaco_nome: string; profissional: string; servico: string; inicio: string; estado: string }[] }

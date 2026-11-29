@@ -19,7 +19,11 @@ export function PagamentosOnlineCard() {
     accountId: "",
     apiKey: "",
     metodos: ["mbw", "mb", "cc"] as string[],
-    validade: "7",
+    validade: "30",
+    auto: true,
+    espera: "2",
+    l1: "7",
+    l2: "15",
   });
   const [temChave, setTemChave] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -40,7 +44,11 @@ export function PagamentosOnlineCard() {
           accountId: data?.account_id ?? "",
           apiKey: "",
           metodos: data?.metodos ?? ["mbw", "mb", "cc"],
-          validade: String(data?.validade_dias ?? 7),
+          validade: String(data?.validade_dias ?? 30),
+          auto: data?.cobranca_auto ?? true,
+          espera: String(data?.espera_horas ?? 2),
+          l1: String(data?.lembrete1_dias ?? 7),
+          l2: String(data?.lembrete2_dias ?? 15),
         });
       });
   }, [espacoId]);
@@ -66,6 +74,19 @@ export function PagamentosOnlineCard() {
       p_validade_dias: validade,
     });
     if (error) return setMsg({ ok: false, texto: tp.erro });
+    const espera = Number(f.espera);
+    const l1 = Number(f.l1);
+    const l2 = Number(f.l2);
+    if (!(espera >= 0 && espera <= 72) || !(l1 >= 1 && l1 <= 60) || !(l2 > l1 && l2 <= 90))
+      return setMsg({ ok: false, texto: tp.erroLembretes });
+    const { error: e2 } = await supabase.rpc("definir_cobranca_auto", {
+      p_espaco: espacoId,
+      p_ligar: f.auto,
+      p_espera_horas: espera,
+      p_lembrete1: l1,
+      p_lembrete2: l2,
+    });
+    if (e2) return setMsg({ ok: false, texto: tp.erro });
     if (f.apiKey.trim()) setTemChave(true);
     setF((x) => ({ ...x, apiKey: "" }));
     setMsg({ ok: true, texto: tp.guardado });
@@ -159,6 +180,39 @@ export function PagamentosOnlineCard() {
             />
           </label>
         </div>
+        <fieldset className="rounded-xl border border-border px-4 py-3">
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-foreground"
+              checked={f.auto}
+              onChange={(e) => setF({ ...f, auto: e.target.checked })}
+            />
+            {tp.auto}
+          </label>
+          <p className="mt-1 text-[11px] text-muted-foreground">{tp.autoAjuda}</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            {(
+              [
+                ["espera", tp.espera],
+                ["l1", tp.lembrete1],
+                ["l2", tp.lembrete2],
+              ] as const
+            ).map(([k, rot]) => (
+              <label key={k} className={rotulo}>
+                {rot}
+                <input
+                  className={`${inputClass} mt-1`}
+                  inputMode="numeric"
+                  disabled={!f.auto}
+                  value={f[k]}
+                  onChange={(e) => setF({ ...f, [k]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-muted-foreground">{tp.precisaEmail}</p>
+        </fieldset>
         <div>
           <span className={rotulo}>{tp.notificacao}</span>
           <div className="mt-1 flex items-center gap-2">
