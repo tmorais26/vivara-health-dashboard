@@ -1,21 +1,8 @@
-// A minha clínica, visto pelo utente: consultas, exames pedidos, requisições,
+// A minha clínica, visto pelo utente: exames pedidos, requisições,
 // documentos emitidos e os dados administrativos (NIF, SNS, seguro).
 // Os dados vêm das tabelas do portal (só leitura, exceto os dados
 // administrativos do próprio). Este ficheiro é puro: tipos, regras e
 // validações, testáveis sem rede.
-
-export interface ConsultaView {
-  id: string;
-  inicio: string;          // ISO
-  duracaoMin: number;
-  tipo: "presencial" | "video";
-  estado: "agendada" | "realizada" | "cancelada" | "falta";
-  titulo: string | null;   // nome do serviço, se houver
-  profissional: string | null;
-  clinica: string | null;
-  /** Só nas videoconsultas: se há link para entrar (não o link em si). */
-  temVideo: boolean;
-}
 
 export interface ExamePedidoView {
   id: string;
@@ -55,7 +42,6 @@ export interface MeusDados {
 export interface MinhaClinica {
   ligado: boolean;         // a conta está ligada a uma ficha no portal
   clinicas: string[];
-  consultas: ConsultaView[];
   exames: ExamePedidoView[];
   requisicoes: RequisicaoView[];
   documentos: DocumentoView[];
@@ -67,45 +53,6 @@ export const DOC_TIPO_LABEL: Record<DocumentoTipo, { pt: string; en: string }> =
   acompanhante: { pt: "Declaração de acompanhante", en: "Companion statement" },
   atestado:     { pt: "Atestado", en: "Medical certificate" },
 };
-
-// ─── Videoconsulta ───────────────────────────────────
-/** O botão fica ativo 10 minutos antes e até 30 minutos depois do fim previsto. */
-export const VIDEO_ABRE_MIN = 10;
-export const VIDEO_FECHA_DEPOIS_MIN = 30;
-
-export type VideoState = "cedo" | "aberta" | "terminada";
-
-export function videoState(inicioIso: string, duracaoMin: number, now: Date = new Date()): VideoState {
-  const start = new Date(inicioIso).getTime();
-  const t = now.getTime();
-  if (t < start - VIDEO_ABRE_MIN * 60_000) return "cedo";
-  if (t > start + (duracaoMin + VIDEO_FECHA_DEPOIS_MIN) * 60_000) return "terminada";
-  return "aberta";
-}
-
-/** Quando o botão abre (para mostrar «disponível a partir das 14:20»). */
-export function videoOpensAt(inicioIso: string): Date {
-  return new Date(new Date(inicioIso).getTime() - VIDEO_ABRE_MIN * 60_000);
-}
-
-/** Só aceitamos links https sem espaços (como a restrição do portal). */
-export function safeVideoLink(link: string | null | undefined): string | null {
-  if (!link) return null;
-  const s = link.trim();
-  if (!/^https:\/\/\S+$/.test(s) || s.length > 500) return null;
-  try { return new URL(s).protocol === "https:" ? s : null; } catch { return null; }
-}
-
-/** Próximas (agendadas, ainda não terminadas) por ordem; anteriores da mais recente. */
-export function splitConsultas(list: ConsultaView[], now: Date = new Date()) {
-  const upcoming = list
-    .filter((c) => c.estado === "agendada" && videoState(c.inicio, c.duracaoMin, now) !== "terminada")
-    .sort((a, b) => a.inicio.localeCompare(b.inicio));
-  const past = list
-    .filter((c) => !upcoming.includes(c) && c.estado !== "cancelada")
-    .sort((a, b) => b.inicio.localeCompare(a.inicio));
-  return { upcoming, past };
-}
 
 // ─── Dados administrativos ───────────────────────────
 export const onlyDigits = (s: string) => s.replace(/\D+/g, "");
@@ -145,22 +92,15 @@ export function validateMeusDados(input: unknown): { ok: true; dados: MeusDados 
 }
 
 // ─── Demonstração ────────────────────────────────────
-/** Dados fictícios. A videoconsulta começa daqui a poucos minutos para se ver o botão ativo. */
+/** Dados fictícios. */
 export function demoClinica(now: Date = new Date()): MinhaClinica {
   const at = (days: number, h: number, m: number) => {
     const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d.toISOString();
   };
-  const soon = new Date(Math.ceil((now.getTime() + 5 * 60_000) / (5 * 60_000)) * 5 * 60_000).toISOString();
   const day = (days: number) => { const d = new Date(now); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
   return {
     ligado: true,
     clinicas: ["Clínica Lumiar"],
-    consultas: [
-      { id: "demo-v1", inicio: soon, duracaoMin: 30, tipo: "video", estado: "agendada", titulo: "Videoconsulta de acompanhamento", profissional: "Dra. Inês Carvalho", clinica: "Clínica Lumiar", temVideo: true },
-      { id: "demo-p1", inicio: at(12, 14, 30), duracaoMin: 45, tipo: "presencial", estado: "agendada", titulo: "Revisão de análises", profissional: "Dra. Inês Carvalho", clinica: "Clínica Lumiar", temVideo: false },
-      { id: "demo-r1", inicio: at(-38, 10, 0), duracaoMin: 45, tipo: "presencial", estado: "realizada", titulo: "Revisão trimestral", profissional: "Dra. Inês Carvalho", clinica: "Clínica Lumiar", temVideo: false },
-      { id: "demo-r2", inicio: at(-96, 10, 0), duracaoMin: 30, tipo: "video", estado: "realizada", titulo: "Revisão de resultados", profissional: "Dra. Inês Carvalho", clinica: "Clínica Lumiar", temVideo: false },
-    ],
     exames: [
       { id: "demo-e1", descricao: "Hemograma com plaquetas", pedidoEm: day(-3), prazo: day(9), estado: "pendente" },
       { id: "demo-e2", descricao: "Ferritina", pedidoEm: day(-3), prazo: day(9), estado: "pendente" },

@@ -30,11 +30,16 @@ import {
 import { gerarOrientacaoNutricional, getOrientacoesNutricionais, pedirValidacaoNutricional, type OrientacaoView, type OrientacoesState } from "@/lib/nutrition.functions";
 import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type MarkerReading, type NutritionProfile } from "@/lib/nutrition.rules";
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
-import { getMinhaClinica, entrarVideoconsulta, descarregarDocumentoClinico, guardarMeusDados } from "@/lib/clinic.functions";
+import { getMinhaClinica, descarregarDocumentoClinico, guardarMeusDados } from "@/lib/clinic.functions";
 import {
-  demoClinica, splitConsultas, videoState, videoOpensAt, validateMeusDados, DOC_TIPO_LABEL, DEMO_DOC_BODY,
-  type MinhaClinica, type ConsultaView, type RequisicaoView, type DocumentoView, type MeusDados, type DadosErro,
+  demoClinica, validateMeusDados, DOC_TIPO_LABEL, DEMO_DOC_BODY,
+  type MinhaClinica, type RequisicaoView, type DocumentoView, type MeusDados, type DadosErro,
 } from "@/lib/clinic";
+import { realApi, createDemoApi, type ConsultasApi } from "@/lib/consultas.api";
+import {
+  splitConsultasApp, lisbonDayKey, addDaysKey, windowRange, dayStrip, classifyError, ERRO_TEXT,
+  type ConsultaApp, type PedidoApp, type ClinicaApp, type PaginaMarcacao, type ServicoMarcacao, type ProfissionalMarcacao,
+} from "@/lib/consultas";
 import "../app-v2.css";
 
 export const Route = createFileRoute("/app-v2")({
@@ -3740,89 +3745,443 @@ function NotLinkedNote() {
   );
 }
 
-const consultaTitle = (c: ConsultaView, L: (pt: string, en: string) => string) =>
-  c.titulo || (c.tipo === "video" ? L("Videoconsulta", "Video appointment") : L("Consulta", "Appointment"));
-
-function VideoJoinButton({ c, compact = false }: { c: ConsultaView; compact?: boolean }) {
-  const { L, lang } = useLang();
-  const { showToast } = useNav();
+// ─── Consultas: lista, confirmar/desmarcar, alterar hora e marcar ──
+// Tudo pelas funções RPC do portal (ver consultas.api.ts), com a sessão da pessoa.
+let demoConsultasApi: ConsultasApi | null = null;
+function useConsultasApi(): ConsultasApi {
   const { mode } = useAccount();
-  const enter = useServerFn(entrarVideoconsulta);
-  const now = useNow();
-  const [busy, setBusy] = useState(false);
-  if (c.tipo !== "video") return null;
-  const st = videoState(c.inicio, c.duracaoMin, now);
-  if (st === "terminada") return null;
+  if (mode === "real") return realApi;
+  return (demoConsultasApi ??= createDemoApi());
+}
 
-  const join = async () => {
-    if (mode !== "real") { showToast(L("Na demonstração a videochamada não abre", "On the demo the video call doesn't open")); return; }
-    // Abre a janela já (no clique), senão o browser bloqueia; o link chega a seguir.
-    const w = window.open("", "_blank");
-    setBusy(true);
-    try {
-      const r = await enter({ data: { id: c.id } });
-      if (r.result === "ok") {
-        if (w) { w.opener = null; w.location.href = r.url; } else window.location.href = r.url;
-        return;
-      }
-      w?.close();
-      showToast(r.result === "cedo" ? L("Ainda não é a hora da consulta", "It's not time for the appointment yet")
-        : r.result === "terminada" ? L("Esta consulta já terminou", "This appointment has ended")
-        : r.result === "sem_link" ? L("A clínica ainda não adicionou o link da videochamada", "The clinic hasn't added the video link yet")
-        : L("Não encontrámos esta consulta", "We couldn't find this appointment"));
-    } catch {
-      w?.close();
-      showToast(L("Não foi possível entrar. Tente de novo.", "Couldn't join. Please try again."));
-    } finally { setBusy(false); }
+const consultaErro = (e: unknown, L: (pt: string, en: string) => string) => {
+  const t = ERRO_TEXT[classifyError(e instanceof Error ? e.message : "")];
+  return L(t.pt, t.en);
+};
+const consultaTitle = (c: Pick<ConsultaApp, "tipo">, L: (pt: string, en: string) => string) =>
+  c.tipo === "video" ? L("Videoconsulta", "Video appointment") : L("Consulta presencial", "In-person appointment");
+const dayChip = (key: string, lang: Lang) => {
+  const d = new Date(`${key}T12:00:00Z`);
+  const loc = lang === "pt" ? "pt-PT" : "en-GB";
+  return {
+    wd: new Intl.DateTimeFormat(loc, { timeZone: "UTC", weekday: "short" }).format(d).replace(/\./g, "").slice(0, 3),
+    n: new Intl.DateTimeFormat(loc, { timeZone: "UTC", day: "numeric" }).format(d),
+    full: new Intl.DateTimeFormat(loc, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(d),
   };
+};
+const fmtLongWhen = (iso: string, lang: Lang) => {
+  const k = lisbonDayKey(iso);
+  return `${dayChip(k, lang).full} · ${fmtClock(iso, lang)}`;
+};
 
-  const open = st === "aberta";
-  const hint = !c.temVideo
-    ? L("A clínica ainda não adicionou o link. Se for a hora e não abrir, contacte a clínica.", "The clinic hasn't added the link yet. If it's time and it won't open, contact the clinic.")
-    : !open ? L(`Disponível a partir das ${fmtClock(videoOpensAt(c.inicio), lang)}${isTodayLisbon(c.inicio, now) ? "" : ` de ${fmtDayLisbon(c.inicio, lang)}`}`,
-                `Available from ${fmtClock(videoOpensAt(c.inicio), lang)}${isTodayLisbon(c.inicio, now) ? "" : ` on ${fmtDayLisbon(c.inicio, lang)}`}`)
-    : null;
+function openVideo(link: string) { window.open(link, "_blank", "noopener,noreferrer"); }
+
+function VideoButton({ link }: { link: string }) {
+  const { L } = useLang();
   return (
-    <div className="rv-video-join" data-compact={compact}>
-      <button type="button" className="rv-video-btn" data-open={open && c.temVideo} disabled={!open || !c.temVideo || busy}
-        onClick={(e) => { e.stopPropagation(); join(); }} aria-describedby={hint ? `vh-${c.id}` : undefined}>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="2" stroke="currentColor" strokeWidth="1.4" fill="none"/><path d="M10.5 7 L14.5 4.8 V11.2 L10.5 9" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinejoin="round"/></svg>
-        {busy ? L("A abrir…", "Opening…") : L("Entrar na videoconsulta", "Join video appointment")}
-      </button>
-      {hint && <div id={`vh-${c.id}`} className="rv-field-hint">{hint}</div>}
-    </div>
+    <button type="button" className="rv-video-btn" data-open="true" onClick={(e) => { e.stopPropagation(); openVideo(link); }}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="2" stroke="currentColor" strokeWidth="1.4" fill="none"/><path d="M10.5 7 L14.5 4.8 V11.2 L10.5 9" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinejoin="round"/></svg>
+      {L("Entrar na videoconsulta", "Join video appointment")}
+    </button>
   );
 }
 
-function UpcomingConsultaCard({ c }: { c: ConsultaView }) {
+/** Estado da consulta, por palavras (não só por cor). */
+function ConsultaBadge({ c }: { c: ConsultaApp }) {
+  const { L } = useLang();
+  let text: string | null = null; let tone = "neutral";
+  if (c.estado === "agendada") {
+    if (c.confirmacao === "confirmada") { text = L("Confirmada", "Confirmed"); tone = "ok"; }
+    else if (c.confirmacao === "desmarcada") { text = L("Desmarcada", "Cancelled"); tone = "bad"; }
+    else { text = L("Por confirmar", "To confirm"); tone = "warn"; }
+  } else if (c.estado === "cancelada") { text = L("Desmarcada", "Cancelled"); tone = "bad"; }
+  else if (c.estado === "falta") { text = L("Faltou", "Missed"); tone = "bad"; }
+  return text ? <span className="rv-state-badge" data-tone={tone}>{text}</span> : null;
+}
+
+function ConsultaCard({ c, upcoming, onChanged, onReschedule }: { c: ConsultaApp; upcoming: boolean; onChanged: () => void; onReschedule: (c: ConsultaApp) => void }) {
   const { L, lang } = useLang();
+  const { showToast } = useNav();
+  const api = useConsultasApi();
+  const [busy, setBusy] = useState(false);
+  const [askCancel, setAskCancel] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const { day, month } = dayParts(c.inicio, lang);
-  const kind = c.tipo === "video" ? L("Videoconsulta", "Video") : L("Presencial", "In person");
+
+  const respond = async (vem: boolean) => {
+    setBusy(true); setErr(null);
+    try {
+      await api.responder(c.token, vem);
+      showToast(vem ? L("Presença confirmada", "Attendance confirmed") : L("Consulta desmarcada", "Appointment cancelled"));
+      setAskCancel(false);
+      onChanged();
+    } catch (e) { setErr(consultaErro(e, L)); }
+    finally { setBusy(false); }
+  };
+
+  const actions = upcoming && (c.podeCancelar || c.podeAlterar);
   return (
-    <div className="rv-upcoming-card" style={{marginBottom: 12}}>
-      <div className="rv-upcoming-head" style={c.tipo === "video" ? undefined : {borderBottom: "none", paddingBottom: 0, marginBottom: 0}}>
-        <div className="rv-upcoming-date">
+    <div className="rv-upcoming-card" style={{marginBottom: 12, ...(upcoming ? {} : {background: "var(--bg-elev-2)", borderColor: "var(--line)"})}}>
+      <div className="rv-upcoming-head" style={!upcoming && !c.videoLink ? {borderBottom: "none", paddingBottom: 0, marginBottom: 0} : undefined}>
+        <div className="rv-upcoming-date" style={upcoming ? undefined : {background: "var(--bg-elev-3)", color: "var(--fg)"}}>
           <div className="rv-upcoming-day">{day}</div>
           <div className="rv-upcoming-month">{month}</div>
         </div>
         <div className="rv-upcoming-meta">
           <div className="rv-upcoming-title">{consultaTitle(c, L)}</div>
-          <div className="rv-upcoming-when">{fmtClock(c.inicio, lang)} · {c.duracaoMin} min · {kind}{c.clinica ? ` · ${c.clinica}` : ""}</div>
-          <div className="rv-upcoming-who">{apptByLabel(L)}{c.profissional ? ` · ${c.profissional}` : ""}</div>
+          <div className="rv-upcoming-when">{fmtClock(c.inicio, lang)} · {c.duracaoMin} min{c.clinica ? ` · ${c.clinica}` : ""}</div>
+          <div className="rv-upcoming-who">{c.profissional}</div>
+          <div style={{marginTop: 6}}><ConsultaBadge c={c} /></div>
         </div>
       </div>
-      <VideoJoinButton c={c} />
+      {upcoming && c.videoLink && <VideoButton link={c.videoLink} />}
+      {actions && (
+        <div className="rv-cons-actions">
+          {c.podeCancelar && c.confirmacao === "pendente" && (
+            <button type="button" className="rv-act-btn" data-tone="primary" disabled={busy} onClick={() => respond(true)}>{L("Confirmar presença", "Confirm attendance")}</button>
+          )}
+          {c.podeAlterar && <button type="button" className="rv-act-btn" disabled={busy} onClick={() => onReschedule(c)}>{L("Alterar data/hora", "Change date/time")}</button>}
+          {c.podeCancelar && !askCancel && <button type="button" className="rv-act-btn" data-tone="danger-ghost" disabled={busy} onClick={() => { setErr(null); setAskCancel(true); }}>{L("Desmarcar", "Cancel")}</button>}
+        </div>
+      )}
+      {askCancel && (
+        <div className="rv-cons-confirm" role="group" aria-label={L("Confirmar desmarcação", "Confirm cancellation")}>
+          <span>{L("Desmarcar esta consulta?", "Cancel this appointment?")}</span>
+          <button type="button" className="rv-act-btn" data-tone="danger" disabled={busy} onClick={() => respond(false)}>{busy ? L("A desmarcar…", "Cancelling…") : L("Sim, desmarcar", "Yes, cancel")}</button>
+          <button type="button" className="rv-act-btn" disabled={busy} onClick={() => setAskCancel(false)}>{L("Não", "No")}</button>
+        </div>
+      )}
+      {err && <div className="rv-field-error" role="alert" style={{marginTop: 8}}>{err}</div>}
     </div>
   );
 }
 
+function PedidoRow({ p }: { p: PedidoApp }) {
+  const { L, lang } = useLang();
+  return (
+    <div className="rv-pedido" data-estado={p.estado}>
+      <div className="rv-pedido-title">{p.servico || L("Consulta", "Appointment")}</div>
+      <div className="rv-pedido-sub">{fmtLongWhen(p.inicio, lang)}</div>
+      <div className="rv-pedido-sub">{[p.profissional, p.clinica].filter(Boolean).join(" · ")}</div>
+      <div className="rv-pedido-state" role="status">
+        {p.estado === "pendente" ? L("A aguardar confirmação da clínica", "Waiting for the clinic to confirm") : L("Não foi possível — escolha outra hora", "Not possible — please choose another time")}
+      </div>
+    </div>
+  );
+}
+
+/** Escolha de dia e hora: 14 dias de cada vez, dias sem vagas desativados. */
+function SlotPicker({ load, maxKey, selected, onSelect, notice }: {
+  load: (de: string, ate: string) => Promise<string[]>; maxKey?: string; selected: string | null; onSelect: (iso: string) => void; notice?: string | null;
+}) {
+  const { L, lang } = useLang();
+  const today = lisbonDayKey(new Date());
+  const [start, setStart] = useState(today);
+  const [slots, setSlots] = useState<string[] | null>(null);
+  const [err, setErr] = useState(false);
+  const [day, setDay] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const range = windowRange(start, 14, maxKey);
+
+  useEffect(() => {
+    let alive = true;
+    setSlots(null); setErr(false);
+    load(range.de, range.ate).then((s) => {
+      if (!alive) return;
+      setSlots(s);
+      const strip = dayStrip(range.de, range.ate, s);
+      setDay((d) => (d && strip.some((x) => x.key === d && x.slots.length) ? d : strip.find((x) => x.slots.length)?.key ?? null));
+    }).catch(() => { if (alive) setErr(true); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start, attempt]);
+
+  const strip = slots ? dayStrip(range.de, range.ate, slots) : [];
+  const hours = strip.find((x) => x.key === day)?.slots ?? [];
+  const canPrev = start > today;
+  const canNext = !maxKey || addDaysKey(start, 14) <= maxKey;
+  return (
+    <div className="rv-slotpicker">
+      {notice && <div className="rv-field-error" role="alert" style={{margin: "0 20px 10px"}}>{notice}</div>}
+      <div className="rv-slot-nav">
+        <button type="button" className="rv-act-btn" disabled={!canPrev} onClick={() => setStart(addDaysKey(start, -14) < today ? today : addDaysKey(start, -14))} aria-label={L("Dias anteriores", "Previous days")}>‹</button>
+        <span className="rv-slot-range" aria-live="polite">{fmtDay(range.de, lang)} – {fmtDay(range.ate, lang)}</span>
+        <button type="button" className="rv-act-btn" disabled={!canNext} onClick={() => setStart(addDaysKey(start, 14))} aria-label={L("Dias seguintes", "Next days")}>›</button>
+      </div>
+      {slots === null && !err && <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A procurar vagas…", "Looking for slots…")}</span></div>}
+      {err && (
+        <div className="rv-ref-state" role="alert">
+          <span>{L("Não foi possível carregar as vagas.", "We couldn't load the slots.")}</span>
+          <button type="button" className="rv-device-btn" data-tone="primary" onClick={() => setAttempt((n) => n + 1)}>{L("Tentar de novo", "Try again")}</button>
+        </div>
+      )}
+      {slots !== null && (
+        <>
+          <div className="rv-day-strip" role="group" aria-label={L("Dias", "Days")}>
+            {strip.map((d) => {
+              const c = dayChip(d.key, lang);
+              return (
+                <button key={d.key} type="button" className="rv-day-chip" data-selected={d.key === day} disabled={d.slots.length === 0}
+                  aria-pressed={d.key === day}
+                  aria-label={`${c.full}, ${d.slots.length ? L(`${d.slots.length} horas livres`, `${d.slots.length} free slots`) : L("sem vagas", "no slots")}`}
+                  onClick={() => setDay(d.key)}>
+                  <span className="rv-day-wd">{c.wd}</span><span className="rv-day-n">{c.n}</span>
+                </button>
+              );
+            })}
+          </div>
+          {slots.length === 0 && <div className="rv-src-note" style={{margin: "10px 20px"}}>{L("Sem vagas nestes dias. Veja os dias seguintes.", "No slots on these days. Try the following days.")}</div>}
+          {hours.length > 0 && (
+            <div className="rv-slot-grid" role="group" aria-label={L("Horas livres", "Free times")}>
+              {hours.map((h) => (
+                <button key={h} type="button" className="rv-slot-btn" data-selected={h === selected} aria-pressed={h === selected} onClick={() => onSelect(h)}>{fmtClock(h, lang)}</button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function ReagendarView({ c, onBack, onDone }: { c: ConsultaApp; onBack: () => void; onDone: () => void }) {
+  const { L, lang } = useLang();
+  const { showToast } = useNav();
+  const api = useConsultasApi();
+  const [sel, setSel] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const maxKey = addDaysKey(lisbonDayKey(new Date()), 90);
+
+  const confirm = async () => {
+    if (!sel) return;
+    setBusy(true); setErr(null);
+    try {
+      await api.reagendar(c.token, sel);
+      showToast(L("Consulta alterada", "Appointment changed"));
+      onDone();
+    } catch (e) {
+      setErr(consultaErro(e, L));
+      if (classifyError(e instanceof Error ? e.message : "") === "vaga") { setSel(null); setReload((n) => n + 1); }
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <SubScreen title={L("Alterar data/hora", "Change date/time")} onBack={onBack}>
+      <div className="rv-src-note" style={{margin: "4px 20px 14px"}}>
+        {L("Marcada para", "Booked for")} <strong>{fmtLongWhen(c.inicio, lang)}</strong> · {c.profissional}{c.clinica ? ` · ${c.clinica}` : ""}
+      </div>
+      <SlotPicker key={reload} load={(de, ate) => api.vagasPorToken(c.token, de, ate)} maxKey={maxKey} selected={sel} onSelect={setSel} notice={err} />
+      <div style={{margin: "14px 20px 0"}}>
+        {sel && <div className="rv-src-note" style={{marginBottom: 10}}>{L("Nova data:", "New date:")} <strong>{fmtLongWhen(sel, lang)}</strong></div>}
+        <button type="button" className="rv-device-btn" data-tone="primary" disabled={!sel || busy} style={{width: "100%", minHeight: 44, fontSize: 14, fontWeight: 600}} onClick={confirm}>
+          {busy ? L("A alterar…", "Changing…") : L("Confirmar nova data", "Confirm new date")}
+        </button>
+      </div>
+    </SubScreen>
+  );
+}
+
+function MarcarView({ clinicas, onBack, onDone }: { clinicas: ClinicaApp[]; onBack: () => void; onDone: () => void }) {
+  const { L, lang } = useLang();
+  const { showToast } = useNav();
+  const api = useConsultasApi();
+  const bookable = clinicas.filter((c) => c.marcacaoOnline);
+  const [clinic, setClinic] = useState<ClinicaApp | null>(bookable.length === 1 ? bookable[0] : null);
+  const [page, setPage] = useState<PaginaMarcacao | null>(null);
+  const [pageState, setPageState] = useState<"idle" | "loading" | "error">("idle");
+  const [attempt, setAttempt] = useState(0);
+  const [servico, setServico] = useState<ServicoMarcacao | null>(null);
+  const [prof, setProf] = useState<ProfissionalMarcacao | null>(null);
+  const [inicio, setInicio] = useState<string | null>(null);
+  const [step, setStep] = useState<"hora" | "confirmar">("hora");
+  const [nota, setNota] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!clinic) return;
+    let alive = true;
+    setPageState("loading"); setPage(null);
+    api.paginaMarcacao(clinic.slug).then((p) => {
+      if (!alive) return;
+      if (!p) { setPageState("error"); return; }
+      setPage(p); setPageState("idle");
+      if (p.profissionais.length === 1) setProf(p.profissionais[0]);
+    }).catch(() => { if (alive) setPageState("error"); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clinic?.slug, attempt]);
+
+  const price = (p: number | null) => (p == null ? null : new Intl.NumberFormat(lang === "pt" ? "pt-PT" : "en-GB", { style: "currency", currency: "EUR" }).format(p));
+  const onlyOneProf = (page?.profissionais.length ?? 0) === 1;
+
+  const back = () => {
+    setErr(null); setNotice(null);
+    if (clinic && servico && prof && inicio && step === "confirmar") { setStep("hora"); return; }
+    if (inicio) { setInicio(null); return; }
+    if (prof && !onlyOneProf) { setProf(null); return; }
+    if (servico) { setServico(null); return; }
+    if (clinic && bookable.length > 1) { setClinic(null); setPage(null); setProf(null); return; }
+    onBack();
+  };
+
+  const submit = async () => {
+    if (!clinic || !servico || !prof || !inicio) return;
+    setBusy(true); setErr(null);
+    try {
+      const r = await api.marcar(clinic.slug, servico.id, prof.id, inicio, nota.trim());
+      showToast(r.estado === "marcada" ? L("Consulta marcada", "Appointment booked") : L("Pedido enviado — a clínica vai confirmar", "Request sent — the clinic will confirm"));
+      onDone();
+    } catch (e) {
+      const kind = classifyError(e instanceof Error ? e.message : "");
+      const text = consultaErro(e, L);
+      if (kind === "vaga") { setInicio(null); setStep("hora"); setNotice(text); }
+      else setErr(text);
+    } finally { setBusy(false); }
+  };
+
+  let body: ReactNode;
+  if (!clinic) {
+    body = (
+      <>
+        <div className="rv-sub-section-head" style={{marginTop: 4}}>{L("Em que clínica?", "Which clinic?")}</div>
+        <div className="rv-list">
+          {bookable.map((c) => (
+            <a key={c.id} className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); setClinic(c); }}>
+              <div className="rv-list-icon">{Icon.cal}</div>
+              <div className="rv-list-text"><span className="rv-list-name">{c.nome}</span><span className="rv-list-sub">{c.marcacaoAuto ? L("A consulta fica marcada logo", "Booked straight away") : L("A clínica confirma o pedido", "The clinic confirms your request")}</span></div>
+              <span className="rv-chev">{Icon.chev}</span>
+            </a>
+          ))}
+        </div>
+      </>
+    );
+  } else if (pageState === "loading" || (pageState === "idle" && !page)) {
+    body = <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A carregar…", "Loading…")}</span></div>;
+  } else if (pageState === "error" || !page) {
+    body = (
+      <div className="rv-ref-state" role="alert">
+        <span>{L("Não foi possível carregar a marcação desta clínica.", "We couldn't load this clinic's booking.")}</span>
+        <button type="button" className="rv-device-btn" data-tone="primary" onClick={() => setAttempt((n) => n + 1)}>{L("Tentar de novo", "Try again")}</button>
+      </div>
+    );
+  } else if (page.servicos.length === 0 || page.profissionais.length === 0) {
+    body = <div className="rv-src-note" style={{margin: "4px 20px"}}>{L("Esta clínica não tem consultas disponíveis para marcar online neste momento.", "This clinic has no appointments available to book online right now.")}</div>;
+  } else if (!servico) {
+    body = (
+      <>
+        {page.mensagem && <div className="rv-src-note" style={{margin: "4px 20px 14px"}}>{page.mensagem}</div>}
+        <div className="rv-sub-section-head">{L("Que consulta?", "Which appointment?")}</div>
+        <div className="rv-list">
+          {page.servicos.map((s) => (
+            <a key={s.id} className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); setServico(s); }}>
+              <div className="rv-list-icon">{Icon.pulse}</div>
+              <div className="rv-list-text"><span className="rv-list-name">{s.nome}</span><span className="rv-list-sub">{[`${s.duracao} min`, price(s.preco)].filter(Boolean).join(" · ")}</span></div>
+              <span className="rv-chev">{Icon.chev}</span>
+            </a>
+          ))}
+        </div>
+      </>
+    );
+  } else if (!prof) {
+    body = (
+      <>
+        <div className="rv-sub-section-head" style={{marginTop: 4}}>{L("Com quem?", "With whom?")}</div>
+        <div className="rv-list">
+          {page.profissionais.map((p) => (
+            <a key={p.id} className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); setProf(p); }}>
+              <div className="rv-list-icon">{Icon.profile}</div>
+              <div className="rv-list-text"><span className="rv-list-name">{p.nome}</span>{p.profissao && <span className="rv-list-sub">{p.profissao}</span>}</div>
+              <span className="rv-chev">{Icon.chev}</span>
+            </a>
+          ))}
+        </div>
+      </>
+    );
+  } else if (step === "hora" || !inicio) {
+    body = (
+      <>
+        <div className="rv-src-note" style={{margin: "4px 20px 12px"}}>{servico.nome} · {prof.nome}{clinic ? ` · ${clinic.nome}` : ""}</div>
+        <SlotPicker load={(de, ate) => api.vagasOnline(clinic.slug, servico.id, prof.id, de, ate)} maxKey={addDaysKey(lisbonDayKey(new Date()), page.dias)}
+          selected={inicio} onSelect={(iso) => { setInicio(iso); setNotice(null); }} notice={notice} />
+        <div style={{margin: "14px 20px 0"}}>
+          <button type="button" className="rv-device-btn" data-tone="primary" disabled={!inicio} style={{width: "100%", minHeight: 44, fontSize: 14, fontWeight: 600}} onClick={() => setStep("confirmar")}>
+            {L("Continuar", "Continue")}
+          </button>
+        </div>
+      </>
+    );
+  } else {
+    const p = price(servico.preco);
+    body = (
+      <>
+        <div className="rv-clinic-doc">
+          <div className="rv-clinic-doc-eyebrow">{L("Resumo", "Summary")}</div>
+          <div className="rv-clinic-doc-title">{servico.nome}</div>
+          <ul className="rv-clinic-doc-items" style={{listStyle: "none", paddingLeft: 0}}>
+            <li>{fmtLongWhen(inicio, lang)} · {servico.duracao} min</li>
+            <li>{prof.nome}</li>
+            <li>{clinic.nome}</li>
+            {p && <li>{p}</li>}
+          </ul>
+        </div>
+        <div className="rv-field">
+          <label className="rv-field-label" htmlFor="marcar-nota">{L("Nota para a clínica (opcional)", "Note for the clinic (optional)")}</label>
+          <textarea id="marcar-nota" className="rv-field-input" rows={3} maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)} style={{resize: "vertical", fontFamily: "inherit"}} />
+          <div className="rv-field-hint">{L("Não escreva aqui informação clínica. Para isso, fale com o seu médico.", "Don't write clinical information here. Talk to your doctor for that.")}</div>
+        </div>
+        <div className="rv-src-note" style={{margin: "0 20px 12px"}}>
+          {page.auto ? L("A consulta fica marcada de imediato.", "The appointment is booked immediately.") : L("A clínica vai confirmar o seu pedido. Receberá a resposta aqui na app.", "The clinic will confirm your request. You'll see the answer here in the app.")}
+        </div>
+        {err && <div className="rv-field-error" role="alert" style={{margin: "0 20px 10px"}}>{err}</div>}
+        <div style={{margin: "0 20px"}}>
+          <button type="button" className="rv-device-btn" data-tone="primary" disabled={busy} style={{width: "100%", minHeight: 44, fontSize: 14, fontWeight: 600}} onClick={submit}>
+            {busy ? L("A enviar…", "Sending…") : page.auto ? L("Marcar consulta", "Book appointment") : L("Pedir consulta", "Request appointment")}
+          </button>
+        </div>
+      </>
+    );
+  }
+  return <SubScreen title={L("Marcar consulta", "Book an appointment")} onBack={back}>{body}</SubScreen>;
+}
+
+function useConsultasData() {
+  const api = useConsultasApi();
+  const [consultas, setConsultas] = useState<ConsultaApp[] | null>(null);
+  const [pedidos, setPedidos] = useState<PedidoApp[]>([]);
+  const [clinicas, setClinicas] = useState<ClinicaApp[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const load = useCallback(() => {
+    let alive = true;
+    Promise.all([
+      api.minhasConsultas(),
+      api.meusPedidos().catch(() => [] as PedidoApp[]),
+      api.minhasClinicas().catch(() => [] as ClinicaApp[]),
+    ]).then(([c, p, k]) => { if (!alive) return; setConsultas(c); setPedidos(p); setClinicas(k); setStatus("ready"); })
+      .catch(() => { if (alive) setStatus("error"); });
+    return () => { alive = false; };
+  }, [api]);
+  useEffect(() => { setStatus("loading"); return load(); }, [load]);
+  return { consultas, pedidos, clinicas, status, reload: load, retry: () => { setStatus("loading"); load(); } };
+}
+
 function ConsultasScreen() {
   const { go } = useNav();
-  const { L, lang } = useLang();
+  const { L } = useLang();
   const { mode } = useAccount();
-  const { data, status, retry } = useMinhaClinica();
+  const { consultas, pedidos, clinicas, status, reload, retry } = useConsultasData();
+  const [view, setView] = useState<"lista" | "marcar" | { alterar: ConsultaApp }>("lista");
   const now = useNow(60_000);
-  const { upcoming, past } = data ? splitConsultas(data.consultas, now) : { upcoming: [], past: [] };
+  const { upcoming, past } = consultas ? splitConsultasApp(consultas, now) : { upcoming: [], past: [] };
+  const canBook = clinicas.some((c) => c.marcacaoOnline);
+  const pedidosAtivos = pedidos;
+
+  if (view === "marcar") return <MarcarView clinicas={clinicas} onBack={() => setView("lista")} onDone={() => { setView("lista"); reload(); }} />;
+  if (typeof view === "object") return <ReagendarView c={view.alterar} onBack={() => setView("lista")} onDone={() => { setView("lista"); reload(); }} />;
+
   return (
     <div className="rv-screen">
       <StatusBar />
@@ -3834,13 +4193,24 @@ function ConsultasScreen() {
 
       <div className="rv-body">
         {status !== "ready" && <ClinicState status={status} retry={retry} what={L("as suas consultas", "your appointments")} />}
-        {status === "ready" && data && !data.ligado && <NotLinkedNote />}
-        {status === "ready" && data && data.ligado && (
+        {status === "ready" && (
           <>
-            <div className="rv-section-head" style={{margin: "0 20px 8px"}}><h3>{L("Próximas", "Upcoming")}</h3></div>
+            {pedidosAtivos.length > 0 && (
+              <>
+                <div className="rv-section-head" style={{margin: "0 20px 8px"}}><h3>{L("Pedidos à espera", "Pending requests")}</h3></div>
+                {pedidosAtivos.map((p) => <PedidoRow key={p.id} p={p} />)}
+              </>
+            )}
+
+            <div className="rv-section-head" style={{margin: "8px 20px 8px"}}>
+              <h3>{L("Próximas", "Upcoming")}</h3>
+              {canBook && <button type="button" className="rv-act-btn" data-tone="primary" onClick={() => setView("marcar")}>{L("Marcar", "Book")}</button>}
+            </div>
             {upcoming.length === 0
-              ? <div className="rv-src-note" style={{margin: "0 20px 14px"}}>{L("Não tem consultas marcadas. As consultas são marcadas pela clínica e aparecem aqui.", "You have no appointments booked. Appointments are booked by the clinic and appear here.")}</div>
-              : upcoming.map((c) => <UpcomingConsultaCard key={c.id} c={c} />)}
+              ? (consultas?.length === 0 && clinicas.length === 0 && pedidos.length === 0
+                  ? <NotLinkedNote />
+                  : <div className="rv-src-note" style={{margin: "0 20px 14px"}}>{L("Não tem consultas marcadas.", "You have no appointments booked.")}</div>)
+              : upcoming.map((c) => <ConsultaCard key={c.id} c={c} upcoming onChanged={reload} onReschedule={(x) => setView({ alterar: x })} />)}
 
             <div className="rv-list" style={{marginTop: 6}}>
               <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("exames"); }}>
@@ -3856,27 +4226,8 @@ function ConsultasScreen() {
             </div>
 
             {past.length > 0 && <div className="rv-section-head" style={{margin: "16px 20px 8px"}}><h3>{L("Anteriores", "Past")}</h3></div>}
-            {past.map((c, i) => {
-              const { day, month } = dayParts(c.inicio, lang);
-              const toSummary = mode !== "real" && i === 0;
-              return (
-                <div key={c.id} className="rv-past-row" onClick={toSummary ? () => go("summary") : undefined} style={{cursor: toSummary ? "pointer" : "default"}}>
-                  <div className="rv-past-date">
-                    <div className="rv-past-day rv-mono">{day}</div>
-                    <div className="rv-past-month">{month} {new Date(c.inicio).getFullYear()}</div>
-                  </div>
-                  <div className="rv-past-meta">
-                    <div className="rv-past-label">{consultaTitle(c, L)}</div>
-                    <div className="rv-past-sub">
-                      {[c.profissional, `${c.duracaoMin} min`, c.tipo === "video" ? L("Videoconsulta", "Video") : null,
-                        c.estado === "falta" ? L("Faltou", "Missed") : null].filter(Boolean).join(" · ")}
-                    </div>
-                  </div>
-                  {toSummary && <div className="rv-chev">{Icon.chev}</div>}
-                </div>
-              );
-            })}
-            {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: consultas fictícias.", "Demo account: fictitious appointments.")}</p>}
+            {past.map((c) => <ConsultaCard key={c.id} c={c} upcoming={false} onChanged={reload} onReschedule={() => {}} />)}
+            {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: consultas e marcações fictícias.", "Demo account: fictitious appointments and bookings.")}</p>}
           </>
         )}
         <div style={{height: 100}}/>
@@ -3887,17 +4238,21 @@ function ConsultasScreen() {
   );
 }
 
-/** Cartão da próxima consulta no Início (com o botão da videoconsulta, se for o caso). */
+/** Cartão da próxima consulta no Início (com a videoconsulta, se houver link). */
 function HomeNextConsulta() {
   const { go } = useNav();
   const { L, lang, t } = useLang();
-  const { data, status } = useMinhaClinica();
-  const now = useNow();
-  if (status !== "ready" || !data?.ligado) return null;
-  const next = splitConsultas(data.consultas, now).upcoming[0];
+  const api = useConsultasApi();
+  const [list, setList] = useState<ConsultaApp[] | null>(null);
+  const now = useNow(60_000);
+  useEffect(() => {
+    let alive = true;
+    api.minhasConsultas().then((c) => { if (alive) setList(c); }).catch(() => { if (alive) setList([]); });
+    return () => { alive = false; };
+  }, [api]);
+  const next = list ? splitConsultasApp(list, now).upcoming[0] : null;
   if (!next) return null;
   const { day, month } = dayParts(next.inicio, lang);
-  const kind = next.tipo === "video" ? L("Videoconsulta", "Video") : L("Presencial", "In person");
   return (
     <section className="rv-section">
       <div className="rv-next" onClick={() => go("consultas")} style={{cursor: "pointer", flexWrap: "wrap"}}>
@@ -3908,11 +4263,9 @@ function HomeNextConsulta() {
         <div className="rv-next-meta">
           <div className="rv-next-eyebrow">{t("home.nextEyebrow")}</div>
           <div className="rv-next-name">{consultaTitle(next, L)}</div>
-          <div className="rv-next-sub">{fmtClock(next.inicio, lang)} · {kind}{next.profissional ? ` · ${next.profissional}` : ""}</div>
+          <div className="rv-next-sub">{fmtClock(next.inicio, lang)} · {next.profissional}</div>
         </div>
-        {next.tipo === "video" && videoState(next.inicio, next.duracaoMin, now) === "aberta" && (
-          <div style={{flexBasis: "100%"}}><VideoJoinButton c={next} compact /></div>
-        )}
+        {next.videoLink && <div style={{flexBasis: "100%", marginTop: 12}}><VideoButton link={next.videoLink} /></div>}
       </div>
     </section>
   );

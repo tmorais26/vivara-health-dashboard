@@ -1,13 +1,13 @@
 // Funções de servidor de «A minha clínica».
 //
+// (As consultas e a marcação não passam por aqui: usam as funções RPC do portal, ver consultas.api.ts.)
 // As tabelas são do portal e não se alteram aqui. O utente não tem leitura
 // direta nelas (as políticas são para membros da clínica), por isso lemos com a
 // chave de serviço, SEMPRE filtrando pelas fichas ligadas à conta da pessoa
 // (utente_contas.user_id = utilizador autenticado). Nada sai sem esse filtro.
 //
-//  - getMinhaClinica: consultas, exames pedidos, requisições, documentos
+//  - getMinhaClinica: exames pedidos, requisições, documentos
 //    (só declarações e atestados) e os dados administrativos.
-//  - entrarVideoconsulta: devolve o link só dentro da janela da consulta.
 //  - descarregarDocumentoClinico: gera o PDF de uma requisição ou documento.
 //  - guardarMeusDados: grava NIF, n.º SNS, seguro e n.º de beneficiário.
 import { createServerFn } from "@tanstack/react-start";
@@ -16,8 +16,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  DOC_TIPOS_UTENTE, safeVideoLink, validateMeusDados, videoState,
-  type ConsultaView, type DocumentoTipo, type DocumentoView, type ExamePedidoView,
+  DOC_TIPOS_UTENTE, validateMeusDados,
+  type DocumentoTipo, type DocumentoView, type ExamePedidoView,
   type DadosErro, type MeusDados, type MinhaClinica, type RequisicaoView,
 } from "./clinic";
 import { buildClinicPdf, type PdfCabecalho } from "./clinic.pdf";
@@ -44,11 +44,11 @@ async function audit(espacoId: string, userId: string, acao: string, alvo: strin
   await db.from("auditoria").insert({ espaco_id: espacoId, user_id: userId, acao, alvo, detalhe: { ...detalhe, origem: "app_utente" } });
 }
 
-async function nomesMembros(ids: string[]): Promise<Map<string, { nome: string | null; video: string | null }>> {
+async function nomesMembros(ids: string[]): Promise<Map<string, { nome: string | null }>> {
   const uniq = [...new Set(ids.filter(Boolean))];
   if (!uniq.length) return new Map();
-  const { data } = await db.from("membros").select("id, nome_exibicao, video_link_padrao").in("id", uniq);
-  return new Map((data ?? []).map((m: { id: string; nome_exibicao: string | null; video_link_padrao: string | null }) => [m.id, { nome: m.nome_exibicao, video: m.video_link_padrao }]));
+  const { data } = await db.from("membros").select("id, nome_exibicao").in("id", uniq);
+  return new Map((data ?? []).map((m: { id: string; nome_exibicao: string | null }) => [m.id, { nome: m.nome_exibicao }]));
 }
 
 const EMPTY_DADOS: MeusDados = { nif: "", numeroSns: "", seguro: "", numeroBeneficiario: "" };
@@ -58,16 +58,14 @@ export const getMinhaClinica = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<MinhaClinica> => {
     const fichas = await minhasFichas(context.userId);
     if (!fichas.length) {
-      return { ligado: false, clinicas: [], consultas: [], exames: [], requisicoes: [], documentos: [], dados: EMPTY_DADOS };
+      return { ligado: false, clinicas: [], exames: [], requisicoes: [], documentos: [], dados: EMPTY_DADOS };
     }
     const ids = fichas.map((f) => f.id);
     const espacoIds = [...new Set(fichas.map((f) => f.espaco_id))];
     const desde = new Date(Date.now() - 2 * 365 * 86_400_000).toISOString();
 
-    const [esp, cons, ped, req, docs] = await Promise.all([
+    const [esp, ped, req, docs] = await Promise.all([
       db.from("espacos").select("id, nome").in("id", espacoIds),
-      db.from("consultas").select("id, espaco_id, profissional_id, inicio, duracao_min, tipo, estado, servico_id, video_link")
-        .in("utente_id", ids).gte("inicio", desde).order("inicio", { ascending: false }).limit(60),
       db.from("pedidos_exame").select("id, descricao, pedido_em, prazo, estado")
         .in("utente_id", ids).neq("estado", "cancelado").order("pedido_em", { ascending: false }).limit(80),
       db.from("requisicoes").select("id, autor_id, entidade, entidade_nome, exames, urgente, emitida_em")
@@ -75,34 +73,16 @@ export const getMinhaClinica = createServerFn({ method: "GET" })
       db.from("documentos_emitidos").select("id, autor_id, tipo, titulo, emitido_em")
         .in("utente_id", ids).in("tipo", DOC_TIPOS_UTENTE as unknown as string[]).order("emitido_em", { ascending: false }).limit(40),
     ]);
-    for (const r of [esp, cons, ped, req, docs]) if (r.error) throw new Error(r.error.message);
+    for (const r of [esp, ped, req, docs]) if (r.error) throw new Error(r.error.message);
 
     const espNome = new Map((esp.data ?? []).map((e: { id: string; nome: string }) => [e.id, e.nome]));
-    type C = { id: string; espaco_id: string; profissional_id: string | null; inicio: string; duracao_min: number | null; tipo: string; estado: string; servico_id: string | null; video_link: string | null };
     type Q = { id: string; autor_id: string | null; entidade: string; entidade_nome: string | null; exames: { nome?: string }[]; urgente: boolean; emitida_em: string };
     type D = { id: string; autor_id: string | null; tipo: string; titulo: string; emitido_em: string };
-    const consRows = (cons.data ?? []) as C[];
     const reqRows = (req.data ?? []) as Q[];
     const docRows = (docs.data ?? []) as D[];
 
-    const servIds = [...new Set(consRows.map((c) => c.servico_id).filter(Boolean))] as string[];
-    const [membros, serv] = await Promise.all([
-      nomesMembros([...consRows.map((c) => c.profissional_id ?? ""), ...reqRows.map((r) => r.autor_id ?? ""), ...docRows.map((d) => d.autor_id ?? "")]),
-      servIds.length ? db.from("servicos").select("id, nome").in("id", servIds) : Promise.resolve({ data: [] as { id: string; nome: string }[] }),
-    ]);
-    const servNome = new Map(((serv.data ?? []) as { id: string; nome: string }[]).map((s) => [s.id, s.nome]));
+    const membros = await nomesMembros([...reqRows.map((r) => r.autor_id ?? ""), ...docRows.map((d) => d.autor_id ?? "")]);
 
-    const consultas: ConsultaView[] = consRows.map((c) => ({
-      id: c.id,
-      inicio: c.inicio,
-      duracaoMin: c.duracao_min ?? 30,
-      tipo: c.tipo === "video" ? "video" : "presencial",
-      estado: c.estado as ConsultaView["estado"],
-      titulo: (c.servico_id && servNome.get(c.servico_id)) || null,
-      profissional: (c.profissional_id && membros.get(c.profissional_id)?.nome) || null,
-      clinica: espNome.get(c.espaco_id) ?? null,
-      temVideo: c.tipo === "video" && !!safeVideoLink(c.video_link ?? (c.profissional_id ? membros.get(c.profissional_id)?.video : null)),
-    }));
     const exames: ExamePedidoView[] = ((ped.data ?? []) as { id: string; descricao: string; pedido_em: string; prazo: string | null; estado: string }[])
       .map((p) => ({ id: p.id, descricao: p.descricao, pedidoEm: p.pedido_em, prazo: p.prazo, estado: p.estado as ExamePedidoView["estado"] }));
     const entidadeLabel = (r: Q) => r.entidade_nome?.trim() || ({ particular: "Particular", adse: "ADSE", seguro: "Seguro", outro: null } as Record<string, string | null>)[r.entidade] || null;
@@ -125,7 +105,7 @@ export const getMinhaClinica = createServerFn({ method: "GET" })
     return {
       ligado: true,
       clinicas: [...new Set(fichas.map((x) => espNome.get(x.espaco_id)).filter(Boolean))] as string[],
-      consultas, exames, requisicoes, documentos,
+      exames, requisicoes, documentos,
       dados: { nif: pick("nif"), numeroSns: pick("numero_sns"), seguro: pick("subsistema"), numeroBeneficiario: pick("numero_beneficiario") },
     };
   });
@@ -135,25 +115,6 @@ const idInput = (raw: unknown) => {
   if (typeof id !== "string" || !UUID.test(id)) throw new Error("pedido inválido");
   return { id };
 };
-
-export const entrarVideoconsulta = createServerFn({ method: "POST" })
-  .middleware([attachSupabaseAuth, requireSupabaseAuth])
-  .inputValidator(idInput)
-  .handler(async ({ data, context }): Promise<{ result: "ok"; url: string } | { result: "cedo" | "terminada" | "sem_link" | "nao_encontrada" }> => {
-    const fichas = await minhasFichas(context.userId);
-    if (!fichas.length) return { result: "nao_encontrada" };
-    const { data: c } = await db.from("consultas")
-      .select("id, espaco_id, profissional_id, inicio, duracao_min, tipo, estado, video_link")
-      .eq("id", data.id).in("utente_id", fichas.map((f) => f.id)).maybeSingle();
-    if (!c || c.tipo !== "video" || c.estado !== "agendada") return { result: "nao_encontrada" };
-    const st = videoState(c.inicio, c.duracao_min ?? 30);
-    if (st !== "aberta") return { result: st };
-    let link = safeVideoLink(c.video_link);
-    if (!link && c.profissional_id) link = safeVideoLink((await nomesMembros([c.profissional_id])).get(c.profissional_id)?.video);
-    if (!link) return { result: "sem_link" };
-    await audit(c.espaco_id, context.userId, "videoconsulta_entrada_app", c.id);
-    return { result: "ok", url: link };
-  });
 
 export const descarregarDocumentoClinico = createServerFn({ method: "POST" })
   .middleware([attachSupabaseAuth, requireSupabaseAuth])

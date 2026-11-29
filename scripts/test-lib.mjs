@@ -28,6 +28,7 @@ const { validateGenInput } = await bundle("src/lib/nutrition.input.ts", "nutriti
 const { SIGNUP_CHECKBOXES, DOC_VERSIONS } = await bundle("src/lib/consent.config.ts", "consent-config.mjs");
 const clinic = await bundle("src/lib/clinic.ts", "clinic.mjs");
 const clinicPdf = await bundle("src/lib/clinic.pdf.ts", "clinic-pdf.mjs");
+const cons = await bundle("src/lib/consultas.ts", "consultas.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -373,41 +374,87 @@ test("dados: campos vazios aceites, NIF e SNS inválidos recusados, normaliza es
   assert.equal(bad.ok, false); assert.equal(bad.erros.nif, "nif"); assert.equal(bad.erros.numeroSns, "sns"); assert.equal(bad.erros.seguro, "longo");
   assert.equal(clinic.validateMeusDados(null).ok, true);
 });
-test("videoconsulta: abre 10 min antes e fecha 30 min depois do fim", () => {
-  const start = "2026-12-01T14:30:00Z";
-  const at = (iso) => clinic.videoState(start, 30, new Date(iso));
-  assert.equal(at("2026-12-01T14:19:00Z"), "cedo");
-  assert.equal(at("2026-12-01T14:20:00Z"), "aberta");
-  assert.equal(at("2026-12-01T15:30:00Z"), "aberta");
-  assert.equal(at("2026-12-01T15:31:00Z"), "terminada");
-});
-test("videoconsulta: só links https sem espaços", () => {
-  assert.equal(clinic.safeVideoLink("https://meet.example.com/abc"), "https://meet.example.com/abc");
-  assert.equal(clinic.safeVideoLink("http://meet.example.com/abc"), null);
-  assert.equal(clinic.safeVideoLink("javascript:alert(1)"), null);
-  assert.equal(clinic.safeVideoLink("https://a b"), null);
-  assert.equal(clinic.safeVideoLink(null), null);
-});
-test("consultas: próximas por ordem, canceladas fora, a decorrer conta como próxima", () => {
-  const now = new Date("2026-12-01T14:40:00Z");
-  const c = (id, inicio, estado = "agendada") => ({ id, inicio, duracaoMin: 30, tipo: "video", estado, titulo: null, profissional: null, clinica: null, temVideo: true });
-  const { upcoming, past } = clinic.splitConsultas([
-    c("futura", "2026-12-10T10:00:00Z"), c("agora", "2026-12-01T14:30:00Z"), c("velha", "2026-11-01T10:00:00Z", "realizada"),
-    c("cancelada", "2026-12-05T10:00:00Z", "cancelada"), c("esquecida", "2026-11-20T10:00:00Z"),
-  ], now);
-  assert.deepEqual(upcoming.map((x) => x.id), ["agora", "futura"]);
-  assert.deepEqual(past.map((x) => x.id), ["esquecida", "velha"]);
-});
-test("demonstração: a videoconsulta está quase a abrir e tudo é coerente", () => {
-  const now = new Date("2026-12-01T09:02:00Z");
-  const d = clinic.demoClinica(now);
-  const v = d.consultas.find((x) => x.tipo === "video" && x.estado === "agendada");
-  assert.equal(clinic.videoState(v.inicio, v.duracaoMin, now), "aberta");
+test("demonstração (documentos): tipos permitidos e texto para o PDF", () => {
+  const d = clinic.demoClinica(new Date("2026-12-01T09:02:00Z"));
   assert.ok(d.documentos.every((x) => clinic.DOC_TIPOS_UTENTE.includes(x.tipo)));
   assert.ok(d.documentos.every((x) => clinic.DEMO_DOC_BODY[x.id]));
 });
 test("PDF: troca caracteres que a fonte não tem", () => {
   assert.equal(clinicPdf.winAnsiSafe("Ação → ok ✓ “sim” 5 €"), "Ação -> ok ? “sim” 5 €");
+});
+
+console.log("Consultas e marcação");
+test("datas em Lisboa: dia certo à volta da meia-noite e na mudança de hora", () => {
+  assert.equal(cons.lisbonDayKey("2026-07-01T23:30:00Z"), "2026-07-02"); // verão: UTC+1
+  assert.equal(cons.lisbonDayKey("2026-01-01T23:30:00Z"), "2026-01-01"); // inverno: UTC+0
+  assert.equal(cons.lisbonToIso("2026-07-02", "09:00"), "2026-07-02T08:00:00.000Z");
+  assert.equal(cons.lisbonToIso("2026-01-15", "09:00"), "2026-01-15T09:00:00.000Z");
+  assert.equal(cons.lisbonToIso("2026-03-29", "12:00"), "2026-03-29T11:00:00.000Z"); // dia em que a hora muda
+  assert.equal(cons.addDaysKey("2026-03-28", 2), "2026-03-30");
+  assert.equal(cons.addDaysKey("2026-12-31", 1), "2027-01-01");
+  assert.equal(cons.diffDaysKey("2026-03-01", "2026-04-01"), 31);
+});
+test("janela de vagas: 14 dias, no máximo 31 por pedido e nunca além do limite", () => {
+  assert.deepEqual(cons.windowRange("2026-12-01", 14), { de: "2026-12-01", ate: "2026-12-14" });
+  assert.equal(cons.windowRange("2026-12-01", 99).ate, "2026-12-31");
+  assert.equal(cons.windowRange("2026-12-01", 14, "2026-12-10").ate, "2026-12-10");
+});
+test("faixa de dias: dias sem vagas ficam vazios, horas agrupadas pelo dia de Lisboa", () => {
+  const slots = [cons.lisbonToIso("2026-12-03", "09:30"), cons.lisbonToIso("2026-12-03", "09:00"), cons.lisbonToIso("2026-12-05", "15:00")];
+  const strip = cons.dayStrip("2026-12-01", "2026-12-07", slots);
+  assert.equal(strip.length, 7);
+  assert.deepEqual(strip.filter((d) => d.slots.length).map((d) => d.key), ["2026-12-03", "2026-12-05"]);
+  assert.equal(strip.find((d) => d.key === "2026-12-03").slots[0], cons.lisbonToIso("2026-12-03", "09:00"));
+});
+test("erros do servidor viram o texto certo", () => {
+  assert.equal(cons.classifyError("Esta vaga já não está disponível. Escolha outra."), "vaga");
+  assert.equal(cons.classifyError("Demasiados pedidos. Contacte diretamente a clínica."), "demasiados");
+  assert.equal(cons.classifyError("A sua conta não está ligada a esta clínica"), "sem_ligacao");
+  assert.equal(cons.classifyError("Esta consulta já não pode ser alterada por aqui. Contacte o consultório."), "nao_alteravel");
+  assert.equal(cons.classifyError("Ligação inválida"), "ligacao");
+  assert.equal(cons.classifyError("boom"), "outro");
+  assert.equal(cons.classifyError(null), "outro");
+  for (const k of ["vaga", "demasiados", "sem_ligacao", "outro"]) assert.ok(cons.ERRO_TEXT[k].pt && cons.ERRO_TEXT[k].en);
+});
+test("minhas_consultas_app: lê as linhas, ignora lixo, «nao_vem» é desmarcada e link http é descartado", () => {
+  const row = (o) => ({ consulta_id: "c1", espaco_nome: "Clínica", espaco_slug: "clinica", profissional: "Dra. A", inicio: "2026-12-10T10:00:00Z", duracao_min: 30, tipo: "video", estado: "agendada", confirmacao: "pendente", video_link: "https://meet.example.com/x", token: "t1", pode_alterar: true, pode_cancelar: true, ...o });
+  const r = cons.asConsultas([row({}), row({ consulta_id: "c2", token: "t2", confirmacao: "nao_vem", video_link: "http://x.com" }), row({ inicio: "ontem" }), null, { x: 1 }, row({ token: undefined })]);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].videoLink, "https://meet.example.com/x"); assert.equal(r[0].tipo, "video"); assert.equal(r[0].podeAlterar, true);
+  assert.equal(r[1].confirmacao, "desmarcada"); assert.equal(r[1].videoLink, null);
+  assert.deepEqual(cons.asConsultas("x"), []);
+  assert.equal(cons.asConsultas([row({ espaco_slug: null })])[0].clinicaSlug, null);
+});
+test("próximas e anteriores: a que está a decorrer conta como próxima; canceladas vão para anteriores", () => {
+  const c = (id, inicio, estado = "agendada") => ({ id, inicio, duracaoMin: 30, estado });
+  const now = new Date("2026-12-01T14:40:00Z");
+  const { upcoming, past } = cons.splitConsultasApp([c("futura", "2026-12-10T10:00:00Z"), c("agora", "2026-12-01T14:30:00Z"), c("acabou", "2026-12-01T14:00:00Z"),
+    c("velha", "2026-11-01T10:00:00Z", "realizada"), c("cancelada", "2026-12-05T10:00:00Z", "cancelada")], now);
+  assert.deepEqual(upcoming.map((x) => x.id), ["agora", "futura"]);
+  assert.deepEqual(past.map((x) => x.id), ["cancelada", "acabou", "velha"]);
+});
+test("pedidos, clínicas e página de marcação: leitura defensiva", () => {
+  const p = cons.asPedidos([{ pedido_id: "p1", espaco_nome: "C", profissional: "P", servico: "S", inicio: "2026-12-10T10:00:00Z", estado: "pendente" }, { pedido_id: "p2", estado: "outro", inicio: "2026-12-10T10:00:00Z" }]);
+  assert.equal(p.length, 1); assert.equal(p[0].estado, "pendente");
+  const k = cons.asClinicas([{ espaco_id: "e1", nome: "A", slug: "a", marcacao_online: true, marcacao_auto: false }, { espaco_id: "e2", nome: "B", slug: "b", marcacao_online: false, marcacao_auto: false }, { nome: "sem id" }]);
+  assert.deepEqual(k.map((x) => x.marcacaoOnline), [true, false]);
+  const pg = cons.asPaginaMarcacao({ espaco: "A", mensagem: " ", auto: true, dias: 9999, servicos: [{ id: "s", nome: "Consulta", duracao: 45, preco: 60 }, { id: "x" }], profissionais: [{ id: "m", nome: "Dra. A", profissao: "Médica" }] });
+  assert.equal(pg.dias, 365); assert.equal(pg.mensagem, null); assert.equal(pg.servicos.length, 1); assert.equal(pg.servicos[0].preco, 60); assert.equal(pg.profissionais.length, 1);
+  assert.equal(cons.asPaginaMarcacao(null), null);
+  assert.equal(cons.asPaginaMarcacao({ servicos: [{ id: "s", nome: "Sem preço", duracao: 30, preco: null }], profissionais: [] }).servicos[0].preco, null);
+});
+test("marcar_app: só 'marcada' e 'pendente' são respostas válidas", () => {
+  assert.deepEqual(cons.asMarcar({ estado: "marcada", token: "t" }), { estado: "marcada", token: "t" });
+  assert.deepEqual(cons.asMarcar({ estado: "pendente", token: null }), { estado: "pendente", token: null });
+  assert.equal(cons.asMarcar({ estado: "xpto" }), null);
+  assert.equal(cons.asMarcar(null), null);
+});
+test("link da videoconsulta: só https sem espaços", () => {
+  assert.equal(cons.safeVideoLink("https://meet.example.com/abc"), "https://meet.example.com/abc");
+  assert.equal(cons.safeVideoLink("http://meet.example.com/abc"), null);
+  assert.equal(cons.safeVideoLink("javascript:alert(1)"), null);
+  assert.equal(cons.safeVideoLink("https://a b"), null);
+  assert.equal(cons.safeVideoLink(null), null);
 });
 
 console.log(`\n${passed} testes passaram${process.exitCode ? " — HÁ FALHAS" : ""}`);
