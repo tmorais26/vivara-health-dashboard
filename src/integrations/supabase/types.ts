@@ -66,9 +66,9 @@ export type Database = {
         Relationships: Rel[]
       }
       pagamentos: {
-        Row: { anulado_motivo: string | null; consulta_id: string | null; criado_em: string; espaco_id: string; estado: string; fatura_ref: string | null; id: string; metodo: string; nota: string | null; recebido_em: string; registado_por: string; utente_id: string; valor: number }
-        Insert: { anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id: string; estado?: string; fatura_ref?: string | null; id?: string; metodo: string; nota?: string | null; recebido_em?: string; registado_por: string; utente_id: string; valor: number }
-        Update: { anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id?: string; estado?: string; fatura_ref?: string | null; id?: string; metodo?: string; nota?: string | null; recebido_em?: string; registado_por?: string; utente_id?: string; valor?: number }
+        Row: { item_id: string | null; anulado_motivo: string | null; consulta_id: string | null; criado_em: string; espaco_id: string; estado: string; fatura_ref: string | null; id: string; metodo: string; nota: string | null; recebido_em: string; registado_por: string; utente_id: string; valor: number }
+        Insert: { item_id?: string | null; anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id: string; estado?: string; fatura_ref?: string | null; id?: string; metodo: string; nota?: string | null; recebido_em?: string; registado_por: string; utente_id: string; valor: number }
+        Update: { item_id?: string | null; anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id?: string; estado?: string; fatura_ref?: string | null; id?: string; metodo?: string; nota?: string | null; recebido_em?: string; registado_por?: string; utente_id?: string; valor?: number }
         Relationships: Rel[]
       }
       preferencias_notificacao: {
@@ -87,6 +87,54 @@ export type Database = {
         Row: { ate: string; criado_em: string; de: string; espaco_id: string; id: string; membro_id: string; motivo: string | null }
         Insert: { ate: string; criado_em?: string; de: string; espaco_id: string; id?: string; membro_id: string; motivo?: string | null }
         Update: { ate?: string; criado_em?: string; de?: string; espaco_id?: string; id?: string; membro_id?: string; motivo?: string | null }
+        Relationships: Rel[]
+      }
+      itens_cobranca: {
+        Row: { id: string; espaco_id: string; utente_id: string; servico_id: string | null; descricao: string; valor: number; data: string; estado: string; criado_por: string; criado_em: string }
+        Insert: { id?: string; espaco_id: string; utente_id: string; servico_id?: string | null; descricao: string; valor: number; data?: string; estado?: string; criado_por: string; criado_em?: string }
+        Update: { id?: string; espaco_id?: string; utente_id?: string; servico_id?: string | null; descricao?: string; valor?: number; data?: string; estado?: string; criado_por?: string; criado_em?: string }
+        Relationships: Rel[]
+      }
+      caixas: {
+        Row: { id: string; espaco_id: string; dia: string; fundo_inicial: number; aberta_por: string; aberta_em: string; contado_numerario: number | null; notas: string | null; fechada_por: string | null; fechada_em: string | null }
+        Insert: { id?: string; espaco_id: string; dia: string; fundo_inicial?: number; aberta_por: string; aberta_em?: string; contado_numerario?: number | null; notas?: string | null; fechada_por?: string | null; fechada_em?: string | null }
+        Update: { id?: string; espaco_id?: string; dia?: string; fundo_inicial?: number; aberta_por?: string; aberta_em?: string; contado_numerario?: number | null; notas?: string | null; fechada_por?: string | null; fechada_em?: string | null }
+        Relationships: Rel[]
+      }
+      movimentos_caixa: {
+        Row: { id: string; caixa_id: string; espaco_id: string; tipo: string; metodo: string; valor: number; descricao: string; criado_por: string; criado_em: string }
+        Insert: { id?: string; caixa_id: string; espaco_id: string; tipo: string; metodo?: string; valor: number; descricao: string; criado_por: string; criado_em?: string }
+        Update: { id?: string; caixa_id?: string; espaco_id?: string; tipo?: string; metodo?: string; valor?: number; descricao?: string; criado_por?: string; criado_em?: string }
+        Relationships: Rel[]
+      }
+      fornecedores: {
+        Row: { id: string; espaco_id: string; nome: string; nif: string | null; email: string | null; telefone: string | null; categoria: string | null; notas: string | null; ativo: boolean; criado_em: string }
+        Insert: { id?: string; espaco_id: string; nome: string; nif?: string | null; email?: string | null; telefone?: string | null; categoria?: string | null; notas?: string | null; ativo?: boolean; criado_em?: string }
+        Update: { id?: string; espaco_id?: string; nome?: string; nif?: string | null; email?: string | null; telefone?: string | null; categoria?: string | null; notas?: string | null; ativo?: boolean; criado_em?: string }
+        Relationships: Rel[]
+      }
+      despesas: {
+        Row: { id: string; espaco_id: string; fornecedor_id: string | null; data: string; descricao: string; categoria: string; base: number; iva_taxa: number; iva: number; documento_ref: string | null; vencimento: string | null; estado: string; pago_em: string | null; metodo: string | null; criado_por: string; criado_em: string }
+        Insert: { id?: string; espaco_id: string; fornecedor_id?: string | null; data?: string; descricao: string; categoria: string; base: number; iva_taxa?: number; iva: number; documento_ref?: string | null; vencimento?: string | null; estado?: string; pago_em?: string | null; metodo?: string | null; criado_por: string; criado_em?: string }
+        Update: { id?: string; espaco_id?: string; fornecedor_id?: string | null; data?: string; descricao?: string; categoria?: string; base?: number; iva_taxa?: number; iva?: number; documento_ref?: string | null; vencimento?: string | null; estado?: string; pago_em?: string | null; metodo?: string | null; criado_por?: string; criado_em?: string }
+        Relationships: Rel[]
+      }
+      comissoes_regras: {
+        Row: { id: string; espaco_id: string; membro_id: string; servico_id: string | null; tipo: string; valor: number }
+        Insert: { id?: string; espaco_id: string; membro_id: string; servico_id?: string | null; tipo: string; valor: number }
+        Update: { id?: string; espaco_id?: string; membro_id?: string; servico_id?: string | null; tipo?: string; valor?: number }
+        Relationships: Rel[]
+      }
+      prestadores: {
+        Row: { membro_id: string; espaco_id: string; retencao_pct: number; notas: string | null }
+        Insert: { membro_id: string; espaco_id: string; retencao_pct?: number; notas?: string | null }
+        Update: { membro_id?: string; espaco_id?: string; retencao_pct?: number; notas?: string | null }
+        Relationships: Rel[]
+      }
+      pagamentos_prestadores: {
+        Row: { id: string; espaco_id: string; membro_id: string; periodo_de: string; periodo_ate: string; bruto: number; retencao: number; liquido: number; pago_em: string; referencia: string | null; estado: string; registado_por: string; criado_em: string }
+        Insert: { id?: string; espaco_id: string; membro_id: string; periodo_de: string; periodo_ate: string; bruto: number; retencao?: number; liquido: number; pago_em?: string; referencia?: string | null; estado?: string; registado_por: string; criado_em?: string }
+        Update: { id?: string; espaco_id?: string; membro_id?: string; periodo_de?: string; periodo_ate?: string; bruto?: number; retencao?: number; liquido?: number; pago_em?: string; referencia?: string | null; estado?: string; registado_por?: string; criado_em?: string }
         Relationships: Rel[]
       }
       lista_espera: {
@@ -280,6 +328,9 @@ export type Database = {
       responder_confirmacao: { Args: { p_token: string; p_vem: boolean }; Returns: Json }
       definir_ia_resumo: { Args: { p_espaco: string; p_ligar: boolean }; Returns: undefined }
       registar_resumo_ia: { Args: { p_utente: string }; Returns: undefined }
+      conta_corrente: { Args: { p_utente: string }; Returns: Json }
+      mapa_comissoes: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
+      relatorio_financeiro: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
       definir_video_padrao: { Args: { p_espaco: string; p_link: string | null }; Returns: undefined }
       consultas_para_lembrete: {
         Args: { p_de: string; p_ate: string }
