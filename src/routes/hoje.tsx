@@ -17,7 +17,7 @@ import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/
 import { ConsultaAcoes } from "@/components/agenda/ConsultaAcoes";
 import { PedidosMarcacao } from "@/components/marcacao/PedidosMarcacao";
 import { membrosDoEspaco, rotuloMembro, soData, type ConsultaDb, type MembroDb } from "@/lib/dados";
-import { euros, podeFaturar } from "@/lib/faturacao";
+import { euros, gestaoCompleta, podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, iniciais, nomeAtual, useSessao } from "@/lib/sessao";
 
@@ -59,6 +59,7 @@ function HojePage() {
   const { atual } = sessao;
   const clinico = e_clinico(atual);
   const faturacao = podeFaturar(atual);
+  const cobrancas = gestaoCompleta(atual);
   const [dados, setDados] = useState<Dados | null>(null);
   const [membros, setMembros] = useState<MembroDb[]>([]);
   const [aberta, setAberta] = useState<ConsultaDb | null>(null);
@@ -158,7 +159,7 @@ function HojePage() {
     );
 
     let porCobrar: Dados["porCobrar"] = null;
-    if (faturacao) {
+    if (cobrancas) {
       const [c, p] = await Promise.all([
         supabase
           .from("consultas")
@@ -211,7 +212,7 @@ function HojePage() {
       aniversarios,
       nomes: new Map((us.data ?? []).map((u) => [u.id, u.nome])),
     });
-  }, [atual, clinico, faturacao]);
+  }, [atual, clinico, faturacao, cobrancas]);
 
   useEffect(() => {
     void carregar();

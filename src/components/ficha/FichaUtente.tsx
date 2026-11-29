@@ -25,7 +25,7 @@ import { Pendencias } from "@/components/ficha/Pendencias";
 import { EditarUtenteModal } from "@/components/ficha/EditarUtenteModal";
 import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
 import { ContaCorrente } from "@/components/ficha/ContaCorrente";
-import { podeFaturar } from "@/lib/faturacao";
+import { gestaoCompleta } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, e_clinico, iniciais, useAlinharEspaco, useSessao } from "@/lib/sessao";
 import {
@@ -225,7 +225,7 @@ export function FichaUtente({
       label: t.documentos.tab,
       mostrar: sigo || atual.funcao === "administrativo",
     },
-    { id: "conta", label: t.contaCorrente.tab, mostrar: podeFaturar(atual) },
+    { id: "conta", label: t.contaCorrente.tab, mostrar: gestaoCompleta(atual) },
   ];
 
   const aviso = sigo
@@ -491,7 +491,7 @@ export function FichaUtente({
               nomeDe={nomeDe}
             />
           )}
-          {tab === "conta" && podeFaturar(atual) && <ContaCorrente utente={utente} />}
+          {tab === "conta" && gestaoCompleta(atual) && <ContaCorrente utente={utente} />}
         </section>
       </main>
       <MobileNavTabs />

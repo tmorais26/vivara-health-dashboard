@@ -45,7 +45,7 @@ export function PagamentosOnlineCard() {
       });
   }, [espacoId]);
 
-  if (!atual || !e_admin(atual)) return null;
+  if (!atual || !e_admin(atual) || atual.espaco.tipo !== "clinica") return null;
   const notificacao = `${typeof window !== "undefined" ? window.location.origin : ""}/api/easypay`;
 
   async function guardar() {

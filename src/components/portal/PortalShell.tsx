@@ -59,7 +59,14 @@ function useNavItems(): NavItem[] {
       : []),
     { label: t.notifDb.titulo, to: "/notificacoes", icon: Bell, badge: naoLidas },
     ...(podeFaturar(sessao?.atual)
-      ? [{ label: t.gestao.nav, to: "/faturacao" as const, icon: Receipt, soDesktop: true }]
+      ? [
+          {
+            label: clinica ? t.gestao.nav : t.gestao.navInsights,
+            to: "/faturacao" as const,
+            icon: Receipt,
+            soDesktop: true,
+          },
+        ]
       : clinica && e_clinico(sessao?.atual ?? null)
         ? [
             {

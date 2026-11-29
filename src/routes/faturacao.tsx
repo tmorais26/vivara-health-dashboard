@@ -16,6 +16,7 @@ import {
 import { dataHora, membrosDoEspaco, rotuloMembro, soData, type MembroDb } from "@/lib/dados";
 import { lerNumero } from "@/lib/marcadores";
 import { euros, podeFaturar } from "@/lib/faturacao";
+import { Insights, type PeriodoInsights } from "@/components/gestao/Insights";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
 import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
@@ -43,7 +44,8 @@ type Separador =
   | "comissoes"
   | "relatorios"
   | "indicadores"
-  | "servicos";
+  | "servicos"
+  | "insights";
 type Periodo = "mes" | "mesPassado" | "ano" | "tudo";
 
 const isoDia = (d: Date) => d.toISOString().slice(0, 10);
@@ -78,19 +80,26 @@ function FaturacaoPage() {
   const { atual } = useSessao();
   const faturacao = podeFaturar(atual);
   const admin = e_admin(atual);
-  // Três vistas: administração (tudo), receção (dia a dia) e profissional (os seus honorários).
-  const separadores: Separador[] = faturacao
-    ? [
-        "cobrar",
-        "pagamentos",
-        "caixa",
-        "despesas",
-        "fornecedores",
-        ...(admin ? (["comissoes", "relatorios", "indicadores"] as Separador[]) : []),
-        "servicos",
-      ]
-    : ["comissoes"];
-  const [separador, setSeparador] = useState<Separador>(faturacao ? "cobrar" : "comissoes");
+  const individual = atual?.espaco.tipo !== "clinica";
+  // Médico individual: só insights financeiros (e os preços que os alimentam).
+  // Clínica — três vistas: administração (tudo), receção (dia a dia) e profissional (os seus honorários).
+  const separadores: Separador[] = individual
+    ? ["insights", "servicos"]
+    : faturacao
+      ? [
+          "cobrar",
+          "pagamentos",
+          "caixa",
+          "despesas",
+          "fornecedores",
+          ...(admin ? (["comissoes", "relatorios", "indicadores"] as Separador[]) : []),
+          "servicos",
+        ]
+      : ["comissoes"];
+  const [separador, setSeparador] = useState<Separador>(
+    individual ? "insights" : faturacao ? "cobrar" : "comissoes",
+  );
+  const [periodoI, setPeriodoI] = useState<PeriodoInsights>("mes");
   const [periodo, setPeriodo] = useState<Periodo>("mes");
   const [periodoG, setPeriodoG] = useState<PeriodoGestao>("mes");
 
@@ -110,13 +119,13 @@ function FaturacaoPage() {
           {atual.espaco.nome}
         </div>
         <h1 className="font-serif mt-2 text-3xl text-foreground sm:text-4xl">
-          {faturacao ? tg.titulo : tg.tituloProfissional}
+          {individual ? tg.tituloInsights : faturacao ? tg.titulo : tg.tituloProfissional}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {faturacao ? tg.sub : tg.subProfissional}
+          {individual ? tg.subInsights : faturacao ? tg.sub : tg.subProfissional}
         </p>
 
-        {faturacao && (
+        {faturacao && !individual && (
           <p className="mt-4 flex items-start gap-2 rounded-xl border border-border bg-surface-raised px-4 py-3 text-xs text-muted-foreground">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {tf.avisoAT}
@@ -160,6 +169,25 @@ function FaturacaoPage() {
           </div>
         )}
 
+        {separador === "insights" && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              {tf.periodo}
+            </span>
+            {(["mes", "mesPassado", "trimestre", "ano"] as PeriodoInsights[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={periodoI === p}
+                onClick={() => setPeriodoI(p)}
+                className={`rounded-full px-3 py-1 text-xs ${periodoI === p ? "bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
+              >
+                {t.insights.periodos[p]}
+              </button>
+            ))}
+          </div>
+        )}
+
         {(separador === "despesas" || separador === "comissoes" || separador === "relatorios") && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -189,6 +217,7 @@ function FaturacaoPage() {
           {separador === "pagamentos" && <Pagamentos periodo={periodo} />}
           {separador === "servicos" && <Servicos />}
           {separador === "indicadores" && <Indicadores periodo={periodo} />}
+          {separador === "insights" && <Insights periodo={periodoI} />}
         </section>
       </main>
       <MobileNavTabs />

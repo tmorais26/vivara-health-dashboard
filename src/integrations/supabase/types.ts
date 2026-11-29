@@ -371,6 +371,7 @@ export type Database = {
       confirmar_pagamento_online: { Args: { p_easypay_id: string; p_valor: number }; Returns: string }
       falhar_tentativa_pagamento: { Args: { p_easypay_id: string }; Returns: undefined }
       meus_pagamentos_app: { Args: Record<string, never>; Returns: { espaco_nome: string; descricao: string; valor: number; estado: string; token: string | null; criado_em: string; expira_em: string }[] }
+      insights_financeiros: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
       minhas_clinicas_app: { Args: Record<string, never>; Returns: { espaco_id: string; nome: string; slug: string | null; marcacao_online: boolean; marcacao_auto: boolean }[] }
       marcar_app: { Args: { p_slug: string; p_servico: string; p_profissional: string; p_inicio: string; p_nota: string | null }; Returns: Json }
       meus_pedidos_app: { Args: Record<string, never>; Returns: { pedido_id: string; espaco_nome: string; profissional: string; servico: string; inicio: string; estado: string }[] }
