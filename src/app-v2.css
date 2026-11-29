@@ -2122,7 +2122,3 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 }
 .rv-pay-banner:focus-visible{outline:2px solid var(--lime);outline-offset:2px;}
 .rv-pay-banner-count{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:999px;background:#e0b341;color:#0b0d0f;font-weight:700;font-size:13px;}
-.rv-pay-choice{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;margin-bottom:8px;border-radius:12px;border:1px solid var(--line-strong);background:var(--bg-elev-2);cursor:pointer;font-size:13.5px;}
-.rv-pay-choice[data-selected="true"]{border-color:var(--lime);}
-.rv-pay-choice input{margin-top:3px;accent-color:var(--lime);width:18px;height:18px;flex-shrink:0;}
-.rv-pay-choice:focus-within{outline:2px solid var(--lime);outline-offset:2px;}

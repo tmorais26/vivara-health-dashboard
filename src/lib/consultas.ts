@@ -54,20 +54,9 @@ export interface PaginaMarcacao {
   dias: number;
   servicos: ServicoMarcacao[];
   profissionais: ProfissionalMarcacao[];
-  /** A clínica aceita pagamento online na marcação (o portal indica-o em pagina_marcacao.pagar_online). */
-  pagarOnline: boolean;
 }
 
-export interface MarcarResultado {
-  estado: "marcada" | "pendente";
-  token: string | null;
-  /** Se a pessoa escolheu pagar agora e o pedido de pagamento já existe. */
-  pagamentoToken: string | null;
-}
-
-/** Só se pergunta «pagar agora ou depois» quando a clínica o permite e o serviço tem preço. */
-export const podeEscolherPagamento = (page: Pick<PaginaMarcacao, "pagarOnline">, servico: Pick<ServicoMarcacao, "preco">) =>
-  page.pagarOnline && servico.preco != null && servico.preco > 0;
+export interface MarcarResultado { estado: "marcada" | "pendente"; token: string | null }
 
 // ─── Leitura defensiva das respostas ─────────────────
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -144,7 +133,6 @@ export function asPaginaMarcacao(v: unknown): PaginaMarcacao | null {
     dias: Math.max(1, Math.min(365, Math.round(num(v.dias, 60)))),
     servicos: servicos.map((s) => ({ ...s, preco: s.preco !== null && Number.isNaN(s.preco) ? null : s.preco })),
     profissionais,
-    pagarOnline: v.pagar_online === true,
   };
 }
 
@@ -155,12 +143,7 @@ export function asSlots(v: unknown): string[] {
 
 export function asMarcar(v: unknown): MarcarResultado | null {
   if (!isObj(v) || (v.estado !== "marcada" && v.estado !== "pendente")) return null;
-  const pt = v.pagamento_token;
-  return {
-    estado: v.estado,
-    token: typeof v.token === "string" ? v.token : null,
-    pagamentoToken: typeof pt === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pt) ? pt : null,
-  };
+  return { estado: v.estado, token: typeof v.token === "string" ? v.token : null };
 }
 
 /** Só aceitamos links https sem espaços (como a restrição do portal). */

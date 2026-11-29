@@ -39,7 +39,7 @@ import { realApi, createDemoApi, type ConsultasApi } from "@/lib/consultas.api";
 import { realPagamentosApi, createDemoPagamentosApi, type PagamentosApi } from "@/lib/pagamentos.api";
 import { splitPagamentos, payUrl, fmtEuro, fmtMbRef, type PagamentoApp, type DetalhePagamento } from "@/lib/pagamentos";
 import {
-  splitConsultasApp, lisbonDayKey, addDaysKey, windowRange, dayStrip, classifyError, ERRO_TEXT, podeEscolherPagamento,
+  splitConsultasApp, lisbonDayKey, addDaysKey, windowRange, dayStrip, classifyError, ERRO_TEXT,
   type ConsultaApp, type PedidoApp, type ClinicaApp, type PaginaMarcacao, type ServicoMarcacao, type ProfissionalMarcacao,
 } from "@/lib/consultas";
 import "../app-v2.css";
@@ -4003,8 +4003,6 @@ function MarcarView({ clinicas, onBack, onDone }: { clinicas: ClinicaApp[]; onBa
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pagamento, setPagamento] = useState<"agora" | "depois" | null>(null);
-  const [done, setDone] = useState<{ estado: "marcada" | "pendente"; pagamentoToken: string | null } | null>(null);
 
   useEffect(() => {
     if (!clinic) return;
@@ -4037,12 +4035,9 @@ function MarcarView({ clinicas, onBack, onDone }: { clinicas: ClinicaApp[]; onBa
     if (!clinic || !servico || !prof || !inicio) return;
     setBusy(true); setErr(null);
     try {
-      const escolha = page && podeEscolherPagamento(page, servico);
-      const r = await api.marcar(clinic.slug, servico.id, prof.id, inicio, nota.trim(), escolha ? pagamento === "agora" : undefined);
+      const r = await api.marcar(clinic.slug, servico.id, prof.id, inicio, nota.trim());
       showToast(r.estado === "marcada" ? L("Consulta marcada", "Appointment booked") : L("Pedido enviado — a clínica vai confirmar", "Request sent — the clinic will confirm"));
-      // Quem escolheu pagar agora vê o passo seguinte; os outros voltam à lista.
-      if (escolha && pagamento === "agora") setDone({ estado: r.estado, pagamentoToken: r.pagamentoToken });
-      else onDone();
+      onDone();
     } catch (e) {
       const kind = classifyError(e instanceof Error ? e.message : "");
       const text = consultaErro(e, L);
@@ -4144,53 +4139,13 @@ function MarcarView({ clinicas, onBack, onDone }: { clinicas: ClinicaApp[]; onBa
         <div className="rv-src-note" style={{margin: "0 20px 12px"}}>
           {page.auto ? L("A consulta fica marcada de imediato.", "The appointment is booked immediately.") : L("A clínica vai confirmar o seu pedido. Receberá a resposta aqui na app.", "The clinic will confirm your request. You'll see the answer here in the app.")}
         </div>
-        {podeEscolherPagamento(page, servico) && (
-          <fieldset className="rv-field rv-field-set">
-            <legend className="rv-field-label">{L("Como prefere pagar?", "How would you like to pay?")}</legend>
-            {([["agora", L("Pagar agora", "Pay now"), L("MB WAY, Multibanco ou cartão, na página segura da clínica.", "MB WAY, Multibanco or card, on the clinic's secure page.")],
-               ["depois", L("Pagar depois da consulta", "Pay after the appointment"), L("A clínica envia-lhe o pagamento depois.", "The clinic sends you the payment afterwards.")]] as const).map(([k, label, sub]) => (
-              <label key={k} className="rv-pay-choice" data-selected={pagamento === k}>
-                <input type="radio" name="marcar-pagamento" value={k} checked={pagamento === k} onChange={() => setPagamento(k)} />
-                <span><span style={{display: "block", fontWeight: 600}}>{label}</span><span className="rv-pay-sub">{sub}</span></span>
-              </label>
-            ))}
-          </fieldset>
-        )}
         {err && <div className="rv-field-error" role="alert" style={{margin: "0 20px 10px"}}>{err}</div>}
         <div style={{margin: "0 20px"}}>
-          <button type="button" className="rv-device-btn" data-tone="primary" disabled={busy || (podeEscolherPagamento(page, servico) && !pagamento)} style={{width: "100%", minHeight: 44, fontSize: 14, fontWeight: 600}} onClick={submit}>
+          <button type="button" className="rv-device-btn" data-tone="primary" disabled={busy} style={{width: "100%", minHeight: 44, fontSize: 14, fontWeight: 600}} onClick={submit}>
             {busy ? L("A enviar…", "Sending…") : page.auto ? L("Marcar consulta", "Book appointment") : L("Pedir consulta", "Request appointment")}
           </button>
         </div>
       </>
-    );
-  }
-  if (done) {
-    const url = done.pagamentoToken ? payUrl(done.pagamentoToken) : null;
-    return (
-      <SubScreen title={L("Marcar consulta", "Book an appointment")} onBack={onDone}>
-        <div className="rv-empty-note" role="status" style={{textAlign: "left"}}>
-          <strong style={{display: "block", marginBottom: 6, color: "var(--fg)"}}>
-            {done.estado === "marcada" ? L("Consulta marcada", "Appointment booked") : L("Pedido enviado — a clínica vai confirmar", "Request sent — the clinic will confirm")}
-          </strong>
-          {url
-            ? L("Escolheu pagar agora. O pagamento é feito na página segura da clínica (MB WAY, Multibanco ou cartão).", "You chose to pay now. Payment happens on the clinic's secure page (MB WAY, Multibanco or card).")
-            : done.estado === "pendente"
-              ? L("Escolheu pagar agora. Quando a clínica confirmar, o pagamento aparece em Pagamentos.", "You chose to pay now. Once the clinic confirms, the payment will appear under Payments.")
-              : L("O pagamento vai aparecer em Pagamentos assim que a clínica o enviar.", "The payment will appear under Payments as soon as the clinic sends it.")}
-        </div>
-        <div style={{margin: "0 20px", display: "flex", flexDirection: "column", gap: 10}}>
-          {url && (
-            <button type="button" className="rv-device-btn" data-tone="primary" style={{width: "100%", minHeight: 44, fontSize: 14, fontWeight: 600}}
-              onClick={() => { if (api === realApi) window.open(url, "_blank", "noopener,noreferrer"); else showToast(L("Na demonstração a página de pagamento não abre", "On the demo the payment page doesn't open")); }}>
-              {L("Pagar agora", "Pay now")}
-            </button>
-          )}
-          <button type="button" className="rv-device-btn" style={{width: "100%", minHeight: 44, fontSize: 14, fontWeight: 600}} onClick={onDone}>
-            {url ? L("Pagar mais tarde", "Pay later") : L("Ver as minhas consultas", "See my appointments")}
-          </button>
-        </div>
-      </SubScreen>
     );
   }
   return <SubScreen title={L("Marcar consulta", "Book an appointment")} onBack={back}>{body}</SubScreen>;
