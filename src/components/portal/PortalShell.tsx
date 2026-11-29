@@ -19,7 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/i18n";
 import { useNotificacoesDb } from "@/lib/notificacoes";
 import { usePrefsMedico } from "@/lib/medico-prefs";
-import { iniciais, nomeAtual, useSessaoOpcional } from "@/lib/sessao";
+import { e_clinico, iniciais, nomeAtual, useSessaoOpcional } from "@/lib/sessao";
 import { podeFaturar } from "@/lib/faturacao";
 
 type NavItem = {
@@ -59,8 +59,17 @@ function useNavItems(): NavItem[] {
       : []),
     { label: t.notifDb.titulo, to: "/notificacoes", icon: Bell, badge: naoLidas },
     ...(podeFaturar(sessao?.atual)
-      ? [{ label: t.faturacao.nav, to: "/faturacao" as const, icon: Receipt, soDesktop: true }]
-      : []),
+      ? [{ label: t.gestao.nav, to: "/faturacao" as const, icon: Receipt, soDesktop: true }]
+      : clinica && e_clinico(sessao?.atual ?? null)
+        ? [
+            {
+              label: t.gestao.navProfissional,
+              to: "/faturacao" as const,
+              icon: Receipt,
+              soDesktop: true,
+            },
+          ]
+        : []),
     ...(clinica
       ? [{ label: t.equipa.nav, to: "/equipa" as const, icon: UsersRound, soDesktop: true }]
       : []),

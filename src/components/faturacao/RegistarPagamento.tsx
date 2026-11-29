@@ -65,7 +65,7 @@ export function RegistarPagamento({
       nota: nota.trim() || null,
     });
     setAGuardar(false);
-    if (error) return setErro(tf.erro);
+    if (error) return setErro(/caixa/i.test(error.message) ? tf.caixaFechada : tf.erro);
     onGuardado();
   }
 

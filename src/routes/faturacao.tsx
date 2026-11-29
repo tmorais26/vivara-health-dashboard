@@ -19,6 +19,12 @@ import { euros, podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
 import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
+import { Caixa } from "@/components/gestao/Caixa";
+import { Despesas, Fornecedores } from "@/components/gestao/Despesas";
+import { Comissoes } from "@/components/gestao/Comissoes";
+import { Relatorios } from "@/components/gestao/Relatorios";
+import type { PeriodoGestao } from "@/lib/gestao";
+import { e_clinico } from "@/lib/sessao";
 
 export const Route = createFileRoute("/faturacao")({
   head: () => ({ meta: [{ title: "Faturação — Vivara Health" }] }),
@@ -28,7 +34,16 @@ export const Route = createFileRoute("/faturacao")({
 type ConsultaDb = Tables<"consultas">;
 type PagamentoDb = Tables<"pagamentos">;
 type ServicoDb = Tables<"servicos">;
-type Separador = "cobrar" | "pagamentos" | "servicos" | "indicadores";
+type Separador =
+  | "cobrar"
+  | "pagamentos"
+  | "caixa"
+  | "despesas"
+  | "fornecedores"
+  | "comissoes"
+  | "relatorios"
+  | "indicadores"
+  | "servicos";
 type Periodo = "mes" | "mesPassado" | "ano" | "tudo";
 
 const isoDia = (d: Date) => d.toISOString().slice(0, 10);
@@ -59,11 +74,27 @@ const botaoPequeno =
 function FaturacaoPage() {
   const t = useT();
   const tf = t.faturacao;
+  const tg = t.gestao;
   const { atual } = useSessao();
-  const [separador, setSeparador] = useState<Separador>("cobrar");
+  const faturacao = podeFaturar(atual);
+  const admin = e_admin(atual);
+  // Três vistas: administração (tudo), receção (dia a dia) e profissional (os seus honorários).
+  const separadores: Separador[] = faturacao
+    ? [
+        "cobrar",
+        "pagamentos",
+        "caixa",
+        "despesas",
+        "fornecedores",
+        ...(admin ? (["comissoes", "relatorios", "indicadores"] as Separador[]) : []),
+        "servicos",
+      ]
+    : ["comissoes"];
+  const [separador, setSeparador] = useState<Separador>(faturacao ? "cobrar" : "comissoes");
   const [periodo, setPeriodo] = useState<Periodo>("mes");
+  const [periodoG, setPeriodoG] = useState<PeriodoGestao>("mes");
 
-  if (!atual || !podeFaturar(atual)) {
+  if (!atual || (!faturacao && !(e_clinico(atual) && atual.espaco.tipo === "clinica"))) {
     return (
       <PortalShell>
         <main className="px-6 py-16 text-center text-sm text-muted-foreground">{tf.semAcesso}</main>
@@ -78,16 +109,22 @@ function FaturacaoPage() {
         <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
           {atual.espaco.nome}
         </div>
-        <h1 className="font-serif mt-2 text-3xl text-foreground sm:text-4xl">{tf.titulo}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{tf.sub}</p>
-
-        <p className="mt-4 flex items-start gap-2 rounded-xl border border-border bg-surface-raised px-4 py-3 text-xs text-muted-foreground">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {tf.avisoAT}
+        <h1 className="font-serif mt-2 text-3xl text-foreground sm:text-4xl">
+          {faturacao ? tg.titulo : tg.tituloProfissional}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {faturacao ? tg.sub : tg.subProfissional}
         </p>
 
+        {faturacao && (
+          <p className="mt-4 flex items-start gap-2 rounded-xl border border-border bg-surface-raised px-4 py-3 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {tf.avisoAT}
+          </p>
+        )}
+
         <nav role="tablist" className="mt-6 flex gap-1 overflow-x-auto border-b border-border">
-          {(["cobrar", "pagamentos", "servicos", "indicadores"] as Separador[]).map((s) => (
+          {separadores.map((s) => (
             <button
               key={s}
               role="tab"
@@ -96,7 +133,7 @@ function FaturacaoPage() {
               onClick={() => setSeparador(s)}
               className={`relative whitespace-nowrap px-4 py-3 text-sm ${separador === s ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
-              {tf.tabs[s]}
+              {s === "comissoes" && !faturacao ? tg.tabs.honorarios : tg.tabs[s]}
               {separador === s && (
                 <span className="absolute inset-x-3 -bottom-px h-px bg-foreground" />
               )}
@@ -123,7 +160,31 @@ function FaturacaoPage() {
           </div>
         )}
 
+        {(separador === "despesas" || separador === "comissoes" || separador === "relatorios") && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              {tf.periodo}
+            </span>
+            {(["mes", "mesPassado", "trimestre", "ano"] as PeriodoGestao[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={periodoG === p}
+                onClick={() => setPeriodoG(p)}
+                className={`rounded-full px-3 py-1 text-xs ${periodoG === p ? "bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
+              >
+                {tg.periodos[p]}
+              </button>
+            ))}
+          </div>
+        )}
+
         <section className="mt-4">
+          {separador === "caixa" && <Caixa />}
+          {separador === "despesas" && <Despesas periodo={periodoG} />}
+          {separador === "fornecedores" && <Fornecedores />}
+          {separador === "comissoes" && <Comissoes periodo={periodoG} />}
+          {separador === "relatorios" && <Relatorios periodo={periodoG} />}
           {separador === "cobrar" && <PorCobrar />}
           {separador === "pagamentos" && <Pagamentos periodo={periodo} />}
           {separador === "servicos" && <Servicos />}

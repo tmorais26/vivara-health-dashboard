@@ -24,6 +24,8 @@ import { Analises } from "@/components/ficha/Analises";
 import { Pendencias } from "@/components/ficha/Pendencias";
 import { EditarUtenteModal } from "@/components/ficha/EditarUtenteModal";
 import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
+import { ContaCorrente } from "@/components/ficha/ContaCorrente";
+import { podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, e_clinico, iniciais, useAlinharEspaco, useSessao } from "@/lib/sessao";
 import {
@@ -46,10 +48,12 @@ type Tab =
   | "consultas"
   | "analises"
   | "medicacao"
-  | "documentos";
+  | "documentos"
+  | "conta";
 type Partilhas = Record<string, string[]>;
 
 const SEPARADORES: Tab[] = [
+  "conta",
   "resumo",
   "diario",
   "outros",
@@ -221,6 +225,7 @@ export function FichaUtente({
       label: t.documentos.tab,
       mostrar: sigo || atual.funcao === "administrativo",
     },
+    { id: "conta", label: t.contaCorrente.tab, mostrar: podeFaturar(atual) },
   ];
 
   const aviso = sigo
@@ -486,6 +491,7 @@ export function FichaUtente({
               nomeDe={nomeDe}
             />
           )}
+          {tab === "conta" && podeFaturar(atual) && <ContaCorrente utente={utente} />}
         </section>
       </main>
       <MobileNavTabs />
