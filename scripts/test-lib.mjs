@@ -29,6 +29,7 @@ const { SIGNUP_CHECKBOXES, DOC_VERSIONS } = await bundle("src/lib/consent.config
 const clinic = await bundle("src/lib/clinic.ts", "clinic.mjs");
 const clinicPdf = await bundle("src/lib/clinic.pdf.ts", "clinic-pdf.mjs");
 const cons = await bundle("src/lib/consultas.ts", "consultas.mjs");
+const pag = await bundle("src/lib/pagamentos.ts", "pagamentos.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -455,6 +456,36 @@ test("link da videoconsulta: só https sem espaços", () => {
   assert.equal(cons.safeVideoLink("javascript:alert(1)"), null);
   assert.equal(cons.safeVideoLink("https://a b"), null);
   assert.equal(cons.safeVideoLink(null), null);
+});
+
+console.log("Pagamentos");
+test("meus_pagamentos_app: valores em texto ou número, token só nos pendentes válidos, lixo fora", () => {
+  const T = "11111111-1111-4111-8111-111111111111";
+  const r = pag.asPagamentos([
+    { espaco_nome: "C", descricao: "Consulta", valor: "60.50", estado: "pendente", token: T, criado_em: "2026-11-20T10:00:00Z", expira_em: "2026-12-05T23:59:00Z" },
+    { espaco_nome: "C", descricao: "Antiga", valor: 80, estado: "pago", token: T, criado_em: "2026-10-01T10:00:00Z", expira_em: null },
+    { espaco_nome: "C", descricao: "Sem token", valor: 10, estado: "pendente", token: "abc", criado_em: "2026-11-21T10:00:00Z" },
+    { estado: "pago", valor: "x", criado_em: "2026-11-21T10:00:00Z" }, { estado: "cancelado", valor: 1, criado_em: "2026-11-21T10:00:00Z" }, null,
+  ]);
+  assert.equal(r.length, 3);
+  assert.equal(r[0].valor, 60.5); assert.equal(r[0].token, T);
+  assert.equal(r[1].token, null);
+  const { porPagar, historico } = pag.splitPagamentos(r);
+  assert.deepEqual(porPagar.map((x) => x.descricao), ["Consulta"]);
+  assert.deepEqual(historico.map((x) => x.descricao), ["Sem token", "Antiga"]);
+});
+test("link de pagamento: PORTAL_URL + /pagar/ + token; recusa tokens inválidos", () => {
+  assert.equal(pag.payUrl("11111111-1111-4111-8111-111111111111", "https://portal.example.com"), "https://portal.example.com/pagar/11111111-1111-4111-8111-111111111111");
+  assert.equal(pag.payUrl("../admin", "https://portal.example.com"), null);
+  assert.ok(pag.payUrl("11111111-1111-4111-8111-111111111111").startsWith("https://vivara-plataforma-medico.vercel.app/pagar/"));
+});
+test("detalhe: referência Multibanco e modo de teste", () => {
+  const d = pag.asDetalhePagamento({ espaco: "C", valor: "45.5", descricao: "x", estado: "pendente", metodo: "multibanco", mb_entidade: "12345", mb_referencia: "123 456 789", mb_expira: "2026-12-05T23:59:00Z", expira_em: null, teste: true });
+  assert.equal(d.mbReferencia, "123456789"); assert.equal(d.valor, 45.5); assert.equal(d.teste, true);
+  assert.equal(pag.fmtMbRef("123456789"), "123 456 789");
+  assert.equal(pag.asDetalhePagamento({ mb_referencia: null }).mbReferencia, null);
+  assert.equal(pag.asDetalhePagamento(null), null);
+  assert.equal(pag.fmtEuro(45.5).replace(/\s/g, " "), "45,50 €");
 });
 
 console.log(`\n${passed} testes passaram${process.exitCode ? " — HÁ FALHAS" : ""}`);

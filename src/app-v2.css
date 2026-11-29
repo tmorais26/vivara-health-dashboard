@@ -2102,3 +2102,23 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
   font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;
 }
 .rv-slot-btn[data-selected="true"]{background:var(--lime);border-color:var(--lime);color:#0b0d0f;}
+
+/* ─── Pagamentos ─── */
+.rv-pay-card{margin:0 20px 12px;padding:14px;border-radius:var(--radius);background:var(--bg-elev-2);border:1px solid var(--line-strong);}
+.rv-pay-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}
+.rv-pay-desc{font-size:14.5px;font-weight:600;}
+.rv-pay-sub{font-size:12px;color:var(--fg-50);}
+.rv-pay-amount{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;white-space:nowrap;color:var(--lime);}
+.rv-pay-due{font-size:12.5px;color:#e0b341;font-weight:600;margin-top:8px;}
+.rv-pay-detail{margin-top:12px;padding-top:12px;border-top:1px dashed var(--fg-10);display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+.rv-mb-row{display:flex;align-items:center;gap:10px;width:100%;}
+.rv-mb-label{font-size:12px;color:var(--fg-50);min-width:72px;}
+.rv-mb-value{flex:1;font-size:15px;font-weight:700;letter-spacing:0.02em;}
+.rv-mb-row .rv-act-btn{min-height:34px;padding:6px 12px;font-size:12px;}
+.rv-empty-note{margin:8px 20px 14px;padding:18px 16px;border-radius:var(--radius);border:1px dashed var(--line-strong);color:var(--fg-70);font-size:13px;text-align:center;}
+.rv-pay-banner{
+  appearance:none;width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;cursor:pointer;font-family:inherit;
+  background:rgba(224,179,65,0.10);border:1px solid rgba(224,179,65,0.35);color:var(--fg);font-size:13.5px;
+}
+.rv-pay-banner:focus-visible{outline:2px solid var(--lime);outline-offset:2px;}
+.rv-pay-banner-count{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:999px;background:#e0b341;color:#0b0d0f;font-weight:700;font-size:13px;}

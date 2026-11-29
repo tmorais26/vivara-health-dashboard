@@ -36,6 +36,8 @@ import {
   type MinhaClinica, type RequisicaoView, type DocumentoView, type MeusDados, type DadosErro,
 } from "@/lib/clinic";
 import { realApi, createDemoApi, type ConsultasApi } from "@/lib/consultas.api";
+import { realPagamentosApi, createDemoPagamentosApi, type PagamentosApi } from "@/lib/pagamentos.api";
+import { splitPagamentos, payUrl, fmtEuro, fmtMbRef, type PagamentoApp, type DetalhePagamento } from "@/lib/pagamentos";
 import {
   splitConsultasApp, lisbonDayKey, addDaysKey, windowRange, dayStrip, classifyError, ERRO_TEXT,
   type ConsultaApp, type PedidoApp, type ClinicaApp, type PaginaMarcacao, type ServicoMarcacao, type ProfissionalMarcacao,
@@ -58,7 +60,7 @@ type RouteId =
   | "diary" | "consultas" | "profile" | "marker" | "summary" | "schedule" | "devices" | "assistente"
   | "recomendar" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
   | "sintomas" | "nutricao" | "registos" | "documento" | "guardadas" | "calendario" | "condicoes"
-  | "exames" | "documentos" | "meusdados";
+  | "exames" | "documentos" | "meusdados" | "pagamentos";
 
 type NavRoute =
   | RouteId
@@ -849,6 +851,7 @@ function HomeScreenV2() {
 
         <PlanoHoje />
 
+        <HomePagamentosAviso />
         <HomeNextConsulta />
 
         <section className="rv-section">
@@ -3729,8 +3732,8 @@ function ClinicState({ status, retry, what }: { status: "loading" | "error"; ret
   if (status === "loading") return <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A carregar…", "Loading…")}</span></div>;
   return (
     <div className="rv-ref-state" role="alert">
-      <span>{L(`Não foi possível carregar ${what}.`, `We couldn't load ${what}.`)}</span>
-      <button type="button" className="rv-device-btn" data-tone="primary" onClick={retry}>{L("Tentar de novo", "Try again")}</button>
+      <span>{L("Não foi possível carregar. Tente novamente.", "Couldn't load. Please try again.")}</span>
+      <button type="button" className="rv-device-btn" data-tone="primary" onClick={retry}>{L("Tentar novamente", "Try again")}</button>
     </div>
   );
 }
@@ -3911,8 +3914,8 @@ function SlotPicker({ load, maxKey, selected, onSelect, notice }: {
       {slots === null && !err && <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A procurar vagas…", "Looking for slots…")}</span></div>}
       {err && (
         <div className="rv-ref-state" role="alert">
-          <span>{L("Não foi possível carregar as vagas.", "We couldn't load the slots.")}</span>
-          <button type="button" className="rv-device-btn" data-tone="primary" onClick={() => setAttempt((n) => n + 1)}>{L("Tentar de novo", "Try again")}</button>
+          <span>{L("Não foi possível carregar. Tente novamente.", "Couldn't load. Please try again.")}</span>
+          <button type="button" className="rv-device-btn" data-tone="primary" onClick={() => setAttempt((n) => n + 1)}>{L("Tentar novamente", "Try again")}</button>
         </div>
       )}
       {slots !== null && (
@@ -3930,7 +3933,7 @@ function SlotPicker({ load, maxKey, selected, onSelect, notice }: {
               );
             })}
           </div>
-          {slots.length === 0 && <div className="rv-src-note" style={{margin: "10px 20px"}}>{L("Sem vagas nestes dias. Veja os dias seguintes.", "No slots on these days. Try the following days.")}</div>}
+          {slots.length === 0 && <div className="rv-src-note" style={{margin: "10px 20px"}}>{L("Não há vagas nestes dias. Veja os dias seguintes com a seta.", "No free slots on these days. Use the arrow to see the following days.")}</div>}
           {hours.length > 0 && (
             <div className="rv-slot-grid" role="group" aria-label={L("Horas livres", "Free times")}>
               {hours.map((h) => (
@@ -4064,8 +4067,8 @@ function MarcarView({ clinicas, onBack, onDone }: { clinicas: ClinicaApp[]; onBa
   } else if (pageState === "error" || !page) {
     body = (
       <div className="rv-ref-state" role="alert">
-        <span>{L("Não foi possível carregar a marcação desta clínica.", "We couldn't load this clinic's booking.")}</span>
-        <button type="button" className="rv-device-btn" data-tone="primary" onClick={() => setAttempt((n) => n + 1)}>{L("Tentar de novo", "Try again")}</button>
+        <span>{L("Não foi possível carregar. Tente novamente.", "Couldn't load. Please try again.")}</span>
+        <button type="button" className="rv-device-btn" data-tone="primary" onClick={() => setAttempt((n) => n + 1)}>{L("Tentar novamente", "Try again")}</button>
       </div>
     );
   } else if (page.servicos.length === 0 || page.profissionais.length === 0) {
@@ -4209,7 +4212,7 @@ function ConsultasScreen() {
             {upcoming.length === 0
               ? (consultas?.length === 0 && clinicas.length === 0 && pedidos.length === 0
                   ? <NotLinkedNote />
-                  : <div className="rv-src-note" style={{margin: "0 20px 14px"}}>{L("Não tem consultas marcadas.", "You have no appointments booked.")}</div>)
+                  : <div className="rv-src-note" style={{margin: "0 20px 14px"}}>{L("Não tem consultas marcadas. Quando marcar uma, ou a clínica marcar por si, aparece aqui.", "You have no appointments booked. When you or the clinic book one, it shows up here.")}</div>)
               : upcoming.map((c) => <ConsultaCard key={c.id} c={c} upcoming onChanged={reload} onReschedule={(x) => setView({ alterar: x })} />)}
 
             <div className="rv-list" style={{marginTop: 6}}>
@@ -4267,6 +4270,183 @@ function HomeNextConsulta() {
         </div>
         {next.videoLink && <div style={{flexBasis: "100%", marginTop: 12}}><VideoButton link={next.videoLink} /></div>}
       </div>
+    </section>
+  );
+}
+
+// ─── Pagamentos às clínicas ──────────────────────────
+// A app mostra o que há para pagar e abre a página de pagamento do portal.
+// Não paga dentro da app nem guarda dados de pagamento.
+let demoPagamentosApi: PagamentosApi | null = null;
+function usePagamentosApi(): PagamentosApi {
+  const { mode } = useAccount();
+  if (mode === "real") return realPagamentosApi;
+  return (demoPagamentosApi ??= createDemoPagamentosApi());
+}
+
+/** Lista de pagamentos; volta a carregar quando a pessoa regressa à app (depois de pagar no browser). */
+function usePagamentos() {
+  const api = usePagamentosApi();
+  const [list, setList] = useState<PagamentoApp[] | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const load = useCallback(() => {
+    api.meusPagamentos().then((l) => { setList(l); setStatus("ready"); }).catch(() => setStatus((s) => (s === "ready" ? s : "error")));
+  }, [api]);
+  useEffect(() => {
+    load();
+    const onBack = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onBack);
+    window.addEventListener("focus", onBack);
+    return () => { document.removeEventListener("visibilitychange", onBack); window.removeEventListener("focus", onBack); };
+  }, [load]);
+  return { list, status, retry: () => { setStatus("loading"); load(); } };
+}
+
+function CopyField({ label, value, copyValue }: { label: string; value: string; copyValue?: string }) {
+  const { L } = useLang();
+  const { showToast } = useNav();
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(copyValue ?? value); showToast(L(`${label} copiada`, `${label} copied`)); }
+    catch { showToast(L("Não foi possível copiar", "Couldn't copy")); }
+  };
+  return (
+    <div className="rv-mb-row">
+      <span className="rv-mb-label">{label}</span>
+      <span className="rv-mb-value rv-mono">{value}</span>
+      <button type="button" className="rv-act-btn" onClick={copy} aria-label={L(`Copiar ${label.toLowerCase()}`, `Copy ${label.toLowerCase()}`)}>{L("Copiar", "Copy")}</button>
+    </div>
+  );
+}
+
+function PagamentoPendente({ p }: { p: PagamentoApp }) {
+  const { L, lang } = useLang();
+  const { showToast } = useNav();
+  const api = usePagamentosApi();
+  const [open, setOpen] = useState(false);
+  const [det, setDet] = useState<DetalhePagamento | null | "loading" | "error">(null);
+
+  const pay = () => {
+    const url = p.token ? payUrl(p.token) : null;
+    if (!url) return;
+    if (api.demo) { showToast(L("Na demonstração a página de pagamento não abre", "On the demo the payment page doesn't open")); return; }
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+  const toggle = () => {
+    const next = !open; setOpen(next);
+    if (next && p.token && (det === null || det === "error")) {
+      setDet("loading");
+      api.detalhe(p.token).then((d) => setDet(d)).catch(() => setDet("error"));
+    }
+  };
+  const d = det && typeof det === "object" ? det : null;
+  return (
+    <div className="rv-pay-card">
+      <div className="rv-pay-head">
+        <div style={{minWidth: 0}}>
+          <div className="rv-pay-desc">{p.descricao || L("Pagamento", "Payment")}</div>
+          <div className="rv-pay-sub">{p.clinica}</div>
+        </div>
+        <div className="rv-pay-amount">{fmtEuro(p.valor, lang)}</div>
+      </div>
+      {p.expiraEm && <div className="rv-pay-due">{L(`Pagar até ${fmtLongWhen(p.expiraEm, lang)}`, `Pay by ${fmtLongWhen(p.expiraEm, lang)}`)}</div>}
+      <div className="rv-cons-actions">
+        <button type="button" className="rv-act-btn" data-tone="primary" onClick={pay}>{L("Pagar", "Pay")}</button>
+        <button type="button" className="rv-act-btn" aria-expanded={open} onClick={toggle}>{open ? L("Fechar detalhes", "Hide details") : L("Ver detalhes", "Details")}</button>
+      </div>
+      {open && (
+        <div className="rv-pay-detail">
+          {det === "loading" && <div className="rv-ref-state" role="status" style={{padding: 0}}><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A carregar…", "Loading…")}</span></div>}
+          {det === "error" && <div className="rv-field-error" role="alert">{L("Não foi possível carregar. Tente novamente.", "Couldn't load. Please try again.")}</div>}
+          {det === null && open && null}
+          {d && (
+            <>
+              {d.teste && <span className="rv-state-badge" data-tone="warn" style={{marginBottom: 8}}>{L("Modo de teste", "Test mode")}</span>}
+              {d.mbReferencia && d.mbEntidade ? (
+                <>
+                  <div className="rv-pay-sub" style={{marginBottom: 6}}>{L("Referência Multibanco", "Multibanco reference")}</div>
+                  <CopyField label={L("Entidade", "Entity")} value={d.mbEntidade} />
+                  <CopyField label={L("Referência", "Reference")} value={fmtMbRef(d.mbReferencia)} copyValue={d.mbReferencia} />
+                  <CopyField label={L("Valor", "Amount")} value={fmtEuro(d.valor, lang)} copyValue={d.valor.toFixed(2).replace(".", ",")} />
+                  {d.mbExpira && <div className="rv-field-hint">{L(`Referência válida até ${fmtLongWhen(d.mbExpira, lang)}`, `Reference valid until ${fmtLongWhen(d.mbExpira, lang)}`)}</div>}
+                </>
+              ) : (
+                <div className="rv-pay-sub">{L("Ainda não há referência Multibanco. Em «Pagar» pode escolher MB WAY, Multibanco ou cartão.", "There's no Multibanco reference yet. Under «Pay» you can choose MB WAY, Multibanco or card.")}</div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PagamentosScreen() {
+  const { go } = useNav();
+  const { L, lang } = useLang();
+  const { mode } = useAccount();
+  const { list, status, retry } = usePagamentos();
+  const [tab, setTab] = useState<"porPagar" | "historico">("porPagar");
+  const { porPagar, historico } = list ? splitPagamentos(list) : { porPagar: [], historico: [] };
+  return (
+    <SubScreen title={L("Pagamentos", "Payments")} onBack={() => go("profile")}>
+      <div className="rv-rec-views" role="tablist" aria-label={L("Pagamentos", "Payments")} style={{margin: "4px 20px 14px"}}>
+        {([["porPagar", L("Por pagar", "To pay"), porPagar.length], ["historico", L("Histórico", "History"), 0]] as const).map(([k, label, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className="rv-rec-view" data-active={tab === k || undefined} onClick={() => setTab(k)}>
+            <span>{label}{n > 0 ? ` (${n})` : ""}</span>
+          </button>
+        ))}
+      </div>
+      {status === "loading" && <ClinicState status="loading" retry={retry} what="" />}
+      {status === "error" && <ClinicState status="error" retry={retry} what="" />}
+      {status === "ready" && tab === "porPagar" && (
+        porPagar.length === 0
+          ? <div className="rv-empty-note">{L("Está tudo pago. Quando a clínica lhe enviar um pagamento, aparece aqui.", "All paid. When the clinic sends you a payment, it shows up here.")}</div>
+          : <>
+              {porPagar.map((p) => <PagamentoPendente key={p.key} p={p} />)}
+              <p className="rv-field-hint" style={{margin: "4px 20px 0"}}>{L("O pagamento é feito na página segura da clínica, com MB WAY, Multibanco ou cartão. A app não guarda dados de pagamento. Quando voltar, o estado atualiza sozinho.", "Payment happens on the clinic's secure page, with MB WAY, Multibanco or card. The app stores no payment data. When you come back, the status updates by itself.")}</p>
+            </>
+      )}
+      {status === "ready" && tab === "historico" && (
+        historico.length === 0
+          ? <div className="rv-empty-note">{L("Ainda não tem pagamentos no histórico.", "No payments in your history yet.")}</div>
+          : <ul className="rv-ref-list">
+              {historico.map((p) => (
+                <li key={p.key} className="rv-ref-row" style={{alignItems: "flex-start"}}>
+                  <span style={{minWidth: 0}}>
+                    <span style={{display: "block", fontWeight: 600}}>{p.descricao || L("Pagamento", "Payment")}</span>
+                    <span className="rv-pay-sub">{p.clinica} · {fmtDayLisbon(p.criadoEm, lang, true)}</span>
+                  </span>
+                  <span style={{textAlign: "right", flexShrink: 0}}>
+                    <span style={{display: "block", fontWeight: 600}}>{fmtEuro(p.valor, lang)}</span>
+                    <span className="rv-state-badge" data-tone={p.estado === "pago" ? "ok" : "neutral"}>{p.estado === "pago" ? L("Pago", "Paid") : L("Expirado", "Expired")}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+      )}
+      {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: pagamentos fictícios.", "Demo account: fictitious payments.")}</p>}
+    </SubScreen>
+  );
+}
+
+/** Aviso no Início quando há pagamentos por pagar. */
+function HomePagamentosAviso() {
+  const { go } = useNav();
+  const { L, lang } = useLang();
+  const { list } = usePagamentos();
+  const n = list ? splitPagamentos(list).porPagar : [];
+  if (!n.length) return null;
+  const total = n.reduce((s, p) => s + p.valor, 0);
+  return (
+    <section className="rv-section">
+      <button type="button" className="rv-pay-banner" onClick={() => go("pagamentos")}>
+        <span className="rv-pay-banner-count" aria-hidden="true">{n.length}</span>
+        <span style={{flex: 1, textAlign: "left"}}>
+          <span style={{display: "block", fontWeight: 600}}>{n.length === 1 ? L("Tem 1 pagamento por pagar", "You have 1 payment to make") : L(`Tem ${n.length} pagamentos por pagar`, `You have ${n.length} payments to make`)}</span>
+          <span className="rv-pay-sub">{L(`Total ${fmtEuro(total, lang)}`, `Total ${fmtEuro(total, lang)}`)}</span>
+        </span>
+        <span className="rv-chev">{Icon.chev}</span>
+      </button>
     </section>
   );
 }
@@ -4713,6 +4893,11 @@ function PerfilScreen() {
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("meusdados"); }}>
             <div className="rv-list-icon">{Icon.profile}</div>
             <div className="rv-list-text"><span className="rv-list-name">{L("Os meus dados","My details")}</span><span className="rv-list-sub">{L("NIF, SNS e seguro","Tax number, SNS and insurance")}</span></div>
+            <span className="rv-chev">{Icon.chev}</span>
+          </a>
+          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("pagamentos"); }}>
+            <div className="rv-list-icon">{Icon.doc}</div>
+            <div className="rv-list-text"><span className="rv-list-name">{L("Pagamentos","Payments")}</span><span className="rv-list-sub">{L("Por pagar e histórico","To pay and history")}</span></div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
         </div>
@@ -6065,6 +6250,7 @@ function renderScreen(route: NavRoute): ReactNode {
     case "exames":       return <ExamesScreen />;
     case "documentos":   return <DocumentosClinicaScreen />;
     case "meusdados":    return <MeusDadosScreen />;
+    case "pagamentos":   return <PagamentosScreen />;
     default:          return <HomeScreenV2 />;
   }
 }

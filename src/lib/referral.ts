@@ -38,9 +38,8 @@ export function referralParams(search: string): { codigo: string; convite: strin
   }
 }
 
-/** Domínio do portal do médico (configurável por VITE_PORTAL_URL). */
-export const PORTAL_URL =
-  (import.meta.env?.VITE_PORTAL_URL as string | undefined) || "https://vivara-plataforma-medico.vercel.app";
+import { PORTAL_URL } from "./portal";
+export { PORTAL_URL };
 
 /** Ligação para o registo de médicos, com o código do utente já preenchido. */
 export function doctorSignupLink(code: string, portal: string = PORTAL_URL): string {
