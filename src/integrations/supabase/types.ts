@@ -53,6 +53,12 @@ export type Database = {
         Update: { ligado_em?: string; origem?: string; user_id?: string; utente_id?: string }
         Relationships: Rel[]
       }
+      requisicoes: {
+        Row: { autor_id: string; cabecalho: Json; emitida_em: string; entidade: string; entidade_nome: string | null; espaco_id: string; exames: Json; id: string; informacao_clinica: string | null; numero_beneficiario: string | null; urgente: boolean; utente_id: string }
+        Insert: { autor_id: string; cabecalho?: Json; emitida_em?: string; entidade: string; entidade_nome?: string | null; espaco_id: string; exames: Json; id?: string; informacao_clinica?: string | null; numero_beneficiario?: string | null; urgente?: boolean; utente_id: string }
+        Update: { autor_id?: string; cabecalho?: Json; emitida_em?: string; entidade?: string; entidade_nome?: string | null; espaco_id?: string; exames?: Json; id?: string; informacao_clinica?: string | null; numero_beneficiario?: string | null; urgente?: boolean; utente_id?: string }
+        Relationships: Rel[]
+      }
       servicos: {
         Row: { ativo: boolean; criado_em: string; duracao_min: number; espaco_id: string; id: string; iva_isencao: string | null; iva_taxa: number; nome: string; preco: number }
         Insert: { ativo?: boolean; criado_em?: string; duracao_min?: number; espaco_id: string; id?: string; iva_isencao?: string | null; iva_taxa?: number; nome: string; preco: number }
@@ -222,9 +228,9 @@ export type Database = {
         Relationships: Rel[]
       }
       utentes: {
-        Row: { lembretes_email: boolean; chat_estado: string; cidade: string | null; clinica_onde_visto: string | null; criado_em: string; criado_por: string | null; data_nascimento: string | null; email: string | null; espaco_id: string; id: string; nome: string; sexo: string | null; telefone: string | null }
-        Insert: { lembretes_email?: boolean; chat_estado?: string; cidade?: string | null; clinica_onde_visto?: string | null; criado_em?: string; criado_por?: string | null; data_nascimento?: string | null; email?: string | null; espaco_id: string; id?: string; nome: string; sexo?: string | null; telefone?: string | null }
-        Update: { lembretes_email?: boolean; chat_estado?: string; cidade?: string | null; clinica_onde_visto?: string | null; criado_em?: string; criado_por?: string | null; data_nascimento?: string | null; email?: string | null; espaco_id?: string; id?: string; nome?: string; sexo?: string | null; telefone?: string | null }
+        Row: { nif: string | null; numero_sns: string | null; subsistema: string | null; numero_beneficiario: string | null; lembretes_email: boolean; chat_estado: string; cidade: string | null; clinica_onde_visto: string | null; criado_em: string; criado_por: string | null; data_nascimento: string | null; email: string | null; espaco_id: string; id: string; nome: string; sexo: string | null; telefone: string | null }
+        Insert: { nif?: string | null; numero_sns?: string | null; subsistema?: string | null; numero_beneficiario?: string | null; lembretes_email?: boolean; chat_estado?: string; cidade?: string | null; clinica_onde_visto?: string | null; criado_em?: string; criado_por?: string | null; data_nascimento?: string | null; email?: string | null; espaco_id: string; id?: string; nome: string; sexo?: string | null; telefone?: string | null }
+        Update: { nif?: string | null; numero_sns?: string | null; subsistema?: string | null; numero_beneficiario?: string | null; lembretes_email?: boolean; chat_estado?: string; cidade?: string | null; clinica_onde_visto?: string | null; criado_em?: string; criado_por?: string | null; data_nascimento?: string | null; email?: string | null; espaco_id?: string; id?: string; nome?: string; sexo?: string | null; telefone?: string | null }
         Relationships: Rel[]
       }
     }

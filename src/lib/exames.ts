@@ -1,0 +1,47 @@
+// Exames comuns (MCDT) para sugerir na requisição. Lista de apoio; pode escrever-se qualquer exame.
+export type ExameCatalogo = { nome: string; grupo: string };
+
+export const CATALOGO_EXAMES: ExameCatalogo[] = [
+  // Análises clínicas
+  { nome: "Hemograma com plaquetas", grupo: "Análises" },
+  { nome: "Velocidade de sedimentação (VS)", grupo: "Análises" },
+  { nome: "Glicose em jejum", grupo: "Análises" },
+  { nome: "Hemoglobina glicada (HbA1c)", grupo: "Análises" },
+  { nome: "Perfil lipídico (colesterol total, HDL, LDL, triglicerídeos)", grupo: "Análises" },
+  { nome: "Creatinina e taxa de filtração glomerular", grupo: "Análises" },
+  { nome: "Ureia", grupo: "Análises" },
+  { nome: "Ionograma (sódio, potássio, cloro)", grupo: "Análises" },
+  { nome: "Provas hepáticas (ALT, AST, GGT, fosfatase alcalina, bilirrubinas)", grupo: "Análises" },
+  { nome: "Ácido úrico", grupo: "Análises" },
+  { nome: "TSH e T4 livre", grupo: "Análises" },
+  { nome: "Ferritina, ferro sérico e transferrina", grupo: "Análises" },
+  { nome: "Vitamina D (25-OH)", grupo: "Análises" },
+  { nome: "Vitamina B12 e ácido fólico", grupo: "Análises" },
+  { nome: "Proteína C reativa (PCR)", grupo: "Análises" },
+  { nome: "PSA total", grupo: "Análises" },
+  { nome: "Urina tipo II (sumária com sedimento)", grupo: "Análises" },
+  { nome: "Urocultura com antibiograma", grupo: "Análises" },
+  { nome: "Microalbuminúria (relação albumina/creatinina)", grupo: "Análises" },
+  { nome: "Apolipoproteína B", grupo: "Análises" },
+  { nome: "Lipoproteína(a)", grupo: "Análises" },
+  { nome: "Insulina em jejum", grupo: "Análises" },
+  // Imagiologia
+  { nome: "Radiografia do tórax (PA e perfil)", grupo: "Imagiologia" },
+  { nome: "Ecografia abdominal", grupo: "Imagiologia" },
+  { nome: "Ecografia pélvica", grupo: "Imagiologia" },
+  { nome: "Ecografia da tiroide", grupo: "Imagiologia" },
+  { nome: "Ecografia mamária", grupo: "Imagiologia" },
+  { nome: "Mamografia bilateral", grupo: "Imagiologia" },
+  { nome: "Densitometria óssea (DEXA)", grupo: "Imagiologia" },
+  { nome: "TAC", grupo: "Imagiologia" },
+  { nome: "Ressonância magnética", grupo: "Imagiologia" },
+  // Cardiologia e outros
+  { nome: "Eletrocardiograma (ECG)", grupo: "Cardiologia" },
+  { nome: "Ecocardiograma", grupo: "Cardiologia" },
+  { nome: "Prova de esforço", grupo: "Cardiologia" },
+  { nome: "Holter 24 horas", grupo: "Cardiologia" },
+  { nome: "MAPA 24 horas (monitorização da pressão arterial)", grupo: "Cardiologia" },
+  { nome: "Espirometria", grupo: "Outros" },
+  { nome: "Endoscopia digestiva alta", grupo: "Outros" },
+  { nome: "Colonoscopia", grupo: "Outros" },
+];

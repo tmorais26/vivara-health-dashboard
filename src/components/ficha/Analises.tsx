@@ -5,6 +5,7 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
+  ClipboardPenLine,
   FileText,
   Plus,
   Target,
@@ -47,6 +48,7 @@ import { soData, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
 import { PedidosExame, type PedidoExameDb } from "@/components/ficha/PedidosExame";
+import { Requisicoes } from "@/components/ficha/Requisicoes";
 
 type AnaliseDb = Tables<"analises">;
 type ResultadoDb = Tables<"resultados">;
@@ -89,6 +91,7 @@ export function Analises({
   const [pedidos, setPedidos] = useState<PedidoExameDb[]>([]);
   const [aberto, setAberto] = useState<string | null>(null);
   const [registar, setRegistar] = useState(false);
+  const [requisitar, setRequisitar] = useState(false);
 
   const carregar = useCallback(async () => {
     const [a, r, al, pe] = await Promise.all([
@@ -185,9 +188,25 @@ export function Analises({
           <Plus className="h-3.5 w-3.5" />
           {ta.registar}
         </button>
+        <button
+          type="button"
+          onClick={() => setRequisitar(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:bg-accent"
+        >
+          <ClipboardPenLine className="h-3.5 w-3.5" />
+          {ta.requisitar}
+        </button>
       </div>
 
       <PedidosExame utente={utente} pedidos={pedidos} onMudou={carregar} />
+
+      <Requisicoes
+        utente={utente}
+        nomeDe={nomeDe}
+        aberto={requisitar}
+        setAberto={setRequisitar}
+        onEmitida={carregar}
+      />
 
       <section className="rounded-2xl border border-border bg-surface-raised p-5">
         <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
