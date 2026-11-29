@@ -4400,7 +4400,7 @@ function PagamentosScreen() {
       {status === "error" && <ClinicState status="error" retry={retry} what="" />}
       {status === "ready" && tab === "porPagar" && (
         porPagar.length === 0
-          ? <div className="rv-empty-note">{L("Está tudo pago. Quando a clínica lhe enviar um pagamento, aparece aqui.", "All paid. When the clinic sends you a payment, it shows up here.")}</div>
+          ? <div className="rv-empty-note">{L("Está tudo pago. Se não pagar uma consulta na clínica, o pagamento aparece aqui depois da consulta.", "All paid. If you don't pay for an appointment at the clinic, the payment shows up here after the appointment.")}</div>
           : <>
               {porPagar.map((p) => <PagamentoPendente key={p.key} p={p} />)}
               <p className="rv-field-hint" style={{margin: "4px 20px 0"}}>{L("O pagamento é feito na página segura da clínica, com MB WAY, Multibanco ou cartão. A app não guarda dados de pagamento. Quando voltar, o estado atualiza sozinho.", "Payment happens on the clinic's secure page, with MB WAY, Multibanco or card. The app stores no payment data. When you come back, the status updates by itself.")}</p>
