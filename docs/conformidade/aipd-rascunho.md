@@ -18,9 +18,9 @@ App web do utente da Vivara ligada ao portal das clínicas (mesma base de dados 
 | Risco | Probabilidade / gravidade | Medidas existentes | Medidas a acrescentar |
 |---|---|---|---|
 | Acesso indevido a dados de outro utente | baixa / alta | RLS; RPC filtradas por `auth.uid()`; servidor filtra por fichas ligadas; testes | passar exames/documentos/dados para RPC; teste com 2 contas reais |
-| Dispositivo partilhado ou perdido (dados no telemóvel) | média / alta | botão para apagar as análises do dispositivo | avisar no registo que as análises ficam no telemóvel; apagar dados locais ao sair (opção); bloqueio por PIN/biometria |
+| Dispositivo partilhado ou perdido (dados no telemóvel) | média / alta | botão para apagar as análises do dispositivo; «Apagar já» limpa tudo o que a app guarda no telemóvel | avisar no registo que as análises ficam no telemóvel; apagar dados locais ao sair (opção); bloqueio por PIN/biometria |
 | Conta comprometida (palavra-passe) | média / alta | Supabase Auth | ligar «leaked password protection»; limite de tentativas; 2FA para profissionais no portal |
-| Transferência para os EUA (IA, alojamento) | média / média | minimização; consentimento específico da IA | DPA + cláusulas-tipo/DPF; informar na política |
+| Transferência para fora da UE | baixa / média | base de dados e funções em Frankfurt; IA na multi-região UE (Vertex AI); letras no próprio site; minimização; consentimento específico da IA | DPA com Supabase, Vercel e Google; SMTP europeu para os emails da autenticação |
 | Erro de leitura/conversão de análises | média / média | revisão humana antes de guardar; testes; mostra valor original | aviso permanente «confirme com o original» |
 | Orientação da IA inadequada | baixa / alta | regras sem IA (bloqueios), filtro de saída, rótulo «não validado», validação por profissional | decisão MDR; revisão clínica dos textos |
 | Logs com dados de saúde | baixa / média | só mensagens de erro técnicas nos logs | política de retenção de logs na Vercel/Supabase |

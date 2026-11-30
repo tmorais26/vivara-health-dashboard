@@ -230,6 +230,32 @@ export const closeAccount = createServerFn({ method: "POST" })
     return { ok: true, exportUntil };
   });
 
+/**
+ * Apagar a conta já, sem esperar o fim da janela de exportação. Apaga o
+ * utilizador (e, em cascata, perfil, ligação à ficha da clínica, orientações
+ * nutricionais, recomendações). Ficam: a prova dos consentimentos e o registo
+ * do encerramento (sem dados de saúde) e, na clínica, o processo clínico, que é
+ * da responsabilidade dela.
+ */
+export const deleteAccountNow = createServerFn({ method: "POST" })
+  .middleware([attachSupabaseAuth, requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const uid = context.userId;
+    const now = new Date().toISOString();
+    const { data: open } = await supabaseAdmin.from("account_closures").select("id").eq("user_id", uid).is("deleted_at", null).limit(1);
+    let closureId = open?.[0]?.id ?? null;
+    if (!closureId) {
+      const { data: ins, error } = await supabaseAdmin.from("account_closures")
+        .insert({ user_id: uid, reason: "user_request", export_until: now }).select("id").single();
+      if (error || !ins) throw new Error(`account_closures: ${error?.message ?? "insert"}`);
+      closureId = ins.id;
+    }
+    const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(uid);
+    if (delErr) throw new Error(`delete user: ${delErr.message}`);
+    await supabaseAdmin.from("account_closures").update({ deleted_at: now }).eq("id", closureId);
+    return { ok: true as const };
+  });
+
 // ─── exportar ────────────────────────────────────────
 
 export const exportServerData = createServerFn({ method: "GET" })

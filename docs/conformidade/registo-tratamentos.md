@@ -9,11 +9,11 @@ Titulares: utentes da app (maiores de 18 anos). Dados de saúde = categoria espe
 |---|---|---|---|---|---|---|
 | A1 | Conta e autenticação | email, nome, palavra-passe (hash), sessões | Contrato (6.1.b) | Supabase Auth (UE) | o próprio; equipa técnica em incidente | enquanto a conta existir + período de encerramento |
 | A2 | Registo de consentimentos | tipo, ação, versão do documento, hash do texto, idioma, IP, navegador, data | Obrigação legal / prova do consentimento (6.1.c, 7.1) | `consent_events` (UE), só acréscimo | equipa jurídica | 5 anos após o fim da conta (prazo de prescrição; confirmar) |
-| A3 | Encerramento de conta | motivo, datas | Obrigação legal (17) | `account_closures` | equipa | até à eliminação + prova |
+| A3 | Encerramento e apagamento de conta | motivo, datas | Obrigação legal (17) | `account_closures` | equipa | prova do apagamento; o utente pode apagar já ou esperar 90 dias para exportar |
 | A4 | Análises carregadas pelo utente | valores, unidades, referências, laboratório, data, PDF/imagem | Consentimento explícito (9.2.a) | **só no dispositivo** (localStorage/IndexedDB); não vai para o servidor | só o próprio | até o utente apagar (botão «apagar») |
 | A5 | Diário, sintomas, condições, lembretes, idade | texto livre, condições, datas | Consentimento explícito (9.2.a) | **só no dispositivo** | só o próprio | até o utente apagar |
 | A6 | Wearable (WHOOP) | VFC, FC em repouso, sono, recuperação, altura, peso | Consentimento explícito por dispositivo (9.2.a) | tokens em cookies httpOnly (30 dias); dados lidos a pedido, não guardados no servidor | o próprio | tokens 30 dias; dados não persistidos |
-| A7 | Orientação nutricional com IA | marcadores nutricionais, faixa etária, sexo, IMC, cintura; texto gerado; versões; validação | Consentimento explícito específico (9.2.a) | `orientacoes_nutricionais` (UE); envio à Anthropic (EUA) para gerar | o próprio; profissional ligado, só se o utente pedir validação | enquanto a conta existir |
+| A7 | Orientação nutricional com IA | marcadores nutricionais, faixa etária, sexo, IMC, cintura; texto gerado; versões; validação | Consentimento explícito específico (9.2.a) | `orientacoes_nutricionais` (UE); gerado no Google Vertex AI, multi-região UE | o próprio; profissional ligado, só se o utente pedir validação | enquanto a conta existir |
 | A8 | Programa de recomendação | código, quem recomendou quem (sem nomes visíveis), meses grátis | Contrato / interesse legítimo (6.1.b/f) | tabelas do portal (UE) | equipa | enquanto a conta existir + prazo fiscal se aplicável |
 | A9 | Marketing | email | Consentimento (6.1.a), opcional | `consent_events` | equipa | até retirar |
 

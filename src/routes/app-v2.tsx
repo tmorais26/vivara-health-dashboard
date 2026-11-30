@@ -16,7 +16,7 @@ import {
 } from "@/lib/patient.store";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  signUpPatient, getConsentStatus, recordConsent, closeAccount, exportServerData, type ConsentStatus,
+  signUpPatient, getConsentStatus, recordConsent, closeAccount, exportServerData, deleteAccountNow, type ConsentStatus,
 } from "@/lib/consent.functions";
 import { validateSignup, type SignupField } from "@/lib/consent.validate";
 import {
@@ -30,6 +30,7 @@ import {
 import { gerarOrientacaoNutricional, getOrientacoesNutricionais, pedirValidacaoNutricional, type OrientacaoView, type OrientacoesState } from "@/lib/nutrition.functions";
 import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type MarkerReading, type NutritionProfile } from "@/lib/nutrition.rules";
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
+import { clearDeviceHealthData } from "@/lib/device-data";
 import { getMinhaClinica, descarregarDocumentoClinico, guardarMeusDados } from "@/lib/clinic.functions";
 import {
   demoClinica, validateMeusDados, DOC_TIPO_LABEL, DEMO_DOC_BODY,
@@ -6147,8 +6148,8 @@ function PrivacidadeScreen() {
       {confirm === "delete" && (
         <ConfirmDialog title={L("Apagar a conta?","Delete your account?")} danger busy={busy}
           confirmLabel={L("Apagar conta","Delete account")} onCancel={() => setConfirm(null)} onConfirm={() => closeIt("user_request")}>
-          {L(`A conta fica encerrada já. Pode exportar os seus dados durante ${EXPORT_WINDOW_DAYS} dias; depois disso a conta e os dados são apagados. Esta ação não se desfaz.`,
-             `Your account is closed straight away. You can export your data for ${EXPORT_WINDOW_DAYS} days; after that the account and data are deleted. This can't be undone.`)}
+          {L(`A conta fica encerrada já. Pode exportar os seus dados durante ${EXPORT_WINDOW_DAYS} dias; depois disso a conta e os dados são apagados. Se não precisar de exportar, no ecrã seguinte pode apagar tudo de imediato. Esta ação não se desfaz.`,
+             `Your account is closed straight away. You can export your data for ${EXPORT_WINDOW_DAYS} days; after that the account and data are deleted. If you don't need to export, you can delete everything immediately on the next screen. This can't be undone.`)}
         </ConfirmDialog>
       )}
       {mode === "demo" && <div className="rv-src-note" style={{margin: "14px 20px 0"}}>{L("Está na conta de demonstração: estas escolhas não são gravadas.","You're on the demo account: these choices aren't saved.")}<button type="button" className="rv-link-btn" style={{marginLeft: 6}} onClick={logout}>{L("Sair","Sign out")}</button></div>}
@@ -6636,11 +6637,26 @@ function ReconsentScreen({ onAccepted, onLogout }: { onAccepted: () => void; onL
 function ClosedAccountScreen({ exportUntil, onLogout }: { exportUntil: string; onLogout: () => void }) {
   const { L, lang } = useLang();
   const getServer = useServerFn(exportServerData);
+  const delNow = useServerFn(deleteAccountNow);
   const [busy, setBusy] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const until = fmtDay(exportUntil.slice(0, 10), lang, true);
   const doExport = async () => {
     setBusy(true);
     try { downloadExport(await getServer()); } finally { setBusy(false); }
+  };
+  const doDeleteNow = async () => {
+    setDeleting(true); setErr(null);
+    try {
+      await delNow();
+      await clearDeviceHealthData();
+      setAskDelete(false);
+      onLogout();
+    } catch {
+      setErr(L("Não foi possível apagar agora. Tente de novo.", "Couldn't delete now. Please try again."));
+    } finally { setDeleting(false); }
   };
   return (
     <div className="rv-screen">
@@ -6653,9 +6669,22 @@ function ClosedAccountScreen({ exportUntil, onLogout }: { exportUntil: string; o
         </p>
         <div className="rv-stack">
           <button className="rv-cta-primary" type="button" disabled={busy} onClick={doExport}>{busy ? L("A preparar…", "Preparing…") : L("Exportar os meus dados (JSON)", "Export my data (JSON)")}</button>
+          <button className="rv-cta-ghost" type="button" style={{color: "var(--alert)"}} onClick={() => setAskDelete(true)}>{L("Apagar já, sem esperar", "Delete now, don't wait")}</button>
           <button className="rv-cta-ghost" type="button" onClick={onLogout}>{L("Sair", "Sign out")}</button>
         </div>
+        {err && <p className="rv-field-error" role="alert" style={{margin: "12px 20px 0"}}>{err}</p>}
+        <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>
+          {L("O processo clínico que a sua clínica tem consigo fica na clínica: é ela a responsável por esses dados. Para os pedir ou apagar, fale com a clínica.",
+             "The clinical record your clinic holds stays with the clinic, which is responsible for that data. To request or delete it, contact the clinic.")}
+        </p>
       </div>
+      {askDelete && (
+        <ConfirmDialog title={L("Apagar tudo já?", "Delete everything now?")} danger busy={deleting}
+          confirmLabel={deleting ? L("A apagar…", "Deleting…") : L("Apagar já", "Delete now")} onCancel={() => setAskDelete(false)} onConfirm={doDeleteNow}>
+          {L("A conta e os seus dados na Vivara são apagados agora, e também o que está guardado neste telemóvel. Se ainda não exportou, faça-o antes. Esta ação não se desfaz.",
+             "Your account and your data at Vivara are deleted now, along with what is stored on this phone. If you haven't exported yet, do it first. This can't be undone.")}
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

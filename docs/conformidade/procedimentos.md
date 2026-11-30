@@ -17,7 +17,7 @@
 |---|---|---|
 | Acesso / portabilidade | Exportar dados (Perfil → Privacidade); análises exportáveis | incluir dados do portal na exportação ou encaminhar para a clínica |
 | Retificação | Os meus dados (NIF, SNS, seguro); restantes via clínica | — |
-| Apagamento | Encerrar conta | clarificar o que fica na clínica (processo clínico) |
+| Apagamento | Perfil → Privacidade → Apagar conta e dados; «Apagar já» ou esperar 90 dias para exportar; apaga também os dados do telemóvel | o processo clínico fica na clínica (a app diz isto ao utente) |
 | Retirar consentimento | wearables, IA, marketing na app | — |
 | Oposição / reclamação | email de contacto do DPO; CNPD | publicar contacto do DPO |
 

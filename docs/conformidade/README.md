@@ -14,17 +14,22 @@
 | [aipd-rascunho.md](aipd-rascunho.md) | Avaliação de impacto (AIPD / DPIA), rascunho |
 | [procedimentos.md](procedimentos.md) | Conservação, direitos dos titulares e violação de dados |
 
-## Decisões que só a Vivara pode tomar (por ordem)
+## Decisões tomadas pela Vivara (30 nov 2026)
 
-1. **Papéis.** Confirmar o modelo proposto:
+1. **Papéis (confirmado):**
    - **Clínica = responsável** pelos dados clínicos do portal (consultas, exames, requisições, documentos, pagamentos, dados administrativos).
    - **Vivara = subcontratante** da clínica para esses dados (contrato art. 28 com cada clínica).
    - **Vivara = responsável** pelo que o utente faz na app por iniciativa própria (conta, consentimentos, análises carregadas, wearables, orientação nutricional, recomendações).
-2. **Dispositivo médico.** Decidir a posição para a idade biológica, a orientação nutricional com IA e a comparação de marcadores com referências (ver `finalidade-pretendida.md`).
-3. **DPO.** Nomear (interno ou externo) e comunicar à CNPD.
-4. **AIPD.** Rever e fechar o rascunho antes de abrir a utentes reais.
-5. **Contratos** com os subcontratantes (ver lista) e com as clínicas.
-6. **Prazos de conservação** (proposta em `procedimentos.md`).
+2. **Não é dispositivo médico (posição da Vivara).** A declaração de finalidade tem de ser igual em todo o lado e as funções têm de ser coerentes com ela; ver `finalidade-pretendida.md` (idade biológica e orientação nutricional são as que exigem mais cuidado).
+3. **Dados dos utentes europeus ficam na Europa.** Ver `subcontratantes.md`. Feito na app: base de dados em Frankfurt, funções em Frankfurt, IA na multi-região UE do Google Vertex AI, letras servidas pelo próprio site.
+4. **Apagar a conta dentro da app.** Feito: Perfil → Privacidade → «Apagar conta e dados»; opção de apagar já, sem esperar a janela de exportação; apaga também o que está guardado no telemóvel.
+
+## Decisões que ainda faltam
+
+1. **DPO.** Nomear (interno ou externo) e comunicar à CNPD.
+2. **AIPD.** Rever e fechar o rascunho antes de abrir a utentes reais.
+3. **Contratos** com os subcontratantes (ver lista) e com as clínicas.
+4. **Prazos de conservação** (proposta em `procedimentos.md`).
 
 ## O que já está feito na app
 
@@ -36,6 +41,8 @@
 - Minimização para a IA: só marcadores nutricionais, faixa etária, sexo, IMC e cintura; nunca nome, email ou identificadores.
 - Emails de pagamento sem conteúdo clínico (pedido ao portal).
 - **30 nov 2026:** as letras deixaram de ser carregadas da Google (o IP do utente já não vai para a Google ao abrir a app).
+- **30 nov 2026:** a orientação nutricional com IA passou a correr só na UE (Google Vertex AI, multi-região «eu»); deixou de haver caminho para a API da Anthropic nos EUA.
+- **30 nov 2026:** «Apagar já» no ecrã de conta encerrada, que apaga a conta e os dados deste dispositivo.
 
 ## E a Octo Health? O que se pode reaproveitar
 
