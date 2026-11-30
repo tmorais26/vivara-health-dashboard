@@ -3229,6 +3229,7 @@ function CalendarioScreen() {
   const reminders = useReminders();
   const today = useAppToday();
   const appts = useClinicAppts();
+  const { mode } = useAccount();
   const todayKey = dayKey(today);
   const [ym, setYm] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [sel, setSel] = useState(todayKey);
@@ -3296,7 +3297,7 @@ function CalendarioScreen() {
         </div>
 
         <div className="rv-cal-legend">
-          <span><span className="rv-cal-dot" data-kind="clinic"/>{L("Marcada pelo médico", "Booked by the doctor")}</span>
+          <span><span className="rv-cal-dot" data-kind="clinic"/>{appts.some((a) => a.real) || mode === "real" ? L("Consulta", "Appointment") : L("Marcada pelo médico", "Booked by the doctor")}</span>
           <span><span className="rv-cal-dot" data-kind="mine"/>{L("Lembrete seu", "Your reminder")}</span>
         </div>
 
