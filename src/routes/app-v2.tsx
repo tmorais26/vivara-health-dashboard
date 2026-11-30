@@ -2919,6 +2919,9 @@ function AvisosScreen() {
           </div>
         )}
 
+        {notifs.items.length === 0 && (
+          <div className="rv-empty-note">{L("Não tem notificações. Os avisos da clínica, como pagamentos por pagar, aparecem aqui.", "No notifications. Clinic notices, such as payments due, show up here.")}</div>
+        )}
         {notifs.items.map((n) => {
           const unread = !notifs.isRead(n);
           return (
@@ -3093,6 +3096,8 @@ interface ClinicAppt {
   iso: string; // "2026-05-12T14:30:00"
   titlePt: string; titleEn: string;
   placePt: string; placeEn: string;
+  /** Consulta real (do portal): não sabemos quem marcou, por isso a etiqueta é só «Consulta». */
+  real?: boolean;
 }
 
 const CLINIC_APPTS: ClinicAppt[] = [
@@ -3105,6 +3110,37 @@ const CLINIC_APPTS: ClinicAppt[] = [
 
 // A etiqueta diz quem marcou — pelo papel, não pelo nome.
 const apptByLabel = (L: (pt: string, en: string) => string) => L("Marcada pelo médico", "Booked by the doctor");
+
+/** «Hoje» da app: a data fixa da demonstração, ou a data real numa conta real. */
+function useAppToday(): Date {
+  const { mode } = useAccount();
+  const [now] = useState(() => new Date());
+  return mode === "real" ? now : APP_TODAY;
+}
+
+/** Consultas para o calendário e o assistente: fictícias na demonstração, do portal numa conta real. */
+function useClinicAppts(): ClinicAppt[] {
+  const { mode } = useAccount();
+  const api = useConsultasApi();
+  const [list, setList] = useState<ClinicAppt[]>([]);
+  useEffect(() => {
+    if (mode !== "real") return;
+    let alive = true;
+    api.minhasConsultas().then((cs) => {
+      if (!alive) return;
+      setList(cs.filter((c) => c.estado !== "cancelada").map((c) => {
+        const place = [c.profissional, c.clinica].filter(Boolean).join(" · ");
+        return {
+          id: c.id, iso: `${lisbonDayKey(c.inicio)}T${fmtClock(c.inicio, "pt")}:00`, real: true,
+          titlePt: c.tipo === "video" ? "Videoconsulta" : "Consulta presencial", titleEn: c.tipo === "video" ? "Video appointment" : "In-person appointment",
+          placePt: place, placeEn: place,
+        };
+      }));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [mode, api]);
+  return mode === "real" ? list : CLINIC_APPTS;
+}
 
 const hhmm = (iso: string) => (iso.slice(11, 16) && iso.slice(11, 16) !== "00:00" ? iso.slice(11, 16) : "");
 
@@ -3169,8 +3205,10 @@ function useNotifications() {
   const [read, setRead] = useState<string[]>([]);
   useEffect(() => { setRead(loadRead()); }, []);
   const { list: pagamentos } = usePagamentos();
+  const { mode } = useAccount();
   const isRead = (n: AppNotif) => !!n.readByDefault || read.includes(n.id);
-  const items = [...paymentNotifs(pagamentos), ...APP_NOTIFS].sort((a, b) => b.iso.localeCompare(a.iso));
+  // Numa conta real só há notificações verdadeiras; as fictícias são da demonstração.
+  const items = [...paymentNotifs(pagamentos), ...(mode === "real" ? [] : APP_NOTIFS)].sort((a, b) => b.iso.localeCompare(a.iso));
   return {
     items,
     isRead,
@@ -3188,8 +3226,10 @@ function CalendarioScreen() {
   const { go } = useNav();
   const { L, lang } = useLang();
   const reminders = useReminders();
-  const todayKey = dayKey(APP_TODAY);
-  const [ym, setYm] = useState({ year: APP_TODAY.getFullYear(), month: APP_TODAY.getMonth() });
+  const today = useAppToday();
+  const appts = useClinicAppts();
+  const todayKey = dayKey(today);
+  const [ym, setYm] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [sel, setSel] = useState(todayKey);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
@@ -3197,7 +3237,7 @@ function CalendarioScreen() {
   const [err, setErr] = useState<string | null>(null);
 
   const grid = monthGrid(ym.year, ym.month);
-  const apptsOn = (key: string) => CLINIC_APPTS.filter((a) => dayOf(a.iso) === key);
+  const apptsOn = (key: string) => appts.filter((a) => dayOf(a.iso) === key);
   const remindersOn = (key: string) => reminders.list.filter((r) => r.day === key);
   const weekdays = lang === "pt" ? ["S", "T", "Q", "Q", "S", "S", "D"] : ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -3267,7 +3307,7 @@ function CalendarioScreen() {
 
         {selAppts.map((a) => (
           <div key={a.id} className="rv-cal-item" data-kind="clinic">
-            <span className="rv-cal-item-tag" data-kind="clinic">{apptByLabel(L)}</span>
+            <span className="rv-cal-item-tag" data-kind="clinic">{a.real ? L("Consulta", "Appointment") : apptByLabel(L)}</span>
             <div className="rv-cal-item-title">{hhmm(a.iso) && <span className="rv-cal-item-time">{hhmm(a.iso)}</span>}{L(a.titlePt, a.titleEn)}</div>
             <div className="rv-cal-item-sub">{L(a.placePt, a.placeEn)}</div>
           </div>
@@ -3472,9 +3512,11 @@ function useAssistantFacts(): AsstFacts {
   const reminders = useReminders();
   const conds = useConditions();
   const notifs = useNotifications();
+  const today = useAppToday();
+  const clinicAppts = useClinicAppts();
   return {
-    today: dayKey(APP_TODAY),
-    appts: CLINIC_APPTS.map((a) => ({ id: a.id, iso: a.iso, titlePt: a.titlePt, titleEn: a.titleEn })),
+    today: dayKey(today),
+    appts: clinicAppts.map((a) => ({ id: a.id, iso: a.iso, titlePt: a.titlePt, titleEn: a.titleEn })),
     reminders: reminders.list.map((r) => ({ day: r.day, time: r.time, text: r.text })),
     docs: [
       ...LAB_DOCS.map((d) => ({ id: d.id, iso: d.iso, lab: d.lab, titlePt: d.titlePt, titleEn: d.titleEn, markers: d.rows.map((r) => r.marker).filter((m): m is string => !!m) })),
@@ -4851,6 +4893,20 @@ function PerfilScreen() {
   const liveHeight = body?.heightCm ?? null;
   const liveWeight = body?.weightKg ?? null;
   const liveImc = body?.imc ?? null;
+  const { mode, status: account } = useAccount();
+  const real = mode === "real";
+  const capi = useConsultasApi();
+  const [clinicas, setClinicas] = useState<string[]>([]);
+  useEffect(() => {
+    if (!real) return;
+    let alive = true;
+    capi.minhasClinicas().then((c) => { if (alive) setClinicas(c.map((x) => x.nome).filter(Boolean)); }).catch(() => {});
+    return () => { alive = false; };
+  }, [real, capi]);
+  // Numa conta real não há valores inventados: o que não se sabe mostra «—».
+  const fullName = real ? (account?.name?.trim() || "") : "Maria Antunes";
+  const initials = fullName ? fullName.split(/\s+/).filter(Boolean).map((w) => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join("").toUpperCase() : "?";
+  const dash = "—";
   return (
     <div className="rv-screen">
       <StatusBar />
@@ -4862,19 +4918,20 @@ function PerfilScreen() {
 
       <div className="rv-body">
         <div className="rv-profile-hero">
-          <div className="rv-profile-avatar">MA</div>
+          <div className="rv-profile-avatar">{initials}</div>
           <div style={{flex: 1, minWidth: 0}}>
-            <div className="rv-profile-name">Maria Antunes</div>
-            <div className="rv-profile-sub">{t("profile.age")}</div>
-            <div className="rv-profile-care">{t("profile.care")}</div>
+            <div className="rv-profile-name">{fullName || L("Sem nome", "No name")}</div>
+            {!real && <div className="rv-profile-sub">{t("profile.age")}</div>}
+            {!real && <div className="rv-profile-care">{t("profile.care")}</div>}
+            {real && clinicas.length > 0 && <div className="rv-profile-care">{clinicas.join(" · ")}</div>}
           </div>
         </div>
 
         <div className="rv-stats">
-          <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">{liveHeight ?? 168}<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></div></div>
-          <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">{liveWeight ?? 71.2}<span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span></div></div>
-          <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">{liveImc ?? 25.2}</div></div>
-          <div className="rv-stat"><div className="rv-stat-label">{t("profile.waist")}</div><div className="rv-stat-value">82<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></div></div>
+          <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">{liveHeight ?? (real ? dash : 168)}{(liveHeight != null || !real) && <span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span>}</div></div>
+          <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">{liveWeight ?? (real ? dash : 71.2)}{(liveWeight != null || !real) && <span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span>}</div></div>
+          <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">{liveImc ?? (real ? dash : 25.2)}</div></div>
+          <div className="rv-stat"><div className="rv-stat-label">{t("profile.waist")}</div><div className="rv-stat-value">{real ? dash : <>82<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></>}</div></div>
         </div>
         {liveHeight != null && (
           <div style={{margin: "-6px 20px 14px", fontSize: 10.5, color: "var(--fg-50)"}}>
@@ -4882,6 +4939,9 @@ function PerfilScreen() {
           </div>
         )}
 
+        {/* Objetivos: ainda não vêm do portal; só na demonstração. */}
+        {!real && (
+          <>
         <div className="rv-section-head" style={{margin: "0 20px 10px"}}><h3>{t("profile.goals")}</h3><span style={{fontSize: 11, color: "var(--fg-50)"}}>{t("profile.goalsBy")}</span></div>
         <div className="rv-goals">
           <div className="rv-goal" data-tone="watch"><span className="rv-goal-name">HbA1c &lt; 5.4 %</span><span className="rv-goal-state">5.7 → {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "55%"}}/></div></div>
@@ -4889,6 +4949,8 @@ function PerfilScreen() {
           <div className="rv-goal"><span className="rv-goal-name">Vit. D &gt; 50 ng/mL</span><span className="rv-goal-state">52 ✓</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "100%"}}/></div></div>
           <div className="rv-goal"><span className="rv-goal-name">{L("Sono profundo","Deep sleep")} ≥ 70 min</span><span className="rv-goal-state">68 ≈ {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "92%"}}/></div></div>
         </div>
+          </>
+        )}
 
         <div className="rv-section-head" style={{margin: "0 20px 10px"}}><h3>{L("A minha clínica","My clinic")}</h3></div>
         <div className="rv-list">
