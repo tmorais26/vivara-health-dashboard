@@ -23,6 +23,7 @@ import { Medicacao } from "@/components/ficha/Medicacao";
 import { Analises } from "@/components/ficha/Analises";
 import { Pendencias } from "@/components/ficha/Pendencias";
 import { EditarUtenteModal } from "@/components/ficha/EditarUtenteModal";
+import { RegistoAcessos, useRegistarAcessoFicha } from "@/components/ficha/RegistoAcessos";
 import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
 import { ContaCorrente } from "@/components/ficha/ContaCorrente";
 import { gestaoCompleta } from "@/lib/faturacao";
@@ -161,6 +162,7 @@ export function FichaUtente({
   useEffect(() => {
     void carregar();
   }, [carregar]);
+  useRegistarAcessoFicha(utente?.id);
 
   const porId = useMemo(() => new Map(membros.map((m) => [m.id, m])), [membros]);
   const rot = { medico: tf.medico, administrativo: tf.administrativo };
@@ -339,6 +341,7 @@ export function FichaUtente({
               <Pencil className="h-3.5 w-3.5" />
               {t.editarUtente.botao}
             </button>
+            {souAdmin && <RegistoAcessos utenteId={utente.id} />}
             {sigo && <ConvidarApp utente={utente} />}
             {sigo && <PedirExportacao utente={utente} />}
             <button

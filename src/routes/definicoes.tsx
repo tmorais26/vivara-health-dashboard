@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarcacaoOnlineCard } from "@/components/marcacao/MarcacaoOnlineCard";
 import { PagamentosOnlineCard } from "@/components/pagamentos/PagamentosOnlineCard";
+import { DoisFatoresCard } from "@/components/conta/DoisFatores";
 import {
   BellRing,
   Languages,
@@ -58,6 +59,7 @@ function DefinicoesPage() {
         <div className="space-y-4">
           <PerfilCard />
           <ContaCard />
+          <DoisFatoresCard />
           <NotificacoesGlobais />
           <LembretesCard />
           <IaCard />

@@ -378,6 +378,9 @@ export type Database = {
       envios_cobranca_pendentes: { Args: Record<string, never>; Returns: { pedido_id: string; token: string; tipo: string; email: string; nome: string; espaco: string; valor: number; descricao: string; mb_entidade: string | null; mb_referencia: string | null; expira_em: string; metodos: string[] }[] }
       marcar_envio_cobranca: { Args: { p_pedido: string; p_tipo: string }; Returns: undefined }
       validar_segredo_cron: { Args: { p_segredo: string }; Returns: boolean }
+      mfa_ok: { Args: Record<string, never>; Returns: boolean }
+      registar_acesso_ficha: { Args: { p_utente: string }; Returns: undefined }
+      acessos_ficha: { Args: { p_utente: string }; Returns: { quando: string; acao: string; pessoa: string; funcao: string | null }[] }
       minhas_clinicas_app: { Args: Record<string, never>; Returns: { espaco_id: string; nome: string; slug: string | null; marcacao_online: boolean; marcacao_auto: boolean }[] }
       marcar_app: { Args: { p_slug: string; p_servico: string; p_profissional: string; p_inicio: string; p_nota: string | null }; Returns: Json }
       meus_pedidos_app: { Args: Record<string, never>; Returns: { pedido_id: string; espaco_nome: string; profissional: string; servico: string; inicio: string; estado: string }[] }
