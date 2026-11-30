@@ -1,0 +1,32 @@
+# Avaliação de impacto sobre a proteção de dados (AIPD / DPIA) — rascunho
+
+Obrigatória: tratamento de dados de saúde em larga escala (RGPD, art. 35.3.b; lista da CNPD). Fazer **antes** de abrir a utentes reais e rever quando houver mudanças relevantes.
+
+## 1. Descrição
+
+App web do utente da Vivara ligada ao portal das clínicas (mesma base de dados Supabase, UE). Finalidades: organizar análises e documentos de saúde, consultas, pagamentos, wearables e orientação nutricional opcional com IA. Ver `registo-tratamentos.md`.
+
+## 2. Necessidade e proporcionalidade
+
+- Bases legais por finalidade (registo, secção A/B).
+- Minimização: análises carregadas e diário ficam **só no dispositivo**; para a IA vão só dados nutricionais sem identificação direta; emails sem conteúdo clínico.
+- Transparência: consentimentos separados e versionados; política de privacidade (a rever).
+- Direitos: exportar, retirar consentimentos, encerrar conta (ver `procedimentos.md`).
+
+## 3. Riscos e medidas
+
+| Risco | Probabilidade / gravidade | Medidas existentes | Medidas a acrescentar |
+|---|---|---|---|
+| Acesso indevido a dados de outro utente | baixa / alta | RLS; RPC filtradas por `auth.uid()`; servidor filtra por fichas ligadas; testes | passar exames/documentos/dados para RPC; teste com 2 contas reais |
+| Dispositivo partilhado ou perdido (dados no telemóvel) | média / alta | botão para apagar as análises do dispositivo | avisar no registo que as análises ficam no telemóvel; apagar dados locais ao sair (opção); bloqueio por PIN/biometria |
+| Conta comprometida (palavra-passe) | média / alta | Supabase Auth | ligar «leaked password protection»; limite de tentativas; 2FA para profissionais no portal |
+| Transferência para os EUA (IA, alojamento) | média / média | minimização; consentimento específico da IA | DPA + cláusulas-tipo/DPF; informar na política |
+| Erro de leitura/conversão de análises | média / média | revisão humana antes de guardar; testes; mostra valor original | aviso permanente «confirme com o original» |
+| Orientação da IA inadequada | baixa / alta | regras sem IA (bloqueios), filtro de saída, rótulo «não validado», validação por profissional | decisão MDR; revisão clínica dos textos |
+| Logs com dados de saúde | baixa / média | só mensagens de erro técnicas nos logs | política de retenção de logs na Vercel/Supabase |
+| Email lido por terceiros | média / média | emails sem conteúdo clínico | manter regra nos templates do portal |
+| Violação de dados | baixa / alta | auditoria, RLS | procedimento de 72 h (ver `procedimentos.md`), contactos definidos |
+
+## 4. Parecer do DPO e decisão
+
+(a preencher)
