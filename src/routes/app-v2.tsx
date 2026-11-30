@@ -6110,7 +6110,7 @@ function PrivacidadeScreen() {
         <button type="button" className="rv-toggle-row" role="switch" aria-checked={aiNutri} onClick={toggleAiNutri}>
           <div className="rv-toggle-meta">
             <div className="rv-toggle-label">{L("Orientação nutricional com IA","AI dietary guidance")}</div>
-            <div className="rv-toggle-sub">{L("Enviar alguns valores das análises a um serviço de IA (Anthropic). Pode desligar quando quiser.","Send some lab values to an AI service (Anthropic). You can switch it off at any time.")}</div>
+            <div className="rv-toggle-sub">{L("Enviar alguns valores das análises a um serviço de IA (Claude, processado na UE). Pode desligar quando quiser.","Send some lab values to an AI service (Claude, processed in the EU). You can switch it off at any time.")}</div>
           </div>
           <div className="rv-toggle-switch" data-on={aiNutri}><span/></div>
         </button>

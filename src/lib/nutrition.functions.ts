@@ -18,6 +18,7 @@ import {
 } from "./nutrition.rules";
 import { generateGuidance, isAnthropicConfigured } from "./nutrition.server";
 import { validateGenInput } from "./nutrition.input";
+import { NUTRITION_AI_CONSENT } from "./consent.config";
 
 export interface OrientacaoView {
   id: string;
@@ -73,10 +74,11 @@ async function audit(row: { orientacao_id: string | null; user_id: string; acao:
 }
 
 async function hasConsent(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin.from("consent_events").select("action")
+  const { data } = await supabaseAdmin.from("consent_events").select("action, doc_version")
     .eq("user_id", userId).eq("consent_type", "ai_nutricao")
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
-  return data?.[0]?.action === "granted";
+  // Só vale a autorização dada ao texto em vigor (a versão sobe quando o texto muda).
+  return data?.[0]?.action === "granted" && data[0].doc_version === NUTRITION_AI_CONSENT.version;
 }
 
 export type GenResult =

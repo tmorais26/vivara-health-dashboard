@@ -99,8 +99,10 @@ export const EXPORT_WINDOW_DAYS = 90;
  */
 export const NUTRITION_AI_CONSENT = {
   id: "nutri-ai-consent",
+  /** Sobe quando o texto muda: quem autorizou uma versão anterior volta a ser perguntado. */
+  version: "ia-nutricao-v2",
   text: {
-    pt: "Autorizo a Vivara a enviar alguns valores das minhas análises (só os que têm relação com a alimentação), a minha faixa etária, sexo, IMC e cintura a um serviço de inteligência artificial (Anthropic), para gerar uma orientação alimentar geral. Não são enviados o meu nome, contactos, condições, medicação nem documentos. Posso retirar esta autorização a qualquer momento.",
-    en: "I authorise Vivara to send some of my lab values (only those related to diet), my age band, sex, BMI and waist to an artificial intelligence service (Anthropic) to generate general dietary guidance. My name, contact details, conditions, medication and documents are not sent. I can withdraw this authorisation at any time.",
+    pt: "Autorizo a Vivara a enviar alguns valores das minhas análises (só os que têm relação com a alimentação), a minha faixa etária, sexo, IMC e cintura a um serviço de inteligência artificial (modelo Claude, da Anthropic, processado na União Europeia através do Google Cloud), para gerar uma orientação alimentar geral. Não são enviados o meu nome, contactos, condições, medicação nem documentos. Posso retirar esta autorização a qualquer momento.",
+    en: "I authorise Vivara to send some of my lab values (only those related to diet), my age band, sex, BMI and waist to an artificial intelligence service (Anthropic's Claude model, processed in the European Union through Google Cloud) to generate general dietary guidance. My name, contact details, conditions, medication and documents are not sent. I can withdraw this authorisation at any time.",
   } as Record<ConsentLang, string>,
 };

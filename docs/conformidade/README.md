@@ -43,6 +43,8 @@
 - **30 nov 2026:** as letras deixaram de ser carregadas da Google (o IP do utente já não vai para a Google ao abrir a app).
 - **30 nov 2026:** a orientação nutricional com IA passou a correr só na UE (Google Vertex AI, multi-região «eu»); deixou de haver caminho para a API da Anthropic nos EUA.
 - **30 nov 2026:** «Apagar já» no ecrã de conta encerrada, que apaga a conta e os dados deste dispositivo.
+- **30 nov 2026:** texto do consentimento da IA atualizado (Claude, processado na UE através do Google Cloud), versão `ia-nutricao-v2`; quem autorizou o texto anterior volta a ser perguntado.
+- Pedido ao portal para passar exames, documentos e dados administrativos para funções RPC: `docs/portal-funcoes-app-exames-documentos.md`.
 
 ## E a Octo Health? O que se pode reaproveitar
 

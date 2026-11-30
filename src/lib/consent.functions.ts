@@ -145,7 +145,7 @@ export const getConsentStatus = createServerFn({ method: "GET" })
       health: granted("health_data"),
       marketing: granted("marketing"),
       wearables,
-      aiNutrition: granted("ai_nutricao"),
+      aiNutrition: granted("ai_nutricao") && latest.get("ai_nutricao")?.doc_version === NUTRITION_AI_CONSENT.version,
       closure: c ? { requestedAt: c.requested_at, exportUntil: c.export_until, reason: c.reason } : null,
     };
   });
@@ -187,6 +187,7 @@ export const recordConsent = createServerFn({ method: "POST" })
       await insertEvents([{
         ...base, action: data.granted ? "granted" : "withdrawn", consent_type: "ai_nutricao",
         checkbox_id: data.granted ? NUTRITION_AI_CONSENT.id : "settings-nutri-ai-withdraw",
+        doc_version: data.granted ? NUTRITION_AI_CONSENT.version : null,
         text_hash: data.granted ? await sha256(NUTRITION_AI_CONSENT.text[data.lang]) : null,
       }]);
     } else if (data.kind === "marketing") {
