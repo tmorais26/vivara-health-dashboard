@@ -12,6 +12,19 @@ export async function precisaSegundoFator() {
 
 const soDigitos = (v: string) => v.replace(/\D/g, "").slice(0, 6);
 
+// Pede o desafio e valida o código. Se a rede mudar de IP entre os dois pedidos (dados móveis,
+// VPN, proxies), o Supabase recusa com "mfa_ip_address_mismatch": tenta de novo, até 5 vezes.
+async function validarCodigo(factorId: string, code: string) {
+  let erro: { code?: string } | null = null;
+  for (let i = 0; i < 5; i++) {
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+    if (!error) return null;
+    erro = error as { code?: string };
+    if (erro.code !== "mfa_ip_address_mismatch") break;
+  }
+  return erro;
+}
+
 // Ecrã pedido depois de entrar com palavra-passe, quando a conta tem 2FA.
 export function VerificarSegundoFator({ onOk }: { onOk: () => void }) {
   const t = useT().doisFatores;
@@ -31,20 +44,19 @@ export function VerificarSegundoFator({ onOk }: { onOk: () => void }) {
     }
     // Normalmente há um só; se houver vários (vários telemóveis), aceita o código de qualquer um.
     let ok = false;
+    let rede = false;
     for (const f of fatores) {
-      const { error } = await supabase.auth.mfa.challengeAndVerify({
-        factorId: f.id,
-        code: codigo,
-      });
+      const error = await validarCodigo(f.id, codigo);
       if (!error) {
         ok = true;
         break;
       }
+      if (error.code === "mfa_ip_address_mismatch") rede = true;
     }
     setAEnviar(false);
     if (!ok) {
       setCodigo("");
-      return setErro(t.codigoErrado);
+      return setErro(rede ? t.erroRede : t.codigoErrado);
     }
     onOk();
   }
@@ -123,13 +135,13 @@ export function DoisFatoresCard() {
 
   async function confirmar() {
     if (!inscricao) return;
-    const { error } = await supabase.auth.mfa.challengeAndVerify({
-      factorId: inscricao.id,
-      code: codigo,
-    });
+    const error = await validarCodigo(inscricao.id, codigo);
     if (error) {
       setCodigo("");
-      return setMsg({ ok: false, texto: t.codigoErrado });
+      return setMsg({
+        ok: false,
+        texto: error.code === "mfa_ip_address_mismatch" ? t.erroRede : t.codigoErrado,
+      });
     }
     setInscricao(null);
     setMsg({ ok: true, texto: t.ativada });

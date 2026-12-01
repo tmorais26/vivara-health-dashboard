@@ -11,7 +11,8 @@ type Acesso = { quando: string; acao: string; pessoa: string; funcao: string | n
 export function useRegistarAcessoFicha(utenteId: string | undefined) {
   useEffect(() => {
     if (!utenteId) return;
-    void supabase.rpc("registar_acesso_ficha", { p_utente: utenteId });
+    // (as chamadas do Supabase só são enviadas quando se lê o resultado)
+    void supabase.rpc("registar_acesso_ficha", { p_utente: utenteId }).then(() => undefined);
   }, [utenteId]);
 }
 
