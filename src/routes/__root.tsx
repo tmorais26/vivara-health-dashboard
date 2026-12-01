@@ -10,6 +10,7 @@ import {
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { precisaSegundoFator, VerificarSegundoFator } from "@/components/conta/DoisFatores";
 import { estadoConsentimento } from "@/lib/consent.functions";
 import { SessaoProvider, useSessao } from "@/lib/sessao";
 import { NotificacoesProvider } from "@/lib/notificacoes";
@@ -154,10 +155,26 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/marcar/") ||
     pathname.startsWith("/pagar/");
   const userId = session?.user.id;
+  // Conta com 2FA e sessão ainda sem o segundo fator validado → pede o código antes de tudo.
+  const [precisaMfa, setPrecisaMfa] = useState<boolean | null>(null);
+  const tokenSessao = session?.access_token;
+  useEffect(() => {
+    if (!tokenSessao) {
+      setPrecisaMfa(null);
+      return;
+    }
+    let cancelado = false;
+    precisaSegundoFator()
+      .then((v) => !cancelado && setPrecisaMfa(v))
+      .catch(() => !cancelado && setPrecisaMfa(false));
+    return () => {
+      cancelado = true;
+    };
+  }, [tokenSessao]);
 
   // Nova versão de um documento legal (ou aceitação em falta) → pede nova aceitação.
   useEffect(() => {
-    if (!userId) {
+    if (!userId || precisaMfa !== false) {
       setPrecisaConsentir(null);
       return;
     }
@@ -171,7 +188,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, precisaMfa]);
 
   useEffect(() => {
     if (!ready || isPublica) return;
@@ -200,7 +217,18 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (!session && !isAuthRoute && !isNovaPalavraPasse) return null;
   if (!session) return <>{children}</>;
-  if (isNovaPalavraPasse || isReconsentRoute) return <>{children}</>;
+  if (isNovaPalavraPasse) return <>{children}</>;
+  if (precisaMfa === null) return <Carregar />;
+  if (precisaMfa)
+    return (
+      <VerificarSegundoFator
+        onOk={() => {
+          void supabase.auth.getSession().then(({ data }) => setSession(data.session));
+          setPrecisaMfa(false);
+        }}
+      />
+    );
+  if (isReconsentRoute) return <>{children}</>;
   if (!isAuthRoute && precisaConsentir !== false) return <Carregar />;
 
   return (
