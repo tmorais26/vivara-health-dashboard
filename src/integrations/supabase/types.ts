@@ -227,10 +227,16 @@ export type Database = {
         Update: { aceite_em?: string; ip?: string | null; texto?: string; user_id?: string }
         Relationships: Rel[]
       }
+      entidades: {
+        Row: { id: string; espaco_id: string; nome: string; tipo: string; ativo: boolean; criado_em: string }
+        Insert: { id?: string; espaco_id: string; nome: string; tipo: string; ativo?: boolean; criado_em?: string }
+        Update: { id?: string; espaco_id?: string; nome?: string; tipo?: string; ativo?: boolean; criado_em?: string }
+        Relationships: Rel[]
+      }
       consultas: {
-        Row: { presenca: string | null; chegou_em: string | null; confirmacao: string; confirmacao_em: string | null; confirmacao_token: string; servico_id: string | null; valor: number | null; video_link: string | null; lembrete_enviado_em: string | null; criado_em: string; criado_por: string | null; duracao_min: number; espaco_id: string; estado: string; id: string; inicio: string; motivo: string | null; profissional_id: string; tipo: string; utente_id: string }
-        Insert: { presenca?: string | null; chegou_em?: string | null; confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id: string; estado?: string; id?: string; inicio: string; motivo?: string | null; profissional_id: string; tipo?: string; utente_id: string }
-        Update: { presenca?: string | null; chegou_em?: string | null; confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id?: string; estado?: string; id?: string; inicio?: string; motivo?: string | null; profissional_id?: string; tipo?: string; utente_id?: string }
+        Row: { regime: string; entidade_id: string | null; copagamento: number | null; autorizacao: string | null; estado_entidade: string | null; estado_entidade_em: string | null; valor_utente: number | null; presenca: string | null; chegou_em: string | null; confirmacao: string; confirmacao_em: string | null; confirmacao_token: string; servico_id: string | null; valor: number | null; video_link: string | null; lembrete_enviado_em: string | null; criado_em: string; criado_por: string | null; duracao_min: number; espaco_id: string; estado: string; id: string; inicio: string; motivo: string | null; profissional_id: string; tipo: string; utente_id: string }
+        Insert: { regime?: string; entidade_id?: string | null; copagamento?: number | null; autorizacao?: string | null; estado_entidade?: string | null; estado_entidade_em?: string | null; presenca?: string | null; chegou_em?: string | null; confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id: string; estado?: string; id?: string; inicio: string; motivo?: string | null; profissional_id: string; tipo?: string; utente_id: string }
+        Update: { regime?: string; entidade_id?: string | null; copagamento?: number | null; autorizacao?: string | null; estado_entidade?: string | null; estado_entidade_em?: string | null; presenca?: string | null; chegou_em?: string | null; confirmacao?: string; confirmacao_em?: string | null; confirmacao_token?: string; servico_id?: string | null; valor?: number | null; video_link?: string | null; lembrete_enviado_em?: string | null; criado_em?: string; criado_por?: string | null; duracao_min?: number; espaco_id?: string; estado?: string; id?: string; inicio?: string; motivo?: string | null; profissional_id?: string; tipo?: string; utente_id?: string }
         Relationships: Rel[]
       }
       diario_partilhas: {
@@ -381,6 +387,8 @@ export type Database = {
       mfa_ok: { Args: Record<string, never>; Returns: boolean }
       registar_acesso_ficha: { Args: { p_utente: string }; Returns: undefined }
       acessos_ficha: { Args: { p_utente: string }; Returns: { quando: string; acao: string; pessoa: string; funcao: string | null }[] }
+      definir_regime_consulta: { Args: { p_consulta: string; p_entidade: string | null; p_valor: number | null; p_copagamento: number | null; p_autorizacao: string | null }; Returns: undefined }
+      marcar_faturacao_entidade: { Args: { p_consultas: string[]; p_estado: string }; Returns: number }
       minhas_clinicas_app: { Args: Record<string, never>; Returns: { espaco_id: string; nome: string; slug: string | null; marcacao_online: boolean; marcacao_auto: boolean }[] }
       marcar_app: { Args: { p_slug: string; p_servico: string; p_profissional: string; p_inicio: string; p_nota: string | null }; Returns: Json }
       meus_pedidos_app: { Args: Record<string, never>; Returns: { pedido_id: string; espaco_nome: string; profissional: string; servico: string; inicio: string; estado: string }[] }

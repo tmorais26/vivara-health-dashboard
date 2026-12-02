@@ -18,6 +18,7 @@ import { lerNumero } from "@/lib/marcadores";
 import { euros, podeFaturar } from "@/lib/faturacao";
 import { Insights, type PeriodoInsights } from "@/components/gestao/Insights";
 import { PagamentosEmAberto } from "@/components/pagamentos/PagamentosEmAberto";
+import { Seguros } from "@/components/gestao/Seguros";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
 import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
@@ -46,7 +47,8 @@ type Separador =
   | "relatorios"
   | "indicadores"
   | "servicos"
-  | "insights";
+  | "insights"
+  | "seguros";
 type Periodo = "mes" | "mesPassado" | "ano" | "tudo";
 
 const isoDia = (d: Date) => d.toISOString().slice(0, 10);
@@ -90,6 +92,7 @@ function FaturacaoPage() {
       ? [
           "cobrar",
           "pagamentos",
+          "seguros",
           "caixa",
           "despesas",
           "fornecedores",
@@ -189,7 +192,10 @@ function FaturacaoPage() {
           </div>
         )}
 
-        {(separador === "despesas" || separador === "comissoes" || separador === "relatorios") && (
+        {(separador === "despesas" ||
+          separador === "comissoes" ||
+          separador === "relatorios" ||
+          separador === "seguros") && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
               {tf.periodo}
@@ -219,6 +225,7 @@ function FaturacaoPage() {
           {separador === "servicos" && <Servicos />}
           {separador === "indicadores" && <Indicadores periodo={periodo} />}
           {separador === "insights" && <Insights periodo={periodoI} />}
+          {separador === "seguros" && <Seguros periodo={periodoG} />}
         </section>
       </main>
       <MobileNavTabs />
@@ -270,7 +277,7 @@ function PorCobrar() {
   }, [carregar]);
 
   const porCobrar = (consultas ?? []).filter(
-    (c) => c.valor === null || (pagas.get(c.id) ?? 0) < Number(c.valor),
+    (c) => c.valor_utente === null || (pagas.get(c.id) ?? 0) < Number(c.valor_utente),
   );
   const rot = { medico: t.ficha.medico, administrativo: t.ficha.administrativo };
   const nomeProf = (id: string) => {
@@ -313,12 +320,12 @@ function PorCobrar() {
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-sm tabular-nums text-foreground">
-                    {c.valor === null ? (
+                    {c.valor_utente === null ? (
                       <span className="text-muted-foreground">{tf.semValor}</span>
                     ) : pago > 0 ? (
-                      tf.emFalta(euros(Number(c.valor) - pago))
+                      tf.emFalta(euros(Number(c.valor_utente) - pago))
                     ) : (
-                      euros(Number(c.valor))
+                      euros(Number(c.valor_utente))
                     )}
                   </span>
                   <button type="button" className={botaoPequeno} onClick={() => setRegistar(c)}>
@@ -670,6 +677,7 @@ type Resumo = {
   faltas: number;
   canceladas: number;
   por_receber: number;
+  a_faturar_entidades?: number;
   por_metodo: Record<string, number>;
   por_profissional: { nome: string; consultas: number; valor: number | null }[];
   por_servico: { nome: string; consultas: number; valor: number | null }[];
@@ -678,6 +686,7 @@ type Resumo = {
 
 function Indicadores({ periodo }: { periodo: Periodo }) {
   const tf = useT().faturacao;
+  const tsg = useT().seguros;
   const { atual } = useSessao();
   const [r, setR] = useState<Resumo | null>(null);
 
@@ -714,6 +723,9 @@ function Indicadores({ periodo }: { periodo: Periodo }) {
           sub={`${tf.ticket}: ${euros(ticket)}`}
         />
         <Cartao rotulo={tf.taxaFaltas} valor={`${taxaFaltas}%`} sub={tf.consultas(r.faltas)} />
+        {Number(r.a_faturar_entidades ?? 0) > 0 && (
+          <Cartao rotulo={tsg.aFaturarEntidades} valor={euros(Number(r.a_faturar_entidades))} />
+        )}
       </div>
 
       {r.por_mes.length > 1 && (

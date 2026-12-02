@@ -39,7 +39,7 @@ export function RegistarPagamento({
 
   useEffect(() => {
     if (!consulta) return;
-    const falta = consulta.valor === null ? null : Number(consulta.valor) - jaPago;
+    const falta = consulta.valor_utente === null ? null : Number(consulta.valor_utente) - jaPago;
     setValor(falta && falta > 0 ? String(falta).replace(".", ",") : "");
     setMetodo("mbway");
     setData(new Date().toISOString().slice(0, 10));
