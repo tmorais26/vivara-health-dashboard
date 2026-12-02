@@ -163,10 +163,10 @@ function HojePage() {
       const [c, p] = await Promise.all([
         supabase
           .from("consultas")
-          .select("id, valor")
+          .select("id, valor_utente")
           .eq("espaco_id", atual.espaco_id)
           .eq("estado", "realizada")
-          .not("valor", "is", null)
+          .not("valor_utente", "is", null)
           .limit(1000),
         supabase
           .from("pagamentos")
@@ -181,7 +181,7 @@ function HojePage() {
       let n = 0;
       let valor = 0;
       for (const x of c.data ?? []) {
-        const falta = Number(x.valor) - (pagas.get(x.id) ?? 0);
+        const falta = Number(x.valor_utente) - (pagas.get(x.id) ?? 0);
         if (falta > 0) {
           n++;
           valor += falta;

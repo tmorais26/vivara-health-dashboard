@@ -5,6 +5,7 @@ import {
   Check,
   DoorOpen,
   Receipt,
+  ShieldPlus,
   Stethoscope,
   UserX,
   Video,
@@ -13,6 +14,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { SimpleModal, inputClass } from "@/components/portal/SimpleModal";
 import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
+import { RegimeConsultaModal } from "@/components/seguros/RegimeConsultaModal";
 import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
 import type { ConsultaDb } from "@/lib/dados";
@@ -55,6 +57,8 @@ export function ConsultaAcoes({
   const [aGuardar, setAGuardar] = useState(false);
   const [cobrar, setCobrar] = useState(false);
   const [proxima, setProxima] = useState(false);
+  const [regimeAberto, setRegimeAberto] = useState(false);
+  const [entidadeNome, setEntidadeNome] = useState<string | null>(null);
 
   useEffect(() => {
     setC(consulta);
@@ -73,9 +77,20 @@ export function ConsultaAcoes({
         .then(({ data: ps }) => setPago((ps ?? []).reduce((s, p) => s + Number(p.valor), 0)));
   }, [consulta, atual]);
 
+  const entidadeId = c?.entidade_id ?? null;
+  useEffect(() => {
+    if (!entidadeId) return setEntidadeNome(null);
+    void supabase
+      .from("entidades")
+      .select("nome")
+      .eq("id", entidadeId)
+      .maybeSingle()
+      .then(({ data }) => setEntidadeNome(data?.nome ?? null));
+  }, [entidadeId]);
+
   if (!c) return null;
 
-  async function atualizar(campos: Partial<ConsultaDb>) {
+  async function atualizar(campos: Partial<Omit<ConsultaDb, "valor_utente">>) {
     if (!c) return;
     setAGuardar(true);
     setErro(null);
@@ -102,12 +117,12 @@ export function ConsultaAcoes({
 
   const quando = new Date(c.inicio);
   const futura = quando.getTime() + c.duracao_min * 60000 > Date.now();
-  const falta = c.valor === null ? null : Number(c.valor) - pago;
+  const falta = c.valor_utente === null ? null : Number(c.valor_utente) - pago;
 
   return (
     <>
       <SimpleModal
-        open={!cobrar && !proxima}
+        open={!cobrar && !proxima && !regimeAberto}
         onClose={onClose}
         title={utenteNome}
         description={`${quando.toLocaleString(idioma === "pt" ? "pt-PT" : "en-GB", {
@@ -131,6 +146,13 @@ export function ConsultaAcoes({
                 : t.ficha.estado[c.estado]}
           </span>
           <ConfirmacaoBadge c={c} />
+          {c.regime !== "particular" && entidadeNome && (
+            <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
+              {c.regime === "acordo"
+                ? t.seguros.resumoAcordo(entidadeNome, euros(Number(c.copagamento ?? 0)))
+                : t.seguros.resumoReembolso(entidadeNome)}
+            </span>
+          )}
           {c.valor !== null && (
             <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
               {euros(Number(c.valor))}
@@ -273,6 +295,12 @@ export function ConsultaAcoes({
               {falta ? `${ta.cobrar} ${euros(falta)}` : ta.cobrar}
             </button>
           )}
+          {faturacao && c.estado !== "cancelada" && (
+            <button type="button" className={botao} onClick={() => setRegimeAberto(true)}>
+              <ShieldPlus className="h-3.5 w-3.5" />
+              {t.seguros.definir}
+            </button>
+          )}
           {faturacao && falta !== null && falta <= 0 && (
             <span className="rounded-full bg-state-ok-soft px-3 py-1.5 text-xs text-state-ok">
               {ta.pagoTudo}
@@ -314,6 +342,15 @@ export function ConsultaAcoes({
           setProxima(false);
           onMudou();
           onClose();
+        }}
+      />
+      <RegimeConsultaModal
+        consulta={regimeAberto ? c : null}
+        onClose={() => setRegimeAberto(false)}
+        onGuardado={(nova) => {
+          setC(nova);
+          setRegimeAberto(false);
+          onMudou();
         }}
       />
       <RegistarPagamento
