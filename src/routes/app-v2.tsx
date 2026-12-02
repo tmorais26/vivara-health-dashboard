@@ -2338,6 +2338,24 @@ function DocumentoScreen({ docId }: { docId?: string }) {
     ? null // ainda a carregar do armazenamento
     : docViewFromMock(LAB_DOCS[0], lang);
 
+  // O ficheiro é lido do telemóvel logo ao abrir, para a partilha abrir no toque.
+  const [origFile, setOrigFile] = useState<File | null>(null);
+  const docKey = doc?.id; const docHasFile = !!doc?.hasFile;
+  useEffect(() => {
+    if (!docKey || !docHasFile) return;
+    let alive = true;
+    import("@/lib/uploads.store").then(({ getFile }) => getFile(docKey)).then((f) => { if (alive) setOrigFile(f); }).catch(() => {});
+    return () => { alive = false; };
+  }, [docKey, docHasFile]);
+
+  async function shareOriginal() {
+    if (!origFile) { showToast(L("Original já não está guardado", "Original is no longer stored")); return; }
+    try {
+      const r = await shareFile(origFile);
+      if (r === "tocar_outra_vez") showToast(L("Toque outra vez em Partilhar.", "Tap Share again."));
+    } catch { showToast(L("Não foi possível partilhar.", "Couldn't share.")); }
+  }
+
   async function openOriginal() {
     if (!doc) return;
     const { getFile } = await import("@/lib/uploads.store");
@@ -2389,7 +2407,10 @@ function DocumentoScreen({ docId }: { docId?: string }) {
             <div className="rv-doc-local">
               {L("Guardado neste telemóvel","Stored on this phone")}
               {doc.hasFile && (
-                <button className="rv-doc-open" onClick={openOriginal}>{L("Abrir PDF","Open PDF")}</button>
+                <>
+                  <button className="rv-doc-open" onClick={openOriginal}>{L("Abrir PDF","Open PDF")}</button>
+                  <button className="rv-doc-open" onClick={shareOriginal} disabled={!origFile} style={{display: "inline-flex", alignItems: "center", gap: 4}}>{ShareIcon}{L("Partilhar","Share")}</button>
+                </>
               )}
             </div>
           )}
@@ -4521,6 +4542,37 @@ function savePdfBytes(bytes: Uint8Array, filename: string) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+/**
+ * Abre a folha de partilha do telemóvel com o ficheiro (WhatsApp, email,
+ * Guardar em Ficheiros…). Onde não há partilha de ficheiros (computador),
+ * descarrega. No iPhone a partilha só abre logo a seguir ao toque: se o
+ * ficheiro teve de ser preparado antes, devolve "tocar_outra_vez".
+ */
+async function shareFile(file: File): Promise<"ok" | "cancelado" | "descarregado" | "tocar_outra_vez"> {
+  const nav = typeof navigator !== "undefined" ? navigator : null;
+  if (nav && typeof nav.share === "function" && typeof nav.canShare === "function" && nav.canShare({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], title: file.name });
+      return "ok";
+    } catch (e) {
+      const name = (e as { name?: string })?.name;
+      if (name === "AbortError") return "cancelado";
+      if (name === "NotAllowedError") return "tocar_outra_vez";
+      throw e;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url; a.download = file.name; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return "descarregado";
+}
+
+const ShareIcon = (
+  <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.5 V2 M5 4.8 L8 2 L11 4.8" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/><path d="M5 7 H3.5 V14 H12.5 V7 H11" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round"/></svg>
+);
+
 const b64ToBytes = (b64: string) => { const s = atob(b64); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
 
 const DEMO_CAB = { nome: "Dra. Inês Carvalho", funcao: "Médica", cedula: "00000", espaco: "Clínica Lumiar", local: "Lisboa" };
@@ -4531,18 +4583,53 @@ function useDownloadClinicDoc() {
   const { L } = useLang();
   const download = useServerFn(descarregarDocumentoClinico);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const run = async (kind: "requisicao" | "documento", id: string, demo?: () => Promise<{ bytes: Uint8Array; filename: string }>) => {
+  // PDFs já preparados nesta visita (para a partilha abrir logo no segundo toque).
+  const cache = useRef(new Map<string, File>());
+  const [ready, setReady] = useState<Set<string>>(new Set());
+  type Demo = () => Promise<{ bytes: Uint8Array; filename: string }>;
+
+  const getPdf = async (kind: "requisicao" | "documento", id: string, demo?: Demo): Promise<File | null> => {
+    const hit = cache.current.get(id);
+    if (hit) return hit;
+    let bytes: Uint8Array; let filename: string;
+    if (mode !== "real" && demo) { const r = await demo(); bytes = r.bytes; filename = r.filename; }
+    else {
+      const r = await download({ data: { kind, id } });
+      if (!r.ok) { showToast(L("Não encontrámos este documento", "We couldn't find this document")); return null; }
+      bytes = b64ToBytes(r.base64); filename = r.filename;
+    }
+    const file = new File([bytes as BlobPart], filename, { type: "application/pdf" });
+    cache.current.set(id, file);
+    setReady((s) => new Set(s).add(id));
+    return file;
+  };
+
+  const run = async (kind: "requisicao" | "documento", id: string, demo?: Demo) => {
     setBusyId(id);
     try {
-      if (mode !== "real" && demo) { const r = await demo(); savePdfBytes(r.bytes, r.filename); return; }
-      const r = await download({ data: { kind, id } });
-      if (!r.ok) { showToast(L("Não encontrámos este documento", "We couldn't find this document")); return; }
-      savePdfBytes(b64ToBytes(r.base64), r.filename);
+      const f = await getPdf(kind, id, demo);
+      if (f) savePdfBytes(new Uint8Array(await f.arrayBuffer()), f.name);
     } catch {
       showToast(L("Não foi possível descarregar. Tente de novo.", "Couldn't download. Please try again."));
     } finally { setBusyId(null); }
   };
-  return { run, busyId };
+
+  const share = async (kind: "requisicao" | "documento", id: string, demo?: Demo) => {
+    const cached = cache.current.get(id);
+    try {
+      if (cached) { await shareFile(cached); return; }
+      setBusyId(id);
+      const f = await getPdf(kind, id, demo);
+      setBusyId(null);
+      if (!f) return;
+      const r = await shareFile(f);
+      if (r === "tocar_outra_vez") showToast(L("Documento pronto. Toque outra vez em Partilhar.", "Document ready. Tap Share again."));
+    } catch {
+      setBusyId(null);
+      showToast(L("Não foi possível partilhar. Tente de novo.", "Couldn't share. Please try again."));
+    }
+  };
+  return { run, share, busyId, ready };
 }
 
 function ExamesScreen() {
@@ -4550,7 +4637,7 @@ function ExamesScreen() {
   const { L, lang } = useLang();
   const { mode } = useAccount();
   const { data, status, retry } = useMinhaClinica();
-  const { run, busyId } = useDownloadClinicDoc();
+  const { run, share, busyId, ready } = useDownloadClinicDoc();
   const day = (iso: string) => fmtDay(iso.slice(0, 10), lang, true);
   const pend = data?.exames.filter((e) => e.estado === "pendente") ?? [];
   const done = data?.exames.filter((e) => e.estado === "recebido") ?? [];
@@ -4594,10 +4681,16 @@ function ExamesScreen() {
                   </div>
                 </div>
                 <ul className="rv-clinic-doc-items">{q.exames.map((x, i) => <li key={i}>{x}</li>)}</ul>
-                <button type="button" className="rv-device-btn" data-tone="primary" disabled={busyId === q.id}
-                  onClick={() => run("requisicao", q.id, demoReq(q))}>
-                  {busyId === q.id ? L("A preparar…", "Preparing…") : L("Descarregar PDF", "Download PDF")}
-                </button>
+                <div className="rv-cons-actions" style={{marginTop: 0}}>
+                  <button type="button" className="rv-act-btn" data-tone="primary" disabled={busyId === q.id}
+                    onClick={() => run("requisicao", q.id, demoReq(q))}>
+                    {busyId === q.id ? L("A preparar…", "Preparing…") : L("Descarregar PDF", "Download PDF")}
+                  </button>
+                  <button type="button" className="rv-act-btn rv-share-btn" disabled={busyId === q.id} data-ready={ready.has(q.id) || undefined}
+                    onClick={() => share("requisicao", q.id, demoReq(q))}>
+                    {ShareIcon}{L("Partilhar", "Share")}
+                  </button>
+                </div>
               </div>
             ))}
           <div className="rv-src-note" style={{margin: "4px 20px 14px"}}>
@@ -4627,7 +4720,7 @@ function DocumentosClinicaScreen() {
   const { L, lang } = useLang();
   const { mode } = useAccount();
   const { data, status, retry } = useMinhaClinica();
-  const { run, busyId } = useDownloadClinicDoc();
+  const { run, share, busyId, ready } = useDownloadClinicDoc();
 
   const demoDoc = (d: DocumentoView) => async () => {
     const { buildClinicPdf } = await import("@/lib/clinic.pdf");
@@ -4656,10 +4749,16 @@ function DocumentosClinicaScreen() {
                     <div className="rv-clinic-doc-sub">{[fmtDayLisbon(d.emitidoEm, lang, true), d.profissional].filter(Boolean).join(" · ")}</div>
                   </div>
                 </div>
-                <button type="button" className="rv-device-btn" data-tone="primary" disabled={busyId === d.id}
-                  onClick={() => run("documento", d.id, demoDoc(d))}>
-                  {busyId === d.id ? L("A preparar…", "Preparing…") : L("Descarregar PDF", "Download PDF")}
-                </button>
+                <div className="rv-cons-actions" style={{marginTop: 0}}>
+                  <button type="button" className="rv-act-btn" data-tone="primary" disabled={busyId === d.id}
+                    onClick={() => run("documento", d.id, demoDoc(d))}>
+                    {busyId === d.id ? L("A preparar…", "Preparing…") : L("Descarregar PDF", "Download PDF")}
+                  </button>
+                  <button type="button" className="rv-act-btn rv-share-btn" disabled={busyId === d.id} data-ready={ready.has(d.id) || undefined}
+                    onClick={() => share("documento", d.id, demoDoc(d))}>
+                    {ShareIcon}{L("Partilhar", "Share")}
+                  </button>
+                </div>
               </div>
             ))}
           {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: documentos fictícios, sem validade.", "Demo account: fictitious documents, not valid.")}</p>}

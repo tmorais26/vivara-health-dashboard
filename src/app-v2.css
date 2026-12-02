@@ -2122,3 +2122,5 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 }
 .rv-pay-banner:focus-visible{outline:2px solid var(--lime);outline-offset:2px;}
 .rv-pay-banner-count{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:999px;background:#e0b341;color:#0b0d0f;font-weight:700;font-size:13px;}
+.rv-share-btn{display:inline-flex;align-items:center;gap:6px;}
+.rv-share-btn[data-ready]{border-color:var(--lime);}
