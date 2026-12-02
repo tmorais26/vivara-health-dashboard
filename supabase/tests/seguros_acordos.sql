@@ -93,7 +93,7 @@ begin
   perform pg_temp.como(u_adm); n := public.marcar_faturacao_entidade(array[con], 'paga'); reset role;
   select estado_entidade into t from public.consultas where id = con;
   out := out || pg_temp.chk('marcada como paga', 'paga', t);
-  perform pg_temp.como(u_med); n := public.marcar_faturacao_entidade(array[con], 'recusada'); reset role;
+  perform pg_temp.como(u_med); n := public.marcar_faturacao_entidade(array[con], 'por_faturar'); reset role;
   out := out || pg_temp.chk('médico não marca faturação', '0', n::text);
   raise exception E'RESULTADOS (tudo revertido)\n%', out;
 end $do$;

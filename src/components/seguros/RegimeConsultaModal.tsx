@@ -29,6 +29,8 @@ export function RegimeConsultaModal({
   onGuardado: (c: ConsultaDb) => void;
 }) {
   const ts = useT().seguros;
+  const tr = useT().rcm;
+  const [daTabela, setDaTabela] = useState(false);
   const [entidades, setEntidades] = useState<Entidade[] | null>(null);
   const [subsistema, setSubsistema] = useState<string | null>(null);
   const [entidadeId, setEntidadeId] = useState("");
@@ -71,6 +73,31 @@ export function RegimeConsultaModal({
     });
   }, [consulta]);
 
+  // Com acordo e serviço definido: pré-preenche com a tabela de preços da entidade.
+  const tipoEntidade = entidades?.find((x) => x.id === entidadeId)?.tipo;
+  useEffect(() => {
+    setDaTabela(false);
+    if (!consulta?.servico_id || !entidadeId || tipoEntidade !== "acordo") return;
+    // Mantém o que já foi gravado para esta mesma entidade.
+    if (consulta.entidade_id === entidadeId && consulta.copagamento !== null) return;
+    let ativo = true;
+    void supabase
+      .from("entidade_precos")
+      .select("valor, copagamento")
+      .eq("entidade_id", entidadeId)
+      .eq("servico_id", consulta.servico_id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!ativo || !data) return;
+        if (data.valor !== null) setValor(String(data.valor).replace(".", ","));
+        setCopagamento(String(data.copagamento).replace(".", ","));
+        setDaTabela(true);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [consulta, entidadeId, tipoEntidade]);
+
   if (!consulta) return null;
   const entidade = entidades?.find((x) => x.id === entidadeId) ?? null;
   const acordo = entidade?.tipo === "acordo";
@@ -112,6 +139,9 @@ export function RegimeConsultaModal({
         <p className="text-sm text-foreground">{ts.jaFaturada}</p>
       ) : (
         <div className="space-y-3">
+          {consulta.estado_entidade === "recusada" && consulta.motivo_recusa && (
+            <p className="text-xs text-state-alert">{tr.motivoRecusa(consulta.motivo_recusa)}</p>
+          )}
           {subsistema && <p className="text-xs text-muted-foreground">{ts.fichaDiz(subsistema)}</p>}
           <Field label={ts.entidade}>
             <select
@@ -148,6 +178,7 @@ export function RegimeConsultaModal({
                   onChange={(e) => setCopagamento(e.target.value)}
                 />
               </Field>
+              {daTabela && <p className="text-[11px] text-muted-foreground">{tr.daTabela}</p>}
               {vTotal !== null && vCop !== null && vCop <= vTotal && (
                 <p className="text-xs text-muted-foreground">
                   {ts.parteEntidade(euros(vTotal - vCop))}

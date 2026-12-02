@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { Download, Landmark } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { descarregarCsv, intervaloGestao, type PeriodoGestao } from "@/lib/gestao";
 import { euros } from "@/lib/faturacao";
 import { soData } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import type { ConsultaDb } from "@/lib/dados";
+import {
+  Field,
+  ModalActions,
+  PrimaryButton,
+  SecondaryButton,
+  SimpleModal,
+  inputClass,
+} from "@/components/portal/SimpleModal";
+import { PainelReceita } from "@/components/seguros/PainelReceita";
+import { ConciliacaoModal } from "@/components/seguros/ConciliacaoModal";
+import { RegimeConsultaModal } from "@/components/seguros/RegimeConsultaModal";
 
 type Linha = {
   id: string;
@@ -14,13 +26,14 @@ type Linha = {
   copagamento: number | null;
   autorizacao: string | null;
   estado_entidade: string;
+  motivo_recusa: string | null;
   entidade_id: string;
   utentes: { nome: string; numero_beneficiario: string | null } | null;
   servicos: { nome: string } | null;
   entidades: { nome: string } | null;
 };
 
-const ESTADOS = ["por_faturar", "enviada", "paga", "recusada"] as const;
+const ESTADOS = ["por_faturar", "enviada", "paga"] as const;
 const parteEntidade = (l: Linha) => Math.max(Number(l.valor ?? 0) - Number(l.copagamento ?? 0), 0);
 
 // Gestão (clínica): consultas com acordo por entidade — o que falta faturar e o que já foi pago.
@@ -31,6 +44,14 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [filtro, setFiltro] = useState<string>("por_faturar");
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const tr = useT().rcm;
+  const [recebido, setRecebido] = useState<Map<string, number>>(new Map());
+  const [recusa, setRecusa] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [corrigir, setCorrigir] = useState<ConsultaDb | null>(null);
+  const [conciliar, setConciliar] = useState<{ id: string; nome: string } | null>(null);
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [versao, setVersao] = useState(0);
 
   const carregar = useCallback(async () => {
     if (!atual) return;
@@ -38,7 +59,7 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
     const { data } = await supabase
       .from("consultas")
       .select(
-        "id, inicio, valor, copagamento, autorizacao, estado_entidade, entidade_id, utentes(nome, numero_beneficiario), servicos(nome), entidades(nome)",
+        "id, inicio, valor, copagamento, autorizacao, estado_entidade, motivo_recusa, entidade_id, utentes(nome, numero_beneficiario), servicos(nome), entidades(nome)",
       )
       .eq("espaco_id", atual.espaco_id)
       .eq("regime", "acordo")
@@ -46,8 +67,21 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
       .gte("inicio", `${de}T00:00:00`)
       .lte("inicio", `${ate}T23:59:59`)
       .order("inicio");
-    setLinhas((data as unknown as Linha[]) ?? []);
+    const ls = (data as unknown as Linha[]) ?? [];
+    const enviadas = ls.filter((l) => l.estado_entidade === "enviada").map((l) => l.id);
+    const rec = new Map<string, number>();
+    if (enviadas.length) {
+      const { data: r } = await supabase
+        .from("recebimentos_entidade_linhas")
+        .select("consulta_id, valor")
+        .in("consulta_id", enviadas);
+      for (const x of r ?? [])
+        rec.set(x.consulta_id, (rec.get(x.consulta_id) ?? 0) + Number(x.valor));
+    }
+    setRecebido(rec);
+    setLinhas(ls);
     setSel(new Set());
+    setVersao((v) => v + 1);
   }, [atual, periodo]);
 
   useEffect(() => {
@@ -71,6 +105,27 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
   async function marcar(estado: string) {
     if (!sel.size) return;
     await supabase.rpc("marcar_faturacao_entidade", { p_consultas: [...sel], p_estado: estado });
+    void carregar();
+  }
+
+  async function confirmarRecusa() {
+    if (!sel.size || !motivo.trim()) return;
+    await supabase.rpc("recusar_faturacao_entidade", {
+      p_consultas: [...sel],
+      p_motivo: motivo.trim(),
+    });
+    setRecusa(false);
+    setMotivo("");
+    void carregar();
+  }
+
+  async function abrirCorrecao(id: string) {
+    const { data } = await supabase.from("consultas").select("*").eq("id", id).single();
+    if (data) setCorrigir(data);
+  }
+
+  async function refaturar(id: string) {
+    await supabase.rpc("marcar_faturacao_entidade", { p_consultas: [id], p_estado: "por_faturar" });
     void carregar();
   }
 
@@ -117,7 +172,20 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
 
   return (
     <div className="space-y-4">
+      {atual && (
+        <PainelReceita
+          espacoId={atual.espaco_id}
+          de={intervaloGestao(periodo).de}
+          ate={intervaloGestao(periodo).ate}
+          versao={versao}
+        />
+      )}
       <p className="text-xs text-muted-foreground">{ts.gestaoSub}</p>
+      {mensagem && (
+        <p role="status" className="rounded-xl bg-state-ok/10 px-4 py-2 text-xs text-state-ok">
+          {mensagem}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {(["por_faturar", "enviada", "paga", "recusada", "todos"] as const).map((f) => (
           <button
@@ -148,6 +216,15 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
                 {ts.estados[e]}
               </button>
             ))}
+            {filtro !== "paga" && filtro !== "recusada" && (
+              <button
+                type="button"
+                onClick={() => setRecusa(true)}
+                className="rounded-full border border-border px-2.5 py-1 text-state-alert hover:bg-accent"
+              >
+                {tr.recusar}
+              </button>
+            )}
           </span>
         )}
       </div>
@@ -172,14 +249,24 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
                     · {ts.total} {euros(total)}
                   </span>
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => exportar(g.nome, g.linhas)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-accent"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  {ts.exportar}
-                </button>
+                <span className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setConciliar({ id, nome: g.nome })}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-accent"
+                  >
+                    <Landmark className="h-3.5 w-3.5" />
+                    {tr.registarPagamento}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => exportar(g.nome, g.linhas)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-accent"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {ts.exportar}
+                  </button>
+                </span>
               </header>
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
@@ -240,6 +327,39 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
                         >
                           {ts.estados[l.estado_entidade]}
                         </span>
+                        {l.estado_entidade === "enviada" && (recebido.get(l.id) ?? 0) > 0 && (
+                          <span className="mt-0.5 block text-[11px] text-state-alert">
+                            {tr.recebidoParcial(
+                              euros(recebido.get(l.id) ?? 0),
+                              euros(parteEntidade(l)),
+                            )}
+                          </span>
+                        )}
+                        {l.estado_entidade === "recusada" && (
+                          <span className="mt-0.5 block space-y-1 text-[11px]">
+                            {l.motivo_recusa && (
+                              <span className="block text-muted-foreground">
+                                {tr.motivoRecusa(l.motivo_recusa)}
+                              </span>
+                            )}
+                            <span className="flex flex-wrap gap-1">
+                              <button
+                                type="button"
+                                onClick={() => void abrirCorrecao(l.id)}
+                                className="rounded-full border border-border px-2 py-0.5 hover:bg-accent"
+                              >
+                                {tr.corrigir}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void refaturar(l.id)}
+                                className="rounded-full px-2 py-0.5 text-muted-foreground hover:bg-accent"
+                              >
+                                {tr.refaturar}
+                              </button>
+                            </span>
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -248,6 +368,66 @@ export function Seguros({ periodo }: { periodo: PeriodoGestao }) {
             </section>
           );
         })
+      )}
+
+      <SimpleModal
+        open={recusa}
+        onClose={() => setRecusa(false)}
+        title={tr.tituloRecusa}
+        description={tr.subRecusa(sel.size)}
+        width="sm"
+      >
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {tr.motivos.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMotivo(m)}
+                className={`rounded-full px-2.5 py-1 text-[11px] ${motivo === m ? "bg-foreground text-background" : "border border-border hover:bg-accent"}`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <Field label={tr.motivo}>
+            <input
+              className={inputClass}
+              maxLength={300}
+              placeholder={tr.motivoExemplo}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+            />
+          </Field>
+        </div>
+        <ModalActions>
+          <SecondaryButton onClick={() => setRecusa(false)}>{tr.cancelar}</SecondaryButton>
+          <PrimaryButton disabled={!motivo.trim()} onClick={() => void confirmarRecusa()}>
+            {tr.confirmarRecusa}
+          </PrimaryButton>
+        </ModalActions>
+      </SimpleModal>
+
+      <RegimeConsultaModal
+        consulta={corrigir}
+        onClose={() => setCorrigir(null)}
+        onGuardado={() => {
+          setCorrigir(null);
+          void carregar();
+        }}
+      />
+
+      {atual && (
+        <ConciliacaoModal
+          espacoId={atual.espaco_id}
+          entidade={conciliar}
+          onClose={() => setConciliar(null)}
+          onRegistado={(m) => {
+            setConciliar(null);
+            setMensagem(m);
+            void carregar();
+          }}
+        />
       )}
     </div>
   );
