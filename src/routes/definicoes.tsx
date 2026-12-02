@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarcacaoOnlineCard } from "@/components/marcacao/MarcacaoOnlineCard";
 import { PagamentosOnlineCard } from "@/components/pagamentos/PagamentosOnlineCard";
+import { ProgramaFaturacaoCard } from "@/components/faturacao/ProgramaFaturacaoCard";
 import { DoisFatoresCard } from "@/components/conta/DoisFatores";
 import { EntidadesCard } from "@/components/seguros/EntidadesCard";
 import {
@@ -66,6 +67,7 @@ function DefinicoesPage() {
           <IaCard />
           <MarcacaoOnlineCard />
           <PagamentosOnlineCard />
+          <ProgramaFaturacaoCard />
           <EntidadesCard />
           <VideoCard />
           <RecomendarCard />

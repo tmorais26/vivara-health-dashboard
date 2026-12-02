@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Receipt } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { emitirFaturasEmFila } from "@/lib/faturacao-cliente";
 import type { Tables } from "@/integrations/supabase/types";
 import {
   Field,
@@ -335,6 +336,7 @@ function PagamentoLivre({
     });
     if (error) return setErro(/caixa/i.test(error.message) ? tc.caixaFechada : tf.erro);
     onGuardado();
+    void emitirFaturasEmFila(atual);
   }
 
   return (
