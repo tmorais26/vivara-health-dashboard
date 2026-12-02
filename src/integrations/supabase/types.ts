@@ -251,6 +251,18 @@ export type Database = {
         Update: { id?: string; recebimento_id?: string; espaco_id?: string; consulta_id?: string; valor?: number }
         Relationships: Rel[]
       }
+      faturacao_config: {
+        Row: { espaco_id: string; fornecedor: string; conta: string | null; api_key_id: string | null; modo: string; emitir_auto: boolean; ultimo_teste_em: string | null; ultimo_teste_ok: boolean | null; atualizado_em: string }
+        Insert: { espaco_id: string; fornecedor?: string; conta?: string | null; api_key_id?: string | null; modo?: string; emitir_auto?: boolean; ultimo_teste_em?: string | null; ultimo_teste_ok?: boolean | null; atualizado_em?: string }
+        Update: { espaco_id?: string; fornecedor?: string; conta?: string | null; api_key_id?: string | null; modo?: string; emitir_auto?: boolean; ultimo_teste_em?: string | null; ultimo_teste_ok?: boolean | null; atualizado_em?: string }
+        Relationships: Rel[]
+      }
+      documentos_faturacao: {
+        Row: { id: string; espaco_id: string; pagamento_id: string; tipo: string; origem_id: string | null; fornecedor: string; estado: string; numero: string | null; externo_id: string | null; motivo: string | null; erro: string | null; tentativas: number; tentado_em: string | null; criado_em: string; emitido_em: string | null }
+        Insert: { id?: string; espaco_id: string; pagamento_id: string; tipo: string; origem_id?: string | null; fornecedor: string; estado?: string; numero?: string | null; externo_id?: string | null; motivo?: string | null; erro?: string | null; tentativas?: number; tentado_em?: string | null; criado_em?: string; emitido_em?: string | null }
+        Update: { id?: string; espaco_id?: string; pagamento_id?: string; tipo?: string; origem_id?: string | null; fornecedor?: string; estado?: string; numero?: string | null; externo_id?: string | null; motivo?: string | null; erro?: string | null; tentativas?: number; tentado_em?: string | null; criado_em?: string; emitido_em?: string | null }
+        Relationships: Rel[]
+      }
       entidades: {
         Row: { id: string; espaco_id: string; nome: string; tipo: string; ativo: boolean; criado_em: string }
         Insert: { id?: string; espaco_id: string; nome: string; tipo: string; ativo?: boolean; criado_em?: string }
@@ -417,6 +429,12 @@ export type Database = {
       recusar_faturacao_entidade: { Args: { p_consultas: string[]; p_motivo: string }; Returns: number }
       registar_recebimento_entidade: { Args: { p_entidade: string; p_data: string; p_referencia: string | null; p_valor_total: number; p_linhas: Json }; Returns: Json }
       painel_receita: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
+      definir_faturacao_programa: { Args: { p_espaco: string; p_fornecedor: string; p_conta: string | null; p_api_key: string | null; p_modo: string; p_auto: boolean }; Returns: undefined }
+      faturacao_credenciais: { Args: { p_espaco: string }; Returns: { fornecedor: string; conta: string | null; modo: string; api_key: string }[] }
+      registar_teste_faturacao: { Args: { p_espaco: string; p_ok: boolean }; Returns: undefined }
+      pedir_fatura_pagamento: { Args: { p_pagamento: string }; Returns: string }
+      reservar_documentos_faturacao: { Args: { p_espaco: string | null; p_limite: number }; Returns: Database["public"]["Tables"]["documentos_faturacao"]["Row"][] }
+      concluir_documento_faturacao: { Args: { p_id: string; p_numero: string | null; p_externo: string | null; p_erro: string | null }; Returns: undefined }
       minhas_clinicas_app: { Args: Record<string, never>; Returns: { espaco_id: string; nome: string; slug: string | null; marcacao_online: boolean; marcacao_auto: boolean }[] }
       marcar_app: { Args: { p_slug: string; p_servico: string; p_profissional: string; p_inicio: string; p_nota: string | null }; Returns: Json }
       meus_pedidos_app: { Args: Record<string, never>; Returns: { pedido_id: string; espaco_nome: string; profissional: string; servico: string; inicio: string; estado: string }[] }

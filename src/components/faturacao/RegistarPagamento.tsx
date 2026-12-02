@@ -12,6 +12,7 @@ import {
 import { lerNumero } from "@/lib/marcadores";
 import { useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { emitirFaturasEmFila } from "@/lib/faturacao-cliente";
 
 type ConsultaDb = Tables<"consultas">;
 
@@ -67,6 +68,8 @@ export function RegistarPagamento({
     setAGuardar(false);
     if (error) return setErro(/caixa/i.test(error.message) ? tf.caixaFechada : tf.erro);
     onGuardado();
+    // Programa de faturação ligado: emite já a fatura-recibo (sem bloquear o ecrã).
+    void emitirFaturasEmFila(atual);
   }
 
   return (

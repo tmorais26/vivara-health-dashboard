@@ -22,6 +22,9 @@ import { Seguros } from "@/components/gestao/Seguros";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
 import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
+import { EstadoFatura } from "@/components/faturacao/EstadoFatura";
+import { emitirFaturasEmFila } from "@/lib/faturacao-cliente";
+import { codigoIsencaoCliente } from "@/lib/faturacao";
 import { Caixa } from "@/components/gestao/Caixa";
 import { Despesas, Fornecedores } from "@/components/gestao/Despesas";
 import { Comissoes } from "@/components/gestao/Comissoes";
@@ -36,6 +39,7 @@ export const Route = createFileRoute("/faturacao")({
 
 type ConsultaDb = Tables<"consultas">;
 type PagamentoDb = Tables<"pagamentos">;
+type DocFaturacao = Tables<"documentos_faturacao">;
 type ServicoDb = Tables<"servicos">;
 type Separador =
   | "cobrar"
@@ -358,6 +362,11 @@ function Pagamentos({ periodo }: { periodo: Periodo }) {
   const [nomes, setNomes] = useState<Map<string, string>>(new Map());
   const [anular, setAnular] = useState<PagamentoDb | null>(null);
   const [motivo, setMotivo] = useState("");
+  const tpf = useT().progFat;
+  const [docs, setDocs] = useState<Map<string, { FR?: DocFaturacao; NC?: DocFaturacao }>>(
+    new Map(),
+  );
+  const [programa, setPrograma] = useState("manual");
 
   const carregar = useCallback(async () => {
     if (!atual) return;
@@ -373,6 +382,25 @@ function Pagamentos({ periodo }: { periodo: Periodo }) {
         .order("criado_em", { ascending: false }),
       supabase.from("utentes").select("id, nome").eq("espaco_id", atual.espaco_id),
     ]);
+    const ids = (p.data ?? []).map((x) => x.id);
+    const [d, cfg] = await Promise.all([
+      ids.length && atual.espaco.tipo === "clinica"
+        ? supabase.from("documentos_faturacao").select("*").in("pagamento_id", ids)
+        : Promise.resolve({ data: [] as DocFaturacao[] }),
+      supabase
+        .from("faturacao_config")
+        .select("fornecedor")
+        .eq("espaco_id", atual.espaco_id)
+        .maybeSingle(),
+    ]);
+    const mapa = new Map<string, { FR?: DocFaturacao; NC?: DocFaturacao }>();
+    for (const x of d.data ?? []) {
+      const m = mapa.get(x.pagamento_id) ?? {};
+      m[x.tipo as "FR" | "NC"] = x;
+      mapa.set(x.pagamento_id, m);
+    }
+    setDocs(mapa);
+    setPrograma(atual.espaco.tipo === "clinica" ? (cfg.data?.fornecedor ?? "manual") : "manual");
     setLista(p.data ?? []);
     setNomes(new Map((u.data ?? []).map((x) => [x.id, x.nome])));
   }, [atual, periodo]);
@@ -415,6 +443,81 @@ function Pagamentos({ periodo }: { periodo: Periodo }) {
     URL.revokeObjectURL(a.href);
   }
 
+  // Ficheiro para importar no programa de faturação da clínica (um pagamento por linha).
+  async function exportarImportacao() {
+    if (!atual) return;
+    const { de, ate } = intervalo(periodo);
+    const { data } = await supabase
+      .from("pagamentos")
+      .select(
+        "id, recebido_em, valor, metodo, fatura_ref, utentes(nome, nif, email), consultas(servicos(nome, iva_taxa, iva_isencao)), itens_cobranca(descricao, servicos(nome, iva_taxa, iva_isencao))",
+      )
+      .eq("espaco_id", atual.espaco_id)
+      .eq("estado", "valido")
+      .gte("recebido_em", de)
+      .lte("recebido_em", ate)
+      .order("recebido_em");
+    type Sv = { nome: string; iva_taxa: number; iva_isencao: string | null } | null;
+    const linhas = (data ?? []) as unknown as {
+      id: string;
+      recebido_em: string;
+      valor: number;
+      metodo: string;
+      fatura_ref: string | null;
+      utentes: { nome: string; nif: string | null; email: string | null } | null;
+      consultas: { servicos: Sv } | null;
+      itens_cobranca: { descricao: string; servicos: Sv } | null;
+    }[];
+    const campo = (v: unknown) => {
+      const t = String(v ?? "");
+      return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const csv = [
+      [
+        "Data",
+        "Cliente",
+        "NIF",
+        "Email",
+        "Descrição",
+        "Quantidade",
+        "Preço unitário (IVA incluído)",
+        "Taxa IVA (%)",
+        "Motivo de isenção",
+        "Método de pagamento",
+        "Fatura já emitida",
+        "Referência Vivara",
+      ].join(";"),
+      ...linhas.map((p) => {
+        const sv = p.itens_cobranca?.servicos ?? p.consultas?.servicos ?? null;
+        const taxa = Number(sv?.iva_taxa ?? 0);
+        return [
+          p.recebido_em,
+          p.utentes?.nome ?? "",
+          p.utentes?.nif ?? "",
+          p.utentes?.email ?? "",
+          p.itens_cobranca?.descricao ??
+            sv?.nome ??
+            (p.consultas ? "Consulta" : "Serviços de saúde"),
+          1,
+          String(p.valor).replace(".", ","),
+          taxa,
+          taxa === 0 ? codigoIsencaoCliente(sv?.iva_isencao) : "",
+          tf.metodos[p.metodo],
+          p.fatura_ref ?? "",
+          p.id.slice(0, 8),
+        ]
+          .map(campo)
+          .join(";");
+      }),
+    ];
+    const blob = new Blob(["\ufeff" + csv.join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `vivara-faturacao-${de}-${ate}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   async function confirmarAnular() {
     if (!anular || !motivo.trim()) return;
     await supabase
@@ -423,6 +526,9 @@ function Pagamentos({ periodo }: { periodo: Periodo }) {
       .eq("id", anular.id);
     setAnular(null);
     setMotivo("");
+    void carregar();
+    // Fatura já emitida: o programa da clínica emite a nota de crédito.
+    await emitirFaturasEmFila(atual);
     void carregar();
   }
 
@@ -436,10 +542,23 @@ function Pagamentos({ periodo }: { periodo: Periodo }) {
         <span className="text-sm text-foreground">
           {tf.total}: <strong className="tabular-nums">{euros(total)}</strong>
         </span>
-        <button type="button" className={botao} onClick={exportar} disabled={lista.length === 0}>
-          <Download className="h-3.5 w-3.5" />
-          {tf.exportarCsv}
-        </button>
+        <span className="flex flex-wrap gap-2">
+          <button type="button" className={botao} onClick={exportar} disabled={lista.length === 0}>
+            <Download className="h-3.5 w-3.5" />
+            {tf.exportarCsv}
+          </button>
+          {atual?.espaco.tipo === "clinica" && (
+            <button
+              type="button"
+              className={botao}
+              onClick={() => void exportarImportacao()}
+              disabled={lista.length === 0}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {tpf.exportarImportacao}
+            </button>
+          )}
+        </span>
       </div>
       {lista.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border bg-surface-raised px-6 py-10 text-center text-sm text-muted-foreground">
@@ -469,6 +588,16 @@ function Pagamentos({ periodo }: { periodo: Periodo }) {
                     .filter(Boolean)
                     .join(" · ")}
                 </div>
+                {atual && (
+                  <EstadoFatura
+                    espacoId={atual.espaco_id}
+                    pagamentoId={p.id}
+                    fr={docs.get(p.id)?.FR}
+                    nc={docs.get(p.id)?.NC}
+                    podeEmitir={programa !== "manual" && p.estado === "valido" && !p.fatura_ref}
+                    onAlterado={() => void carregar()}
+                  />
+                )}
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm tabular-nums text-foreground">

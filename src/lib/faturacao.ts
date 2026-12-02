@@ -15,3 +15,8 @@ export const gestaoCompleta = (
 
 // Receção: quem gere a agenda de todos (administração e administrativos).
 export const e_rececao = podeFaturar;
+
+// Código AT do motivo de isenção de IVA: o indicado no serviço (M07, M10…) ou, por omissão,
+// o do art. 9.º do CIVA (atos médicos).
+export const codigoIsencaoCliente = (texto: string | null | undefined) =>
+  (texto ?? "").match(/\bM\d{2}\b/)?.[0] ?? "M07";
