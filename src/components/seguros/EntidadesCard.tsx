@@ -5,12 +5,15 @@ import type { Tables } from "@/integrations/supabase/types";
 import { inputClass } from "@/components/portal/SimpleModal";
 import { useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
+import { PrecosEntidade } from "@/components/seguros/PrecosEntidade";
 
 type Entidade = Tables<"entidades">;
 
 // Definições (clínicas, administração): seguros e subsistemas com que a clínica trabalha.
 export function EntidadesCard() {
   const ts = useT().seguros;
+  const tr = useT().rcm;
+  const [aberta, setAberta] = useState<string | null>(null);
   const { atual } = useSessao();
   const espacoId = atual?.espaco_id;
   const [lista, setLista] = useState<Entidade[]>([]);
@@ -65,24 +68,40 @@ export function EntidadesCard() {
         ) : (
           <ul className="divide-y divide-border">
             {lista.map((e) => (
-              <li
-                key={e.id}
-                className={`flex items-center justify-between gap-3 py-2 text-sm ${e.ativo ? "" : "opacity-50"}`}
-              >
-                <span className="text-foreground">
-                  {e.nome}{" "}
-                  <span className="text-[11px] text-muted-foreground">
-                    · {ts.tipos[e.tipo]}
-                    {e.ativo ? "" : ` · ${ts.inativa}`}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void alternar(e)}
-                  className="rounded-full border border-border px-2.5 py-1 text-[11px] hover:bg-accent"
+              <li key={e.id} className="py-2">
+                <div
+                  className={`flex items-center justify-between gap-3 text-sm ${e.ativo ? "" : "opacity-50"}`}
                 >
-                  {e.ativo ? ts.desativar : ts.ativar}
-                </button>
+                  <span className="text-foreground">
+                    {e.nome}{" "}
+                    <span className="text-[11px] text-muted-foreground">
+                      · {ts.tipos[e.tipo]}
+                      {e.ativo ? "" : ` · ${ts.inativa}`}
+                    </span>
+                  </span>
+                  <span className="flex gap-1.5">
+                    {e.tipo === "acordo" && e.ativo && (
+                      <button
+                        type="button"
+                        aria-expanded={aberta === e.id}
+                        onClick={() => setAberta(aberta === e.id ? null : e.id)}
+                        className="rounded-full border border-border px-2.5 py-1 text-[11px] hover:bg-accent"
+                      >
+                        {tr.precos}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void alternar(e)}
+                      className="rounded-full border border-border px-2.5 py-1 text-[11px] hover:bg-accent"
+                    >
+                      {e.ativo ? ts.desativar : ts.ativar}
+                    </button>
+                  </span>
+                </div>
+                {aberta === e.id && espacoId && (
+                  <PrecosEntidade espacoId={espacoId} entidadeId={e.id} />
+                )}
               </li>
             ))}
           </ul>
