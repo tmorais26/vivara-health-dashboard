@@ -23,6 +23,9 @@ export default defineConfig({
       telemetry: false,
     }),
   ],
+  // O SDK da Anthropic fica fora do bundle do servidor: ao juntá-lo com o código do Sentry, o
+  // empacotador perdia as importações dos módulos do Node (child_process, crypto, stream).
+  vite: { ssr: { external: ["@anthropic-ai/sdk"] } },
   nitro: {
     preset: "vercel",
     // A configuração da Lovable passa estas opções ao Nitro tal como estão; só a tipagem é mais curta.
