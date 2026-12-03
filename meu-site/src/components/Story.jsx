@@ -10,7 +10,7 @@ const T = {
         Nascida de uma <em>frustração partilhada.</em>
       </>
     ),
-    body: "A Vivara Health não nasceu numa sala de reuniões. Nasceu da frustração partilhada entre médicos e pacientes: análises perdidas em emails, exames espalhados por pastas, wearables que ninguém olha em consulta e cada visita a começar do zero.",
+    body: "A Vivara Health não nasceu numa sala de reuniões. Nasceu da frustração partilhada entre médicos e pacientes: análises perdidas em emails, exames espalhados por pastas, wearables que ajudam, mas não contam a história toda e cada visita a começar do zero.",
     pillars: [
       {
         title: "Médicos no desenho",
@@ -34,7 +34,7 @@ const T = {
         Born from a <em>shared frustration.</em>
       </>
     ),
-    body: "Vivara Health wasn't born in a meeting room. It was born from a frustration shared by doctors and patients alike: lab results lost in emails, exams scattered across folders, wearables nobody looks at during appointments, and every visit starting from scratch.",
+    body: "Vivara Health wasn't born in a meeting room. It was born from a frustration shared by doctors and patients alike: lab results lost in emails, exams scattered across folders, wearables that help but don't tell the whole story, and every visit starting from scratch.",
     pillars: [
       {
         title: "Doctors in the design",

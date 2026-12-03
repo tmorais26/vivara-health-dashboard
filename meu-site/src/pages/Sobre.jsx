@@ -9,15 +9,15 @@ const T = {
   pt: {
     header: {
       badge: "Sobre nós",
-      title: <>Nascida de uma <em>frustração partilhada.</em></>,
-      desc: "Nasceu de um problema que médicos e pacientes viviam todos os dias.",
+      title: <>A sua saúde, <em>finalmente junta.</em></>,
+      desc: "Criámos a Vivara para que médicos e pacientes tenham tudo no mesmo sítio, e mais tranquilidade entre consultas.",
     },
     problemBadge: "O problema",
     problemTitle: <>A informação existia. <em>Só nunca estava junta.</em></>,
     pains: [
       ["01", "Análises perdidas em emails"],
       ["02", "Exames em pastas diferentes"],
-      ["03", "Wearables que ninguém vê em consulta"],
+      ["03", "Wearables que ajudam, mas não contam a história toda"],
     ],
     reset: "E cada consulta a começar do zero.",
     solution: "Por isso construímos a Vivara: um lugar seguro onde o historial se constrói entre consultas, e não só durante cada uma.",
@@ -31,7 +31,7 @@ const T = {
     process: [
       ["01", "Falámos com médicos e pacientes", "Ouvimos o que se perde entre consultas e o que gostariam de ter à mão."],
       ["02", "Desenhámos com médicos em prática", "Cada funcionalidade validada por quem está na consulta todos os dias."],
-      ["03", "Vamos testar com pacientes antes de lançar", "Pessoas comuns, no dia a dia, e não só em laboratório de testes."],
+      ["03", "Testado com pacientes", "Pessoas comuns usaram a app no seu dia a dia, e não só em laboratório de testes."],
     ],
     clearBadge: "Para ser claro",
     clearTitle: "O que a Vivara não é.",
@@ -47,15 +47,15 @@ const T = {
   en: {
     header: {
       badge: "About us",
-      title: <>Born from a <em>shared frustration.</em></>,
-      desc: "It started with a problem doctors and patients lived with every day.",
+      title: <>Your health, <em>finally in one place.</em></>,
+      desc: "We built Vivara so doctors and patients have everything in one place, and more peace of mind between appointments.",
     },
     problemBadge: "The problem",
     problemTitle: <>The information existed. <em>It was never in one place.</em></>,
     pains: [
       ["01", "Lab results lost in emails"],
       ["02", "Exams scattered across folders"],
-      ["03", "Wearables nobody looks at during visits"],
+      ["03", "Wearables that help, but don't tell the whole story"],
     ],
     reset: "And every appointment starting from scratch.",
     solution: "So we built Vivara: a safe place where the record is built between appointments, not just during each one.",
@@ -69,7 +69,7 @@ const T = {
     process: [
       ["01", "We talked to doctors and patients", "We listened to what gets lost between appointments and what they wish they had at hand."],
       ["02", "We designed with practising doctors", "Every feature validated by people who are in the consulting room every day."],
-      ["03", "We will test with patients before launch", "Ordinary people, in daily life, not just in a testing lab."],
+      ["03", "Tested with patients", "Ordinary people used the app in their daily lives, not just in a testing lab."],
     ],
     clearBadge: "To be clear",
     clearTitle: "What Vivara is not.",
