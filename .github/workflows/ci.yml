@@ -47,3 +47,34 @@ jobs:
         run: scripts/testes-sql.sh
         env:
           DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+  ambiente-de-testes:
+    name: Ambiente de testes (aplicar migrações)
+    # Depois de cada alteração ao main com os testes da base a passar, aplica as migrações novas
+    # ao projeto Supabase de testes (vivara-testes). Nunca toca em produção.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [base-de-dados]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_TESTES_DB_PASSWORD }}
+      PROJETO_TESTES: jftitxnymjdlgnmdqdqe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Confirmar acesso ao projeto de testes
+        id: acesso
+        run: |
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ]; then
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Faltam os segredos SUPABASE_ACCESS_TOKEN e SUPABASE_TESTES_DB_PASSWORD; as migrações não foram aplicadas ao ambiente de testes."
+          fi
+      - name: Aplicar migrações ao projeto de testes
+        if: steps.acesso.outputs.ok == '1'
+        run: |
+          supabase link --project-ref "$PROJETO_TESTES"
+          supabase db push --include-all
