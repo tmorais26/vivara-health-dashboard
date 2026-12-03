@@ -21,7 +21,7 @@ create table public.medicacoes (
   fim date,
   cronica boolean not null default false,
   motivo text check (length(motivo) <= 500),
-  origem text not null default 'vivara' check (origem in ('pem_spms', 'externa', 'habitual')),
+  origem text not null default 'habitual' check (origem in ('pem_spms', 'externa', 'habitual')),
   numero_receita text check (numero_receita ~ '^[0-9]{10,25}$'),
   estado text not null default 'ativa' check (estado in ('ativa', 'suspensa', 'terminada', 'erro')),
   estado_motivo text check (length(estado_motivo) <= 500),

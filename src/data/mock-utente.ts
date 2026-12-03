@@ -52,7 +52,8 @@ export type VarianteGenomica = {
 
 export type TipoTarefa = "suplemento" | "medicacao" | "analise";
 
-export type HorarioToma = "pequeno-almoço" | "almoço" | "jantar" | "ao deitar" | "em jejum" | "livre";
+export type HorarioToma =
+  "pequeno-almoço" | "almoço" | "jantar" | "ao deitar" | "em jejum" | "livre";
 
 export type TarefaPlano = {
   id: string;
@@ -167,7 +168,11 @@ export type FichaClinica = {
   suplementacao: { nome: string; posologia: string; desde?: string }[];
   antecedentesCirurgicos: { intervencao: string; ano: string; nota?: string }[];
   antecedentesFamiliares: { familiar: string; condicao: string; idadeDiagnostico?: string }[];
-  alergiasMedicamentos: { substancia: string; reacao: string; gravidade: "leve" | "moderada" | "grave" }[];
+  alergiasMedicamentos: {
+    substancia: string;
+    reacao: string;
+    gravidade: "leve" | "moderada" | "grave";
+  }[];
   habitos?: { tabaco?: string; alcool?: string; exercicio?: string; sono?: string };
   notasGerais?: string;
 };
@@ -216,20 +221,14 @@ export type Utente = {
 export type CicloMenstrual = {
   id: string;
   inicio: string; // ISO yyyy-mm-dd
-  fim?: string;   // ISO yyyy-mm-dd (opcional se ainda a decorrer)
+  fim?: string; // ISO yyyy-mm-dd (opcional se ainda a decorrer)
   notas?: string;
 };
 
 /** Registo diário associado ao ciclo: sintomas, humor, fluxo, estilo de vida. */
 export type FluxoMenstrual = "nenhum" | "leve" | "moderado" | "intenso";
 export type HumorCiclo =
-  | "calma"
-  | "alegre"
-  | "irritada"
-  | "ansiosa"
-  | "triste"
-  | "sensivel"
-  | "motivada";
+  "calma" | "alegre" | "irritada" | "ansiosa" | "triste" | "sensivel" | "motivada";
 export type SintomaCiclo =
   | "colicas"
   | "dor-cabeca"
@@ -311,12 +310,7 @@ function serieAnalise(
 }
 
 // Wearable: 1 ponto por semana ~ 78 pontos
-function serieWearable(
-  seed: number,
-  base: number,
-  amp: number,
-  trend: number,
-): Medicao[] {
+function serieWearable(seed: number, base: number, amp: number, trend: number): Medicao[] {
   const rand = seeded(seed);
   const pontos: Medicao[] = [];
   for (let semana = 78; semana >= 0; semana--) {
@@ -444,12 +438,14 @@ const marcadores: Marcador[] = [
     intervaloLab: [30, 100],
     alvoFuncional: [50, 80],
     direcaoBoa: "subir",
-    notaMedica: "Queda no inverno apesar da suplementação. Avaliar absorção e considerar 5000 UI/dia.",
+    notaMedica:
+      "Queda no inverno apesar da suplementação. Avaliar absorção e considerar 5000 UI/dia.",
     notaPartilhada: "Os teus níveis caem no inverno. Ajustámos a dose para 5000 UI/dia.",
     serie: serieAnalise(29, 38, 24, -10, 3),
     explicacaoSimples:
       "Hormona-vitamina ligada à imunidade, ossos e humor. Em Portugual baixa muito no inverno.",
-    porqueImporta: "Níveis baixos sustentados associam-se a fadiga, dor muscular e maior suscetibilidade a infeções.",
+    porqueImporta:
+      "Níveis baixos sustentados associam-se a fadiga, dor muscular e maior suscetibilidade a infeções.",
     percentilPares: 18,
     coorteDescricao: "mulheres 45–50 anos",
   },
@@ -484,7 +480,8 @@ const marcadores: Marcador[] = [
     intervaloLab: [0, 3.0],
     alvoFuncional: [0, 1.0],
     direcaoBoa: "baixar",
-    notaMedica: "Inflamação sistémica baixa-moderada. Correlacionar com sono reduzido e ganho de % gordura visceral.",
+    notaMedica:
+      "Inflamação sistémica baixa-moderada. Correlacionar com sono reduzido e ganho de % gordura visceral.",
     serie: serieAnalise(41, 1.6, 2.8, 1.0, 0.3),
     explicacaoSimples: "Mede inflamação no corpo todo. Subidas crónicas aceleram o envelhecimento.",
     percentilPares: 65,
@@ -591,7 +588,10 @@ const marcadores: Marcador[] = [
     alvoFuncional: [7.0, 8.5],
     direcaoBoa: "subir",
     notaMedica: "Redução progressiva nos últimos 6 meses. Coincide com aumento de hsCRP.",
-    serie: serieWearable(79, 7.2, 0.4, -1.0).map((m) => ({ ...m, valor: Number(m.valor.toFixed(2)) })),
+    serie: serieWearable(79, 7.2, 0.4, -1.0).map((m) => ({
+      ...m,
+      valor: Number(m.valor.toFixed(2)),
+    })),
     explicacaoSimples: "Quantas horas dormes por noite, em média.",
     porqueImporta: "É a maior alavanca de longevidade que controlas todos os dias.",
     percentilPares: 38,
@@ -605,7 +605,8 @@ const marcadores: Marcador[] = [
     intervaloLab: [25, 80],
     alvoFuncional: [50, 75],
     direcaoBoa: "subir",
-    notaMedica: "Linha de base era 55ms há 1 ano. Avaliar carga de stress e qualidade de recuperação.",
+    notaMedica:
+      "Linha de base era 55ms há 1 ano. Avaliar carga de stress e qualidade de recuperação.",
     serie: serieWearable(83, 50, 6, -8),
     explicacaoSimples:
       "A variação entre batidas. Mais alta = sistema nervoso recuperado. Mais baixa = stress acumulado.",
@@ -664,8 +665,14 @@ function evolucao(id: string) {
   const primeiro = m.serie[0].valor;
   const ultimo = m.serie[m.serie.length - 1].valor;
   const pct = Math.round(((ultimo - primeiro) / primeiro) * 100);
-  const fmt = (v: number) => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString("pt-PT");
-  return { ultimo: fmt(ultimo), primeiro: fmt(primeiro), pct: `${pct > 0 ? "+" : ""}${pct}%`, unidade: m.unidade };
+  const fmt = (v: number) =>
+    (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString("pt-PT");
+  return {
+    ultimo: fmt(ultimo),
+    primeiro: fmt(primeiro),
+    pct: `${pct > 0 ? "+" : ""}${pct}%`,
+    unidade: m.unidade,
+  };
 }
 
 const ldl = evolucao("ldl");
@@ -697,10 +704,30 @@ const alertas: Alerta[] = [
 ];
 
 const genomica: VarianteGenomica[] = [
-  { gene: "APOE", variante: "ε3/ε4", impacto: "Risco aumentado cardiovascular e neurodegenerativo", relevancia: "alta" },
-  { gene: "MTHFR", variante: "C677T heterozigótica", impacto: "Metabolismo do folato reduzido", relevancia: "media" },
-  { gene: "FTO", variante: "AA", impacto: "Predisposição a ganho de massa gorda", relevancia: "media" },
-  { gene: "CYP1A2", variante: "*1F/*1F", impacto: "Metabolizadora rápida de cafeína", relevancia: "baixa" },
+  {
+    gene: "APOE",
+    variante: "ε3/ε4",
+    impacto: "Risco aumentado cardiovascular e neurodegenerativo",
+    relevancia: "alta",
+  },
+  {
+    gene: "MTHFR",
+    variante: "C677T heterozigótica",
+    impacto: "Metabolismo do folato reduzido",
+    relevancia: "media",
+  },
+  {
+    gene: "FTO",
+    variante: "AA",
+    impacto: "Predisposição a ganho de massa gorda",
+    relevancia: "media",
+  },
+  {
+    gene: "CYP1A2",
+    variante: "*1F/*1F",
+    impacto: "Metabolizadora rápida de cafeína",
+    relevancia: "baixa",
+  },
 ];
 
 const plano_tarefas: TarefaPlano[] = [
@@ -785,8 +812,7 @@ export const utente: Utente = {
       papel: "Médica de longevidade",
       iniciais: "SC",
       especialidade: "Medicina interna · Medicina de longevidade",
-      bio:
-        "Acompanha doentes adultos numa abordagem longitudinal: marcadores metabólicos, composição corporal, sono e sinais inflamatórios. Foco em decisões clínicas explicadas em linguagem simples.",
+      bio: "Acompanha doentes adultos numa abordagem longitudinal: marcadores metabólicos, composição corporal, sono e sinais inflamatórios. Foco em decisões clínicas explicadas em linguagem simples.",
       formacao: [
         "Faculdade de Medicina da Universidade de Lisboa",
         "Internato de Medicina Interna · Hospital de Santa Maria",
@@ -813,7 +839,8 @@ export const utente: Utente = {
         {
           id: "m2",
           autor: "utente",
-          texto: "Obrigada Dra. Tomei a primeira hoje ao pequeno-almoço. Algum efeito que deva esperar?",
+          texto:
+            "Obrigada Dra. Tomei a primeira hoje ao pequeno-almoço. Algum efeito que deva esperar?",
           enviadaEm: "2026-04-27T11:02:00",
           lida: true,
         },
@@ -843,8 +870,7 @@ export const utente: Utente = {
       papel: "Nutricionista",
       iniciais: "IC",
       especialidade: "Nutrição clínica · Saúde metabólica",
-      bio:
-        "Constrói planos alimentares realistas a partir das tuas análises e rotina. Trabalha em conjunto com a Dra. Sofia para apoiar marcadores como LDL, glicose e composição corporal.",
+      bio: "Constrói planos alimentares realistas a partir das tuas análises e rotina. Trabalha em conjunto com a Dra. Sofia para apoiar marcadores como LDL, glicose e composição corporal.",
       formacao: [
         "Licenciatura em Ciências da Nutrição · Universidade do Porto",
         "Mestrado em Nutrição Clínica · NOVA Medical School",
@@ -862,8 +888,7 @@ export const utente: Utente = {
         {
           id: "n1",
           autor: "medica",
-          texto:
-            "Enviei-te o plano alimentar de Maio. Foco em fibras solúveis para apoiar o LDL.",
+          texto: "Enviei-te o plano alimentar de Maio. Foco em fibras solúveis para apoiar o LDL.",
           enviadaEm: "2026-04-26T10:00:00",
           lida: false,
           marcadorId: "ldl",
@@ -1011,8 +1036,7 @@ export const utente: Utente = {
       tipo: "lembrete",
       severidade: "atencao",
       titulo: "Receita Metformina termina em 18 dias",
-      detalhe:
-        "Renovação automática agendada. A Dra. Sofia recebe pedido na próxima sessão.",
+      detalhe: "Renovação automática agendada. A Dra. Sofia recebe pedido na próxima sessão.",
       quando: "2026-04-30T08:00:00",
       lida: true,
       cta: "Ver detalhes",
@@ -1066,8 +1090,16 @@ export const utente: Utente = {
       "Défice crónico de vitamina D",
     ],
     medicacaoHabitual: [
-      { nome: "Levotiroxina 50 mcg", posologia: "1 cp em jejum, 30 min antes do pequeno-almoço", desde: "2019-05" },
-      { nome: "Sumatriptano 50 mg", posologia: "SOS em crise de enxaqueca, máx. 2/mês", desde: "2021-02" },
+      {
+        nome: "Levotiroxina 50 mcg",
+        posologia: "1 cp em jejum, 30 min antes do pequeno-almoço",
+        desde: "2019-05",
+      },
+      {
+        nome: "Sumatriptano 50 mg",
+        posologia: "SOS em crise de enxaqueca, máx. 2/mês",
+        desde: "2021-02",
+      },
     ],
     suplementacao: [
       { nome: "Vitamina D3 5000 UI", posologia: "1 cápsula ao pequeno-almoço", desde: "2026-04" },
@@ -1077,7 +1109,11 @@ export const utente: Utente = {
     ],
     antecedentesCirurgicos: [
       { intervencao: "Apendicectomia", ano: "2002", nota: "Sem complicações" },
-      { intervencao: "Cesariana eletiva", ano: "2014", nota: "Gravidez de termo, recém-nascido saudável" },
+      {
+        intervencao: "Cesariana eletiva",
+        ano: "2014",
+        nota: "Gravidez de termo, recém-nascido saudável",
+      },
     ],
     antecedentesFamiliares: [
       { familiar: "Pai", condicao: "Enfarte agudo do miocárdio", idadeDiagnostico: "58" },
@@ -1121,7 +1157,8 @@ export const utente: Utente = {
       data: "2025-06-18",
       autor: "Dra. Sofia Cardoso",
       tipo: "seguimento",
-      subjetivo: "Refere melhoria da energia. Sono ainda inconsistente, deita-se tarde 2–3x/semana.",
+      subjetivo:
+        "Refere melhoria da energia. Sono ainda inconsistente, deita-se tarde 2–3x/semana.",
       objetivo: "Composição corporal estável. Massa muscular +0.8 kg desde basal.",
       avaliacao: "Boa resposta à intervenção nutricional e força. ApoB ainda acima do alvo.",
       plano:
@@ -1235,7 +1272,20 @@ export function formatarValor(m: Marcador): string {
 
 export function formatarData(iso: string): string {
   // Determinístico (evita mismatches SSR/cliente por timezone/locale)
-  const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const meses = [
+    "jan",
+    "fev",
+    "mar",
+    "abr",
+    "mai",
+    "jun",
+    "jul",
+    "ago",
+    "set",
+    "out",
+    "nov",
+    "dez",
+  ];
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
   const [, y, mo, d] = m;
@@ -1243,7 +1293,20 @@ export function formatarData(iso: string): string {
 }
 
 export function formatarDataCurta(iso: string): string {
-  const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const meses = [
+    "jan",
+    "fev",
+    "mar",
+    "abr",
+    "mai",
+    "jun",
+    "jul",
+    "ago",
+    "set",
+    "out",
+    "nov",
+    "dez",
+  ];
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
   const [, , mo, d] = m;

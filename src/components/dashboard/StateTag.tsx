@@ -14,11 +14,7 @@ const styles: Record<Estado, string> = {
 
 export function StateDot({ estado }: { estado: Estado }) {
   const color =
-    estado === "ok"
-      ? "bg-state-ok"
-      : estado === "atencao"
-        ? "bg-state-warn"
-        : "bg-state-alert";
+    estado === "ok" ? "bg-state-ok" : estado === "atencao" ? "bg-state-warn" : "bg-state-alert";
   return <span className={`inline-block h-1.5 w-1.5 rounded-full ${color}`} />;
 }
 

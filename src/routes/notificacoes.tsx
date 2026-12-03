@@ -93,16 +93,17 @@ function NotificacoesPage() {
     else if (n.tipo === "membro") navigate({ to: "/" });
     else if (n.utente_id) {
       const separador =
-        n.tipo === "pagamento_online" ? "conta" :
-        n.tipo === "medicacao_fim"
-          ? "medicacao"
-          : n.tipo === "exame_atrasado" || n.tipo === "analise" || n.tipo === "exame"
-            ? "analises"
-            : n.tipo === "partilha"
-              ? (n.detalhe as { registo?: string } | null)?.registo === "observacao"
-                ? "observacoes"
-                : "outros"
-              : undefined;
+        n.tipo === "pagamento_online"
+          ? "conta"
+          : n.tipo === "medicacao_fim"
+            ? "medicacao"
+            : n.tipo === "exame_atrasado" || n.tipo === "analise" || n.tipo === "exame"
+              ? "analises"
+              : n.tipo === "partilha"
+                ? (n.detalhe as { registo?: string } | null)?.registo === "observacao"
+                  ? "observacoes"
+                  : "outros"
+                : undefined;
       navigate({
         to: "/utentes/$utenteId",
         params: { utenteId: n.utente_id },

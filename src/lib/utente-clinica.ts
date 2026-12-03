@@ -19,7 +19,9 @@ export function useClinicaUtente(utenteId: string): ClinicaUtente | undefined {
 
 export function useClinicasConhecidas(): string[] {
   const todas = store.use();
-  return [...new Set(Object.values(todas).flatMap((c) => c.historico.map((h) => h.clinica)))].sort();
+  return [
+    ...new Set(Object.values(todas).flatMap((c) => c.historico.map((h) => h.clinica))),
+  ].sort();
 }
 
 export function definirClinica(utenteId: string, clinica: string) {
@@ -32,7 +34,9 @@ export function definirClinica(utenteId: string, clinica: string) {
       ...todas,
       [utenteId]: {
         atual: nome,
-        historico: nome ? [...historico, { clinica: nome, desde: new Date().toISOString().slice(0, 10) }] : historico,
+        historico: nome
+          ? [...historico, { clinica: nome, desde: new Date().toISOString().slice(0, 10) }]
+          : historico,
       },
     };
   });

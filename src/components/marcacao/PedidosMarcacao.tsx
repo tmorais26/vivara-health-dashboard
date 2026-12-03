@@ -68,7 +68,12 @@ export function PedidosMarcacao({
             <div className="min-w-0 text-sm">
               <div className="text-foreground">
                 {p.nome}
-                {p.telefone ? <> · <span className="tabular">{p.telefone}</span></> : null}
+                {p.telefone ? (
+                  <>
+                    {" "}
+                    · <span className="tabular">{p.telefone}</span>
+                  </>
+                ) : null}
                 {p.email ? <span className="text-muted-foreground"> · {p.email}</span> : null}
               </div>
               <div className="text-[11px] text-muted-foreground">

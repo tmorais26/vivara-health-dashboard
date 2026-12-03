@@ -56,7 +56,6 @@ export function PatientHeader({
   const t = useT();
   const [previewOpen, setPreviewOpen] = useState(false);
 
-
   const foraDoAlvo = utente.marcadores.filter((m) => calcularEstado(m) !== "ok").length;
 
   const iniciais = utente.nome
@@ -70,7 +69,10 @@ export function PatientHeader({
       {/* Top bar com breadcrumb */}
       <div className="flex items-center justify-between border-b border-border px-8 py-3">
         <div className="flex items-center gap-6">
-          <nav className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-label="Breadcrumb">
+          <nav
+            className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            aria-label="Breadcrumb"
+          >
             <Link to="/" className="inline-flex items-center gap-1 hover:text-foreground">
               <ArrowLeft className="h-3.5 w-3.5" />
               Utentes
@@ -125,7 +127,10 @@ export function PatientHeader({
                   })()}
                 </span>
                 <span>·</span>
-                <a href="mailto:maria@example.pt" className="inline-flex items-center gap-1 hover:text-foreground">
+                <a
+                  href="mailto:maria@example.pt"
+                  className="inline-flex items-center gap-1 hover:text-foreground"
+                >
                   <Phone className="h-3 w-3" />
                   +351 91 000 0000
                 </a>
@@ -244,9 +249,21 @@ export function PatientHeader({
               </span>
             </div>
             <ul className="divide-y divide-border text-[12px]">
-              <AuditRow when="Hoje · 09:14" who="Dra. Sofia Cardoso" what="Visualizou marcadores · Análises" />
-              <AuditRow when="Ontem · 18:22" who="Dra. Sofia Cardoso" what="Editou nota interna · LDL-C" />
-              <AuditRow when="27 abr · 10:05" who="Inês Carvalho (Nutrição)" what="Visualizou plano + composição" />
+              <AuditRow
+                when="Hoje · 09:14"
+                who="Dra. Sofia Cardoso"
+                what="Visualizou marcadores · Análises"
+              />
+              <AuditRow
+                when="Ontem · 18:22"
+                who="Dra. Sofia Cardoso"
+                what="Editou nota interna · LDL-C"
+              />
+              <AuditRow
+                when="27 abr · 10:05"
+                who="Inês Carvalho (Nutrição)"
+                what="Visualizou plano + composição"
+              />
               <AuditRow when="22 abr · 11:14" who="Sistema" what="Carregou análise PDF (Synlab)" />
             </ul>
           </div>
@@ -256,13 +273,13 @@ export function PatientHeader({
         {utente.alertas.length > 0 && (
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-muted-foreground">
-              {utente.alertas.length} alertas clínicos · {foraDoAlvo} fora do alvo (todas as categorias)
+              {utente.alertas.length} alertas clínicos · {foraDoAlvo} fora do alvo (todas as
+              categorias)
               <InfoHint title="Alertas clínicos vs. fora do alvo">
                 <p>{ALERTA_VS_ALVO_EXPLICACAO}</p>
                 <p className="text-muted-foreground">
-                  Em prática: nem tudo o que está fora do alvo gera alerta —
-                  apenas os marcadores com tendência ou magnitude clinicamente
-                  relevante surgem como alerta para ação.
+                  Em prática: nem tudo o que está fora do alvo gera alerta — apenas os marcadores
+                  com tendência ou magnitude clinicamente relevante surgem como alerta para ação.
                 </p>
               </InfoHint>
             </span>
@@ -297,7 +314,15 @@ export function PatientHeader({
   );
 }
 
-function ExportItem({ label, hint, onClick }: { label: string; hint: string; onClick: () => void }) {
+function ExportItem({
+  label,
+  hint,
+  onClick,
+}: {
+  label: string;
+  hint: string;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"

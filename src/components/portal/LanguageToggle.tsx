@@ -12,7 +12,11 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
       type="button"
       onClick={() => setIdioma(proximo)}
       aria-label={idioma === "pt" ? "Mudar para inglês" : "Switch to Portuguese"}
-      title={idioma === "pt" ? "Idioma: Português — mudar para inglês" : "Language: English — switch to Portuguese"}
+      title={
+        idioma === "pt"
+          ? "Idioma: Português — mudar para inglês"
+          : "Language: English — switch to Portuguese"
+      }
       className={`inline-flex items-center overflow-hidden rounded-full border border-border text-[10px] font-medium ${className}`}
     >
       <span

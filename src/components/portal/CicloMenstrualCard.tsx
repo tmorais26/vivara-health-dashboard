@@ -68,14 +68,10 @@ function calcularPrevisao(ciclos: CicloMenstrual[]): Previsao | null {
   for (let i = 0; i < ord.length - 1; i++) {
     gaps.push(diasEntre(ord[i + 1].inicio, ord[i].inicio));
   }
-  const cicloMedio = gaps.length
-    ? Math.round(gaps.reduce((s, v) => s + v, 0) / gaps.length)
-    : 28;
+  const cicloMedio = gaps.length ? Math.round(gaps.reduce((s, v) => s + v, 0) / gaps.length) : 28;
 
   // Duração média do período
-  const duracoes = ord
-    .filter((c) => c.fim)
-    .map((c) => diasEntre(c.inicio, c.fim!) + 1);
+  const duracoes = ord.filter((c) => c.fim).map((c) => diasEntre(c.inicio, c.fim!) + 1);
   const duracaoMedia = duracoes.length
     ? Math.round(duracoes.reduce((s, v) => s + v, 0) / duracoes.length)
     : 5;
@@ -91,8 +87,7 @@ function calcularPrevisao(ciclos: CicloMenstrual[]): Previsao | null {
   const ultimo = ord[0];
   const emMenstruacao = ultimo.fim
     ? HOJE_ISO >= ultimo.inicio && HOJE_ISO <= ultimo.fim
-    : HOJE_ISO >= ultimo.inicio &&
-      diasEntre(ultimo.inicio, HOJE_ISO) <= duracaoMedia;
+    : HOJE_ISO >= ultimo.inicio && diasEntre(ultimo.inicio, HOJE_ISO) <= duracaoMedia;
   const emJanelaFertil = HOJE_ISO >= janelaFertilInicio && HOJE_ISO <= janelaFertilFim;
 
   return {
@@ -123,16 +118,17 @@ export function CicloMenstrualCard({
 }) {
   const [open, setOpen] = useState(false);
   const previsao = useMemo(() => calcularPrevisao(ciclos), [ciclos]);
-  const registoHoje = useMemo(
-    () => registos.find((r) => r.data === HOJE_ISO),
-    [registos],
-  );
+  const registoHoje = useMemo(() => registos.find((r) => r.data === HOJE_ISO), [registos]);
 
   const status = previsao?.emMenstruacao
     ? { label: "Menstruação", tone: "bg-state-alert/15 text-state-alert", dot: "bg-state-alert" }
     : previsao?.emJanelaFertil
       ? { label: "Janela fértil", tone: "bg-primary/15 text-primary", dot: "bg-primary" }
-      : { label: `Dia ${previsao?.diaCiclo ?? 0} do ciclo`, tone: "bg-accent text-foreground/80", dot: "bg-foreground/40" };
+      : {
+          label: `Dia ${previsao?.diaCiclo ?? 0} do ciclo`,
+          tone: "bg-accent text-foreground/80",
+          dot: "bg-foreground/40",
+        };
 
   return (
     <section>
@@ -153,7 +149,9 @@ export function CicloMenstrualCard({
         className="block w-full rounded-2xl border border-border bg-surface-raised p-3.5 text-left transition-colors hover:bg-accent/30"
       >
         <div className="flex items-center gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${status.tone}`}>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${status.tone}`}
+          >
             <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
             {status.label}
           </span>
@@ -188,7 +186,8 @@ export function CicloMenstrualCard({
                 Dias férteis
               </div>
               <div className="font-serif tabular mt-0.5 text-[15px] leading-tight text-foreground">
-                {formatarDataCurta(previsao.janelaFertilInicio)} – {formatarDataCurta(previsao.janelaFertilFim)}
+                {formatarDataCurta(previsao.janelaFertilInicio)} –{" "}
+                {formatarDataCurta(previsao.janelaFertilFim)}
               </div>
               <div className="text-[10px] text-muted-foreground">
                 ovulação · {formatarDataCurta(previsao.ovulacao)}
@@ -257,10 +256,7 @@ function CicloDrawer({
   registos?: RegistoCicloDia[];
   onRegistosChange?: (next: RegistoCicloDia[]) => void;
 }) {
-  const ord = useMemo(
-    () => [...ciclos].sort((a, b) => (a.inicio < b.inicio ? 1 : -1)),
-    [ciclos],
-  );
+  const ord = useMemo(() => [...ciclos].sort((a, b) => (a.inicio < b.inicio ? 1 : -1)), [ciclos]);
   const ultimo = ord[0];
 
   const [novoInicio, setNovoInicio] = useState<string>(HOJE_ISO);
@@ -293,9 +289,7 @@ function CicloDrawer({
   function registarFim() {
     if (!ultimo || !fimEdit) return;
     if (fimEdit < ultimo.inicio) return;
-    onChange(
-      ciclos.map((c) => (c.id === ultimo.id ? { ...c, fim: fimEdit } : c)),
-    );
+    onChange(ciclos.map((c) => (c.id === ultimo.id ? { ...c, fim: fimEdit } : c)));
   }
 
   function remover(id: string) {
@@ -373,7 +367,8 @@ function CicloDrawer({
               <div>
                 <div className="text-[10px] text-muted-foreground">Janela fértil</div>
                 <div className="font-serif tabular text-[14px] text-foreground">
-                  {formatarDataCurta(previsao.janelaFertilInicio)} – {formatarDataCurta(previsao.janelaFertilFim)}
+                  {formatarDataCurta(previsao.janelaFertilInicio)} –{" "}
+                  {formatarDataCurta(previsao.janelaFertilFim)}
                 </div>
               </div>
               <div>
@@ -390,7 +385,8 @@ function CicloDrawer({
               </div>
             </div>
             <p className="mt-2 text-[10.5px] leading-snug text-muted-foreground">
-              Estimativa baseada nos últimos {ciclos.length} ciclos. Não substitui aconselhamento médico.
+              Estimativa baseada nos últimos {ciclos.length} ciclos. Não substitui aconselhamento
+              médico.
             </p>
           </div>
         )}
@@ -561,9 +557,7 @@ function Chip({
       type="button"
       onClick={onClick}
       className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-        active
-          ? activeCls
-          : "border-border bg-background text-foreground/70 hover:bg-accent"
+        active ? activeCls : "border-border bg-background text-foreground/70 hover:bg-accent"
       }`}
     >
       {children}
@@ -600,9 +594,7 @@ function RegistoDiarioSection({
               key={o.value}
               active={registo.fluxo === o.value}
               tone="alert"
-              onClick={() =>
-                onPatch({ fluxo: registo.fluxo === o.value ? undefined : o.value })
-              }
+              onClick={() => onPatch({ fluxo: registo.fluxo === o.value ? undefined : o.value })}
             >
               {o.label}
             </Chip>
@@ -622,10 +614,7 @@ function RegistoDiarioSection({
               active={registo.energia === n}
               onClick={() =>
                 onPatch({
-                  energia:
-                    registo.energia === n
-                      ? undefined
-                      : (n as RegistoCicloDia["energia"]),
+                  energia: registo.energia === n ? undefined : (n as RegistoCicloDia["energia"]),
                 })
               }
             >
@@ -666,9 +655,7 @@ function RegistoDiarioSection({
               key={o.value}
               active={registo.sintomas.includes(o.value)}
               tone="alert"
-              onClick={() =>
-                onPatch({ sintomas: toggleArr(registo.sintomas, o.value) })
-              }
+              onClick={() => onPatch({ sintomas: toggleArr(registo.sintomas, o.value) })}
             >
               {o.label}
             </Chip>
@@ -686,9 +673,7 @@ function RegistoDiarioSection({
             <Chip
               key={o.value}
               active={registo.estiloVida.includes(o.value)}
-              onClick={() =>
-                onPatch({ estiloVida: toggleArr(registo.estiloVida, o.value) })
-              }
+              onClick={() => onPatch({ estiloVida: toggleArr(registo.estiloVida, o.value) })}
             >
               {o.label}
             </Chip>
@@ -702,20 +687,18 @@ function RegistoDiarioSection({
           Relações sexuais hoje
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {([
-            { value: "protegida", label: "Protegida" },
-            { value: "desprotegida", label: "Desprotegida" },
-            { value: "sem-registo", label: "Sem registo" },
-          ] as { value: RelacaoSexual; label: string }[]).map((o) => (
+          {(
+            [
+              { value: "protegida", label: "Protegida" },
+              { value: "desprotegida", label: "Desprotegida" },
+              { value: "sem-registo", label: "Sem registo" },
+            ] as { value: RelacaoSexual; label: string }[]
+          ).map((o) => (
             <Chip
               key={o.value}
               active={registo.relacao === o.value}
               tone={
-                o.value === "desprotegida"
-                  ? "alert"
-                  : o.value === "protegida"
-                    ? "ok"
-                    : "default"
+                o.value === "desprotegida" ? "alert" : o.value === "protegida" ? "ok" : "default"
               }
               onClick={() =>
                 onPatch({

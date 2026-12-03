@@ -29,7 +29,6 @@ const FONTES: Record<Fonte, string> = {
   manual: "registo manual",
 };
 
-
 export function LongitudinalChart({ marcador }: { marcador: Marcador }) {
   const [range, setRange] = useState<RangeId>("tudo");
   const estado = calcularEstado(marcador);
@@ -93,12 +92,7 @@ export function LongitudinalChart({ marcador }: { marcador: Marcador }) {
           <LineChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
             <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
             {/* intervalo laboratorial — banda muito subtil */}
-            <ReferenceArea
-              y1={labMin}
-              y2={labMax}
-              fill="var(--muted)"
-              fillOpacity={0.5}
-            />
+            <ReferenceArea y1={labMin} y2={labMax} fill="var(--muted)" fillOpacity={0.5} />
             {/* alvo funcional — banda da médica */}
             <ReferenceArea
               y1={alvoMin}
@@ -145,14 +139,15 @@ export function LongitudinalChart({ marcador }: { marcador: Marcador }) {
                     ? "Lab Synlab"
                     : p.fonte === "wearable"
                       ? "Wearable"
-                      : p.fonte ?? "—";
+                      : (p.fonte ?? "—");
                 return (
                   <div className="rounded-xl border border-border bg-surface-raised p-3 text-xs shadow-lg">
                     <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground">
                       {marcador.nomeCurto}
                     </div>
                     <div className="tabular mt-1 text-base font-semibold text-foreground">
-                      {p.valor} <span className="text-[11px] text-muted-foreground">{marcador.unidade}</span>
+                      {p.valor}{" "}
+                      <span className="text-[11px] text-muted-foreground">{marcador.unidade}</span>
                     </div>
                     <div className="tabular mt-1 text-[11px] text-muted-foreground">
                       {formatarData(p.data)}

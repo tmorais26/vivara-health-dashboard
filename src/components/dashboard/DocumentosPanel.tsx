@@ -153,8 +153,8 @@ export function DocumentosPanel({ utente }: { utente: Utente }) {
               Carregar para {utente.nome.split(" ")[0]}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              PDFs de análises, relatórios, imagens, consentimentos. Análises em PDF são
-              processadas com extracção de marcadores para revisão.
+              PDFs de análises, relatórios, imagens, consentimentos. Análises em PDF são processadas
+              com extracção de marcadores para revisão.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -209,9 +209,7 @@ export function DocumentosPanel({ utente }: { utente: Utente }) {
           className="mt-5 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background px-6 py-8 text-center"
         >
           <Upload className="h-5 w-5 text-muted-foreground" />
-          <div className="text-sm text-foreground">
-            Arraste ficheiros para aqui
-          </div>
+          <div className="text-sm text-foreground">Arraste ficheiros para aqui</div>
           <div className="text-[11px] text-muted-foreground">
             PDF, JPG, PNG, HEIC, CSV, XLSX · até 25 MB cada
           </div>
@@ -257,9 +255,7 @@ export function DocumentosPanel({ utente }: { utente: Utente }) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-2">
-                <span className="truncate text-sm font-medium text-foreground">
-                  {d.nome}
-                </span>
+                <span className="truncate text-sm font-medium text-foreground">{d.nome}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${tipoTone[d.tipo]}`}
                 >

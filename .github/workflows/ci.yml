@@ -1,0 +1,49 @@
+# Verificações automáticas em cada pull request e em cada alteração ao main.
+# 1) Aplicação: tipos, regras do código (lint) e build.
+# 2) Base de dados: recria a base do zero com todas as migrações e corre os testes de
+#    supabase/tests (permissões, pagamentos, faturação, seguros…). Não toca em produção.
+name: Verificações
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aplicacao:
+    name: Aplicação (tipos, lint, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos (TypeScript)
+        run: npx tsc --noEmit -p .
+      - name: Regras do código e formatação
+        run: npx eslint src
+      - name: Build
+        run: npm run build
+
+  base-de-dados:
+    name: Base de dados (migrações e testes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Recriar a base com todas as migrações
+        run: supabase db start
+      - name: Testes da base de dados
+        run: scripts/testes-sql.sh
+        env:
+          DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres

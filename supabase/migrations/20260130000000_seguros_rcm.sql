@@ -285,12 +285,12 @@ begin
       coalesce(sum(p.parte) filter (where p.estado_entidade in ('enviada', 'paga', 'recusada')), 0) as faturado,
       coalesce(sum(case when p.estado_entidade = 'paga' then greatest(p.recebido, p.parte) else p.recebido end), 0) as recebido,
       coalesce(sum(greatest(p.parte - p.recebido, 0)) filter (where p.estado_entidade = 'enviada'), 0) as pendente,
-      count(*) filter (where p.estado_entidade in ('enviada', 'paga', 'recusada')) as n_faturadas,
-      count(*) filter (where p.estado_entidade = 'recusada') as n_recusadas,
+      count(p.id) filter (where p.estado_entidade in ('enviada', 'paga', 'recusada')) as n_faturadas,
+      count(p.id) filter (where p.estado_entidade = 'recusada') as n_recusadas,
       coalesce(sum(p.parte) filter (where p.estado_entidade = 'recusada'), 0) as recusado,
       round(avg(extract(epoch from (p.paga_em - p.enviada_em)) / 86400)
         filter (where p.paga_em is not null and p.enviada_em is not null and p.estado_entidade = 'paga'))::int as prazo_medio_dias,
-      count(*) filter (where p.recebido > 0 and p.recebido < p.parte and p.estado_entidade = 'enviada') as n_divergencias
+      count(p.id) filter (where p.recebido > 0 and p.recebido < p.parte and p.estado_entidade = 'enviada') as n_divergencias
     from public.entidades e
     left join periodo p on p.entidade_id = e.id
     where e.espaco_id = p_espaco and e.tipo = 'acordo'

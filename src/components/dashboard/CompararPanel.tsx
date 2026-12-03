@@ -61,8 +61,8 @@ export function CompararPanel({ utente }: { utente: Utente }) {
       <div>
         <h2 className="font-serif text-2xl text-foreground">Comparar marcadores</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Sobrepõe até 3 marcadores no mesmo eixo temporal. Útil para correlação clínica
-          (ex.: LDL + hsCRP, TSH + T4L).
+          Sobrepõe até 3 marcadores no mesmo eixo temporal. Útil para correlação clínica (ex.: LDL +
+          hsCRP, TSH + T4L).
         </p>
       </div>
 

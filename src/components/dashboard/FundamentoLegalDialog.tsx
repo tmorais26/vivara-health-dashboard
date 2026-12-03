@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { ModalActions, PrimaryButton, SecondaryButton, SimpleModal } from "@/components/portal/SimpleModal";
+import {
+  ModalActions,
+  PrimaryButton,
+  SecondaryButton,
+  SimpleModal,
+} from "@/components/portal/SimpleModal";
 import { useT } from "@/lib/i18n";
 import { registarFundamentoUtente } from "@/lib/consent.functions";
 
