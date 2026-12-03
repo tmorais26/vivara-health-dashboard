@@ -408,7 +408,7 @@ function BioAgeCard({ whoop }: { whoop: WhoopStatus | null }) {
                   {L(`Faltam ${missingList.length} marcadores para calcular`, `${missingList.length} markers missing to calculate`)}
                 </div>
                 <div className="rv-bioage-pending-text">
-                  {fromUploads
+                  {uploads.length > 0
                     ? L("Calculada só com as suas análises carregadas, sem valores de demonstração.","Calculated only from your uploaded labs, with no demo values.")
                     : L("A idade biológica precisa de uma análise ao sangue com estes marcadores.","Biological age needs a blood panel with these markers.")}
                 </div>
@@ -931,7 +931,7 @@ function HomeScreenV2() {
           <div className="rv-diary-prompt" onClick={() => go("diary")}>
             <div className="rv-diary-prompt-text">
               <div className="rv-diary-prompt-title">{t("home.diaryTitle")}</div>
-              <div className="rv-diary-prompt-sub">{t("home.diarySub")}</div>
+              <div className="rv-diary-prompt-sub">{isReal ? L("Registe humor, energia e sintomas.","Log mood, energy and symptoms.") : t("home.diarySub")}</div>
             </div>
             <div className="rv-diary-prompt-faces">
               <span>😔</span><span>😐</span><span>🙂</span><span style={{opacity: 1}}>😊</span><span>🤩</span>
