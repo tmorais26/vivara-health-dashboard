@@ -2124,3 +2124,10 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-pay-banner-count{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:999px;background:#e0b341;color:#0b0d0f;font-weight:700;font-size:13px;}
 .rv-share-btn{display:inline-flex;align-items:center;gap:6px;}
 .rv-share-btn[data-ready]{border-color:var(--lime);}
+
+/* ─── Mensagens reais ─── */
+.rv-chat-new{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--alert);margin-left:8px;vertical-align:middle;}
+.rv-chat-pending{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px 0;}
+.rv-chat-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 4px 4px 10px;border-radius:999px;background:var(--bg-elev-2);border:1px solid var(--line-strong);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rv-chat-chip button{appearance:none;border:none;background:var(--bg-elev-3);color:var(--fg);width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;}
+.rv-chat-pending .rv-field-error{flex-basis:100%;margin:0;}

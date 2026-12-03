@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, useContext, createContext, useRef, useCallback, useEffect, type ReactNode } from "react";
+import { useState, useContext, createContext, useRef, useCallback, useEffect, Fragment, type ReactNode } from "react";
 import { whoopAuthUrl, whoopExchange, whoopStatus, whoopDisconnect, type WhoopStatus } from "@/lib/whoop.server";
 import { translate, LANG_STORAGE_KEY, type Lang } from "@/lib/app-v2-i18n";
 import type { ExtractedDoc, ParsedValue } from "@/lib/lab-parse";
@@ -31,6 +31,11 @@ import { gerarOrientacaoNutricional, getOrientacoesNutricionais, pedirValidacaoN
 import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type MarkerReading, type NutritionProfile } from "@/lib/nutrition.rules";
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
 import { clearDeviceHealthData } from "@/lib/device-data";
+import { minhasConversas, lerMensagens, enviarMensagem, carregarAnexo, abrirAnexo, ouvirMensagens } from "@/lib/mensagens.api";
+import {
+  mergeMensagem, validarAnexo, temNovas, fmtTamanho, ANEXO_TIPOS, ANEXOS_MAX, TEXTO_MAX,
+  type Conversa, type Mensagem, type Anexo, type EstadoConversa,
+} from "@/lib/mensagens";
 import { getMinhaClinica, descarregarDocumentoClinico, guardarMeusDados } from "@/lib/clinic.functions";
 import {
   demoClinica, validateMeusDados, DOC_TIPO_LABEL, DEMO_DOC_BODY,
@@ -623,10 +628,12 @@ const PATIENT_FIRST_NAME = "Maria";
 function TabBar({ active }: { active: string }) {
   const { go } = useNav();
   const { t } = useLang();
+  const chatPorLer = useChatPorLer();
+  const { mode: accMode } = useAccount();
   const tabs = [
     { id: "home",     label: t("tab.home"),     icon: Icon.home },
     { id: "data",     label: t("tab.data"),     icon: Icon.data },
-    { id: "messages", label: t("tab.messages"), icon: Icon.chat, badge: 2, badgeTone: "alert" as const },
+    { id: "messages", label: t("tab.messages"), icon: Icon.chat, badge: accMode === "real" ? (chatPorLer ?? 0) : 2, badgeTone: "alert" as const },
     { id: "profile",  label: t("tab.profile"),  icon: Icon.profile },
   ];
   return (
@@ -2967,7 +2974,260 @@ function AvisosScreen() {
 }
 
 // ─── Mensagens ───────────────────────────────────────
+// ─── Mensagens reais com a clínica (contas reais) ────
+// A conversa vive no portal (chat_mensagens). A clínica ativa ou fecha a
+// conversa; o utente lê e escreve só na conversa da sua ficha.
+const CHAT_VISTO_KEY = "rv-chat-visto-v1";
+function lerVistos(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(CHAT_VISTO_KEY) || "{}") as Record<string, string>; } catch { return {}; }
+}
+function marcarVisto(utenteId: string, iso: string) {
+  try { const v = lerVistos(); if (!v[utenteId] || v[utenteId] < iso) { v[utenteId] = iso; localStorage.setItem(CHAT_VISTO_KEY, JSON.stringify(v)); } } catch { /* modo privado */ }
+}
+
+// Cache curta para o contador do separador (o TabBar aparece em quase todos os ecrãs).
+let conversasCache: { at: number; list: Conversa[] } | null = null;
+async function conversasComCache(force = false): Promise<Conversa[]> {
+  if (!force && conversasCache && Date.now() - conversasCache.at < 60_000) return conversasCache.list;
+  const list = await minhasConversas();
+  conversasCache = { at: Date.now(), list };
+  return list;
+}
+
+/** Número de conversas com mensagens da clínica por ver (só contas reais). */
+function useChatPorLer(): number | null {
+  const { mode } = useAccount();
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    if (mode !== "real") return;
+    let alive = true;
+    conversasComCache().then((cs) => { if (alive) { const v = lerVistos(); setN(cs.filter((c) => temNovas(c, v[c.utenteId] ?? null)).length); } }).catch(() => {});
+    return () => { alive = false; };
+  }, [mode]);
+  return mode === "real" ? n : null;
+}
+
+const chatErro = (e: unknown, L: (pt: string, en: string) => string) => {
+  const m = e instanceof Error ? e.message : "";
+  if (/indispon/i.test(m)) return L("A clínica fechou esta conversa. Já não é possível enviar mensagens.", "The clinic closed this conversation. You can no longer send messages.");
+  if (/anexo/i.test(m)) return L("Não foi possível enviar o anexo. Tente outro ficheiro.", "Couldn't send the attachment. Try another file.");
+  return L("Não foi possível enviar. Tente novamente.", "Couldn't send. Please try again.");
+};
+
 function MensagensScreen() {
+  const { mode } = useAccount();
+  return mode === "real" ? <ChatReal /> : <MensagensDemo />;
+}
+
+function ChatReal() {
+  const { go } = useNav();
+  const { L } = useLang();
+  const [conversas, setConversas] = useState<Conversa[] | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [aberta, setAberta] = useState<Conversa | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setStatus("loading");
+    conversasComCache(true).then((cs) => {
+      if (!alive) return;
+      setConversas(cs); setStatus("ready");
+      if (cs.length === 1) setAberta(cs[0]);
+    }).catch(() => { if (alive) setStatus("error"); });
+    return () => { alive = false; };
+  }, [attempt]);
+
+  if (aberta) return <ConversaReal c={aberta} onBack={conversas && conversas.length > 1 ? () => setAberta(null) : () => go("home")} />;
+  const vistos = lerVistos();
+  return (
+    <div className="rv-screen">
+      <StatusBar />
+      <header className="rv-header">
+        <button className="rv-header-btn" onClick={() => go("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
+        <div className="rv-header-title">{L("Mensagens", "Messages")}</div>
+        <div style={{width: 36}}/>
+      </header>
+      <div className="rv-body">
+        {status !== "ready" && <ClinicState status={status} retry={() => setAttempt((n) => n + 1)} what="" />}
+        {status === "ready" && conversas && conversas.length === 0 && (
+          <div className="rv-empty-note" style={{textAlign: "left"}}>
+            <strong style={{display: "block", color: "var(--fg)", marginBottom: 6}}>{L("Ainda não há conversa com a sua clínica", "No conversation with your clinic yet")}</strong>
+            {L("Quando a clínica ativar as mensagens, pode escrever-lhe aqui e receber as respostas. Para marcar ou alterar consultas, use Consultas.",
+               "When the clinic turns on messages, you can write to them here and get replies. To book or change appointments, use Appointments.")}
+            <div style={{marginTop: 12}}><button type="button" className="rv-act-btn" onClick={() => go("consultas")}>{L("Ir para Consultas", "Go to Appointments")}</button></div>
+          </div>
+        )}
+        {status === "ready" && conversas && conversas.length > 1 && (
+          <div className="rv-list">
+            {conversas.map((c) => (
+              <a key={c.utenteId} className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); setAberta(c); }}>
+                <div className="rv-list-icon">{Icon.chat}</div>
+                <div className="rv-list-text">
+                  <span className="rv-list-name">{c.clinica}{temNovas(c, vistos[c.utenteId] ?? null) && <span className="rv-chat-new" aria-label={L("Mensagens novas", "New messages")}/>}</span>
+                  <span className="rv-list-sub">{c.ultima ? `${c.ultimaDoUtente ? L("Você: ", "You: ") : ""}${c.ultima}` : (c.profissionais ?? L("Sem mensagens", "No messages"))}</span>
+                </div>
+                <span className="rv-chev">{Icon.chev}</span>
+              </a>
+            ))}
+          </div>
+        )}
+        <div style={{height: 100}}/>
+      </div>
+      <TabBar active="messages" />
+    </div>
+  );
+}
+
+function ConversaReal({ c, onBack }: { c: Conversa; onBack: () => void }) {
+  const { L, lang } = useLang();
+  const { showToast } = useNav();
+  const [msgs, setMsgs] = useState<Mensagem[] | null>(null);
+  const [err, setErr] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [texto, setTexto] = useState("");
+  const [ficheiros, setFicheiros] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [sendErr, setSendErr] = useState<string | null>(null);
+  const [estado, setEstado] = useState<EstadoConversa>(c.estado);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let alive = true; setErr(false);
+    lerMensagens(c.utenteId).then((m) => { if (alive) setMsgs(m); }).catch(() => { if (alive) setErr(true); });
+    const parar = ouvirMensagens(c.utenteId, (m) => setMsgs((l) => (l ? mergeMensagem(l, m) : [m])));
+    return () => { alive = false; parar(); };
+  }, [c.utenteId, attempt]);
+
+  useEffect(() => {
+    if (!msgs?.length) return;
+    marcarVisto(c.utenteId, msgs[msgs.length - 1].criadaEm);
+    conversasCache = null;
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [msgs, c.utenteId]);
+
+  const escolher = (files: FileList | null) => {
+    if (!files) return;
+    const novos = [...ficheiros];
+    for (const f of Array.from(files)) {
+      const e = validarAnexo(f, novos.length);
+      if (e === "demasiados") { showToast(L(`No máximo ${ANEXOS_MAX} anexos por mensagem`, `At most ${ANEXOS_MAX} attachments per message`)); break; }
+      if (e === "tipo") { showToast(L("Só fotografias (JPG, PNG, HEIC) ou PDF", "Only photos (JPG, PNG, HEIC) or PDF")); continue; }
+      if (e === "tamanho") { showToast(L("Ficheiro com mais de 10 MB", "File larger than 10 MB")); continue; }
+      novos.push(f);
+    }
+    setFicheiros(novos);
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const enviar = async () => {
+    const t = texto.trim();
+    if ((!t && !ficheiros.length) || busy) return;
+    setBusy(true); setSendErr(null);
+    try {
+      const anexos: Anexo[] = [];
+      for (const f of ficheiros) anexos.push(await carregarAnexo(c.espacoId, c.utenteId, f));
+      const id = await enviarMensagem(c.utenteId, t, anexos);
+      setMsgs((l) => mergeMensagem(l ?? [], { id, doUtente: true, texto: t, anexos, criadaEm: new Date().toISOString() }));
+      setTexto(""); setFicheiros([]);
+    } catch (e) {
+      const m = chatErro(e, L);
+      setSendErr(m);
+      if (/indispon/i.test(e instanceof Error ? e.message : "")) setEstado("bloqueado");
+    } finally { setBusy(false); }
+  };
+
+  const abrir = async (a: Anexo) => {
+    const w = window.open("", "_blank");
+    try { const url = await abrirAnexo(a.path); if (w) { w.opener = null; w.location.href = url; } else window.location.href = url; }
+    catch { w?.close(); showToast(L("Não foi possível abrir o anexo", "Couldn't open the attachment")); }
+  };
+
+  const iniciais = c.clinica.split(/\s+/).filter((w) => /^[A-Za-zÀ-ÿ]/.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "C";
+  let ultimoDia = "";
+  return (
+    <div className="rv-screen">
+      <StatusBar />
+      <header className="rv-header rv-msg-header">
+        <button className="rv-header-btn" onClick={onBack} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
+        <div className="rv-msg-header-meta" style={{cursor: "default"}}>
+          <div className="rv-msg-header-avatar">{iniciais}</div>
+          <div style={{minWidth: 0}}>
+            <div className="rv-msg-header-name">{c.clinica}</div>
+            <div className="rv-msg-header-status">{c.profissionais ?? L("Equipa clínica", "Clinical team")}</div>
+          </div>
+        </div>
+        <div style={{width: 36}}/>
+      </header>
+
+      <div className="rv-body rv-msg-body">
+        <div className="rv-msg rv-msg--sys">
+          <div className="rv-msg-sys-bubble">{L("Em caso de urgência não use as mensagens: ligue 112 ou SNS 24 (808 24 24 24).", "In an emergency don't use messages: call 112 or SNS 24 (808 24 24 24).")}</div>
+        </div>
+        {err && <ClinicState status="error" retry={() => setAttempt((n) => n + 1)} what="" />}
+        {!err && msgs === null && <ClinicState status="loading" retry={() => {}} what="" />}
+        {msgs && msgs.length === 0 && (
+          <div className="rv-msg rv-msg--sys"><div className="rv-msg-sys-bubble">{L("Ainda não há mensagens. Escreva a primeira.", "No messages yet. Write the first one.")}</div></div>
+        )}
+        {msgs?.map((m) => {
+          const dia = lisbonDayKey(m.criadaEm);
+          const sep = dia !== ultimoDia ? (ultimoDia = dia, <div key={`d-${dia}`} className="rv-msg-day">{dia === lisbonDayKey(new Date()) ? L("Hoje", "Today") : fmtDay(dia, lang, true)}</div>) : null;
+          return (
+            <Fragment key={m.id}>
+              {sep}
+              <div className={`rv-msg ${m.doUtente ? "rv-msg--user" : "rv-msg--doc"}`}>
+                {m.texto && <div className="rv-msg-bubble" style={{whiteSpace: "pre-wrap"}}>{m.texto}</div>}
+                {m.anexos.map((a) => (
+                  <button key={a.path} type="button" className="rv-msg-attach" onClick={() => abrir(a)} style={{cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit"}}>
+                    <span className="rv-msg-attach-icon">{Icon.doc}</span>
+                    <span className="rv-msg-attach-meta"><span className="rv-msg-attach-name" style={{display: "block"}}>{a.nome}</span>{a.tamanho > 0 && <span className="rv-msg-attach-sub">{fmtTamanho(a.tamanho)}</span>}</span>
+                  </button>
+                ))}
+                <div className="rv-msg-time">{fmtClock(m.criadaEm, lang)}</div>
+              </div>
+            </Fragment>
+          );
+        })}
+        <div style={{height: 16}} ref={endRef}/>
+      </div>
+
+      {estado === "bloqueado" ? (
+        <div className="rv-src-note" role="status" style={{margin: "8px 16px 90px"}}>
+          {L("A clínica fechou esta conversa. Pode ler as mensagens, mas já não pode enviar. Para falar com a clínica, use o contacto habitual.",
+             "The clinic closed this conversation. You can read the messages but can no longer send. To reach the clinic, use the usual contact.")}
+        </div>
+      ) : (
+        <>
+          {(ficheiros.length > 0 || sendErr) && (
+            <div className="rv-chat-pending">
+              {ficheiros.map((f, i) => (
+                <span key={i} className="rv-chat-chip">{f.name} · {fmtTamanho(f.size)}
+                  <button type="button" aria-label={L(`Remover ${f.name}`, `Remove ${f.name}`)} onClick={() => setFicheiros((l) => l.filter((_, j) => j !== i))}>×</button>
+                </span>
+              ))}
+              {sendErr && <div className="rv-field-error" role="alert">{sendErr}</div>}
+            </div>
+          )}
+          <div className="rv-msg-compose">
+            <input ref={fileRef} type="file" accept={ANEXO_TIPOS.join(",")} multiple style={{display: "none"}} onChange={(e) => escolher(e.target.files)} />
+            <button className="rv-msg-compose-attach" onClick={() => fileRef.current?.click()} aria-label={L("Anexar fotografia ou PDF", "Attach photo or PDF")} disabled={busy}>
+              <svg width="18" height="18" viewBox="0 0 18 18"><path d="M9 4 V14 M4 9 H14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
+            </button>
+            <input className="rv-msg-compose-input" placeholder={L(`Mensagem para ${c.clinica}…`, `Message to ${c.clinica}…`)} maxLength={TEXTO_MAX}
+              aria-label={L("Mensagem", "Message")} value={texto} onChange={(e) => setTexto(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }} />
+            <button className="rv-msg-compose-send" data-active={!!texto.trim() || ficheiros.length > 0} aria-label={L("Enviar", "Send")} disabled={busy} onClick={enviar}>
+              <svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 9 L15 3 L11 15 L9 10 Z" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </>
+      )}
+      <TabBar active="messages" />
+    </div>
+  );
+}
+
+function MensagensDemo() {
   const { go, showToast } = useNav();
   const { L } = useLang();
   const [input, setInput] = useState("");
