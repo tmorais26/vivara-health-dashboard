@@ -28,5 +28,7 @@ begin
   out := format(E'faturado=%s realizadas=%s faltas=%s minutos=%s perdido=%s utentes=%s novos=%s antes.faturado=%s\npagamentos online individual: %s',
     j->'atual'->>'faturado', j->'atual'->>'realizadas', j->'atual'->>'faltas', j->'atual'->>'minutos', j->'atual'->>'perdido_faltas',
     j->'atual'->>'utentes', j->>'novos_utentes', j->'antes'->>'faturado', ok);
-  raise exception E'RESULTADOS (revertido)\n%', out;
+  raise exception E'RESULTADOS (revertido)\n%\n%', out,
+    case when out = E'faturado=100.00 realizadas=2 faltas=1 minutos=90 perdido=50.00 utentes=2 novos=1 antes.faturado=50.00\npagamentos online individual: bloqueado'
+      then 'OK    | valores esperados' else 'FALHA | valores diferentes do esperado' end;
 end $do$;

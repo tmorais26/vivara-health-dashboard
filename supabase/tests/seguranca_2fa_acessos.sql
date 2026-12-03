@@ -25,5 +25,9 @@ begin
   perform public.registar_acesso_ficha(ut);
   select count(*) into n4 from public.acessos_ficha(ut);
   reset role;
-  raise exception 'sem2fa=% aal1=%/% aal2=%/% acessos=%', n1, n2, a1, n3, a2, n4;
+  raise exception E'RESULTADOS (tudo revertido)\n%', concat_ws(E'\n',
+    (case when n1 = 1 then 'OK   ' else 'FALHA' end) || ' | sem fator 2FA: vê os utentes | ' || n1,
+    (case when n2 = 0 and not a1 then 'OK   ' else 'FALHA' end) || ' | com fator e sessão aal1: bloqueado | ' || n2 || '/' || a1,
+    (case when n3 = 1 and a2 then 'OK   ' else 'FALHA' end) || ' | com fator e sessão aal2: vê | ' || n3 || '/' || a2,
+    (case when n4 = 1 then 'OK   ' else 'FALHA' end) || ' | acessos registados (repetidos juntam-se) | ' || n4);
 end $do$;
