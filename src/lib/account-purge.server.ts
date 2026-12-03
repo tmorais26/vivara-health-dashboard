@@ -3,6 +3,7 @@
 // pela API de armazenamento; apagar a linha em storage.objects deixaria o
 // ficheiro órfão. Por isso o servidor apaga-os antes de apagar o utilizador.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { pararCobranca } from "./subscricao.server";
 
 const BUCKET = "app-analises";
 
@@ -28,6 +29,7 @@ export async function purgeDueAccounts(): Promise<{ apagadas: number; erros: num
   let apagadas = 0, erros = 0;
   for (const c of data ?? []) {
     try {
+      await pararCobranca(c.user_id, "conta_apagada");
       await removeAnaliseFiles(c.user_id);
       const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(c.user_id);
       if (delErr && !/not.?found/i.test(delErr.message)) throw new Error(delErr.message);

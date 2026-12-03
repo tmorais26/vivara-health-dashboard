@@ -24,6 +24,8 @@ import {
   type SignupCheckboxId,
 } from "@/lib/consent.config";
 import { getMyFreeMonths } from "@/lib/referral.functions";
+import { estadoSubscricao, iniciarSubscricao, confirmarSubscricao, cancelarSubscricao, type EstadoSubscricao } from "@/lib/subscricao.functions";
+import { fmtPreco, DIAS_TOLERANCIA, type Plano } from "@/lib/subscricao";
 import {
   normalizeCode, normalizeInvite, referralParams, doctorSignupLink, asReferralResult, type ReferralResult, type FreeMonth,
 } from "@/lib/referral";
@@ -76,7 +78,7 @@ type RouteId =
   | "diary" | "consultas" | "profile" | "marker" | "summary" | "schedule" | "devices" | "assistente"
   | "recomendar" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
   | "sintomas" | "nutricao" | "registos" | "documento" | "guardadas" | "calendario" | "condicoes"
-  | "exames" | "documentos" | "meusdados" | "pagamentos";
+  | "exames" | "documentos" | "meusdados" | "pagamentos" | "planos";
 
 type NavRoute =
   | RouteId
@@ -934,6 +936,7 @@ function HomeScreenV2() {
         {/* Plano de demonstração (medicação e suplementos fictícios): só na conta de demonstração. */}
         {!isReal && <PlanoHoje />}
 
+        <HomeSubAviso />
         <HomePagamentosAviso />
         <HomeNextConsulta />
 
@@ -6874,6 +6877,7 @@ function renderScreen(route: NavRoute): ReactNode {
     case "condicoes":    return <CondicoesScreen />;
     case "recomendar":   return <RecomendarMedicoScreen />;
     case "subscricao":   return <SubscricaoScreen />;
+    case "planos":       return <PlanosRoute />;
     case "orientacao":   return <OrientacaoNutricionalScreen />;
     case "exames":       return <ExamesScreen />;
     case "documentos":   return <DocumentosClinicaScreen />;
@@ -6905,6 +6909,9 @@ function AssistantFAB() {
 type AccountMode = "demo" | "real";
 interface AccountCtxValue {
   mode: AccountMode;
+  /** Subscrição da Vivara (só contas reais). */
+  sub?: EstadoSubscricao | null;
+  setSub?: (s: EstadoSubscricao) => void;
   /** Id da conta real, quando já se sabe (para a cópia das análises). */
   uid?: string | null;
   firstName: string;
@@ -7440,6 +7447,265 @@ function RecomendarMedicoScreen() {
 // ─── Subscrição ──────────────────────────────────────
 // Por agora só mostra os meses grátis (meses_gratis, lido no servidor). O plano
 // e as cobranças entram com o prestador de pagamentos.
+// ─── Subscrição da Vivara (Easypay) ──────────────────
+// O cartão ou o IBAN são escritos no checkout da Easypay, dentro da app; a
+// Vivara só recebe o resultado e confirma-o no servidor.
+// [Revisão jurídica: confirmar com o advogado os textos do plano, do teste
+//  grátis, da renovação automática e do direito de livre resolução (14 dias).]
+
+interface EasypaySdk { startCheckout: (m: { id: string; session: string }, o: Record<string, unknown>) => { unmount?: () => void } | undefined }
+let easypaySdk: Promise<EasypaySdk> | null = null;
+function loadEasypay(): Promise<EasypaySdk> {
+  const w = window as unknown as { easypayCheckout?: EasypaySdk };
+  if (w.easypayCheckout) return Promise.resolve(w.easypayCheckout);
+  easypaySdk ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.easypay.pt/checkout/2.9.1/";
+    s.async = true;
+    s.onload = () => (w.easypayCheckout ? resolve(w.easypayCheckout) : reject(new Error("sdk")));
+    s.onerror = () => { easypaySdk = null; reject(new Error("sdk")); };
+    document.head.appendChild(s);
+  });
+  return easypaySdk;
+}
+
+const precoPorPeriodo = (p: Plano, lang: Lang) =>
+  p.frequencia === "1Y"
+    ? (lang === "en" ? `${fmtPreco(p.valor, lang)} per year` : `${fmtPreco(p.valor, lang)} por ano`)
+    : (lang === "en" ? `${fmtPreco(p.valor, lang)} per month` : `${fmtPreco(p.valor, lang)} por mês`);
+
+function PlanosScreen({ estado, onChange, onLogout, onBack }: {
+  estado: EstadoSubscricao; onChange: (e: EstadoSubscricao) => void; onLogout?: () => void; onBack?: () => void;
+}) {
+  const { L, lang } = useLang();
+  const iniciar = useServerFn(iniciarSubscricao);
+  const confirmar = useServerFn(confirmarSubscricao);
+  const planos = estado.planos;
+  const [escolhido, setEscolhido] = useState<Plano["codigo"]>(planos.find((p) => p.codigo === "anual") ? "anual" : planos[0]?.codigo ?? "mensal");
+  const [fase, setFase] = useState<"escolher" | "a_abrir" | "checkout" | "a_confirmar">("escolher");
+  const [erro, setErro] = useState<string | null>(null);
+  const [diasTeste, setDiasTeste] = useState(0);
+  const holder = useRef<HTMLDivElement | null>(null);
+  const instancia = useRef<{ unmount?: () => void } | null>(null);
+  useEffect(() => () => { try { instancia.current?.unmount?.(); } catch { /* já desmontado */ } }, []);
+
+  const plano = planos.find((p) => p.codigo === escolhido) ?? planos[0];
+  const dias = estado.testeUsado ? 0 : plano?.diasTeste ?? 0;
+  const mensalDe = (p: Plano) => (p.frequencia === "1Y" ? p.valor / 12 : p.valor);
+  const mensal = planos.find((p) => p.frequencia === "1M");
+
+  const comecar = async () => {
+    if (!plano) return;
+    setErro(null); setFase("a_abrir");
+    try {
+      const r = await iniciar({ data: { plano: plano.codigo } });
+      if (!r.ok) {
+        setErro(r.erro === "ja_tem" ? L("Já tem uma subscrição ativa.", "You already have an active subscription.") : L("Não foi possível começar. Tente novamente.", "Couldn't start. Please try again."));
+        setFase("escolher"); return;
+      }
+      setDiasTeste(r.diasTeste);
+      const sdk = await loadEasypay();
+      setFase("checkout");
+      await new Promise((res) => requestAnimationFrame(res));
+      instancia.current = sdk.startCheckout(r.manifesto, {
+        id: "easypay-checkout", display: "inline", testing: estado.sandbox, language: lang === "en" ? "en" : "pt_PT",
+        onSuccess: async (info: { payment?: { id?: string } }) => {
+          const id = info?.payment?.id;
+          if (!id) { setErro(L("O pagamento não foi confirmado. Tente novamente.", "The payment wasn't confirmed. Please try again.")); setFase("escolher"); return; }
+          setFase("a_confirmar");
+          try { onChange(await confirmar({ data: { id } })); }
+          catch { setErro(L("Não conseguimos confirmar a subscrição. Se o cartão foi aceite, volte a abrir a app daqui a uns minutos.", "We couldn't confirm the subscription. If your card was accepted, reopen the app in a few minutes.")); setFase("escolher"); }
+        },
+        onError: () => { setErro(L("O checkout fechou com um erro. Tente novamente.", "The checkout closed with an error. Please try again.")); setFase("escolher"); },
+        onPaymentError: () => { /* a Easypay mostra o erro e deixa tentar de novo */ },
+        onClose: () => setFase((f) => (f === "checkout" ? "escolher" : f)),
+      }) ?? null;
+    } catch {
+      setErro(L("Não foi possível abrir o pagamento. Verifique a ligação e tente novamente.", "Couldn't open the payment. Check your connection and try again."));
+      setFase("escolher");
+    }
+  };
+
+  const voltar = () => {
+    if (fase === "checkout") { try { instancia.current?.unmount?.(); } catch { /* */ } setFase("escolher"); return; }
+    onBack?.();
+  };
+
+  return (
+    <div className="rv-screen">
+      <StatusBar />
+      <header className="rv-header">
+        {(onBack || fase === "checkout") ? <button className="rv-header-btn" onClick={voltar} aria-label={L("Voltar","Back")}>{Icon.back}</button> : <div style={{width: 36}}/>}
+        <div className="rv-header-title">{L("Subscrição Vivara","Vivara subscription")}</div>
+        <div style={{width: 36}}/>
+      </header>
+      <div className="rv-body">
+        {estado.sandbox && <div className="rv-plan-sandbox">{L("Modo de teste: nada é cobrado","Test mode: nothing is charged")}</div>}
+
+        {fase !== "checkout" && fase !== "a_confirmar" && (
+          <>
+            <div className="rv-plan-intro">
+              <h2>{estado.acesso === "bloqueado" ? L("A última cobrança falhou","The last payment failed") : L("Escolha o seu plano","Choose your plan")}</h2>
+              <p>{estado.acesso === "bloqueado"
+                ? L("Para continuar a usar a app, volte a indicar um meio de pagamento.","To keep using the app, add a payment method again.")
+                : dias > 0
+                  ? L(`Os primeiros ${dias} dias são grátis. Indica já o cartão ou a conta bancária e só é cobrado depois, se não cancelar.`, `The first ${dias} days are free. You add your card or bank account now and are only charged afterwards, unless you cancel.`)
+                  : L("A cobrança é feita já e repete-se no início de cada período, até cancelar.","You're charged now and again at the start of each period, until you cancel.")}</p>
+            </div>
+            <div className="rv-plan-list" role="radiogroup" aria-label={L("Planos","Plans")}>
+              {planos.map((p) => (
+                <button key={p.codigo} type="button" role="radio" aria-checked={p.codigo === escolhido} className="rv-plan-opt" data-on={p.codigo === escolhido || undefined} onClick={() => setEscolhido(p.codigo)}>
+                  <span className="rv-plan-opt-radio" aria-hidden="true"/>
+                  <span className="rv-plan-opt-main">
+                    <span className="rv-plan-opt-name">{p.frequencia === "1Y" ? L("Anual","Yearly") : L("Mensal","Monthly")}</span>
+                    <span className="rv-plan-opt-sub">
+                      {precoPorPeriodo(p, lang)}
+                      {p.frequencia === "1Y" && ` · ${L("equivale a","works out at")} ${fmtPreco(Math.round(mensalDe(p) * 100) / 100, lang)}${L("/mês","/month")}`}
+                    </span>
+                  </span>
+                  {p.frequencia === "1Y" && mensal && mensal.valor * 12 > p.valor && (
+                    <span className="rv-plan-opt-badge">{L(`Poupa ${Math.round((1 - p.valor / (mensal.valor * 12)) * 100)}%`, `Save ${Math.round((1 - p.valor / (mensal.valor * 12)) * 100)}%`)}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <ul className="rv-plan-facts">
+              <li>{L("Cartão (Visa, Mastercard) ou débito direto.","Card (Visa, Mastercard) or direct debit.")}</li>
+              <li>{L("Os dados de pagamento ficam na Easypay, uma instituição de pagamento portuguesa. A Vivara não os vê.","Payment details stay with Easypay, a Portuguese payment institution. Vivara never sees them.")}</li>
+              <li>{L("Renova automaticamente. Pode cancelar quando quiser em Perfil › Subscrição.","Renews automatically. Cancel at any time in Profile › Subscription.")}</li>
+            </ul>
+            {erro && <div className="rv-field-error" role="alert" style={{margin: "0 20px 10px", fontSize: 13}}>{erro}</div>}
+            {plano && (
+              <div style={{padding: "0 20px"}}>
+                <button type="button" className="rv-cta-primary" style={{width: "100%"}} onClick={comecar} disabled={fase === "a_abrir"}>
+                  {fase === "a_abrir" ? L("A abrir…","Opening…")
+                    : dias > 0 ? L(`Começar ${dias} dias grátis`, `Start ${dias}-day free trial`)
+                    : L(`Subscrever · ${fmtPreco(plano.valor, lang)}`, `Subscribe · ${fmtPreco(plano.valor, lang)}`)}
+                </button>
+                <div className="rv-plan-terms">
+                  {dias > 0
+                    ? L(`Depois dos ${dias} dias: ${precoPorPeriodo(plano, lang)}, cobrado automaticamente até cancelar. Se cancelar durante o teste, não paga nada.`,
+                        `After ${dias} days: ${precoPorPeriodo(plano, lang)}, charged automatically until you cancel. Cancel during the trial and you pay nothing.`)
+                    : L(`${precoPorPeriodo(plano, lang)}, cobrado já e renovado automaticamente até cancelar.`, `${precoPorPeriodo(plano, lang)}, charged now and renewed automatically until you cancel.`)}
+                </div>
+              </div>
+            )}
+            {onLogout && (
+              <button type="button" className="rv-cta-ghost" style={{margin: "16px 20px 0", width: "calc(100% - 40px)"}} onClick={onLogout}>{L("Sair","Sign out")}</button>
+            )}
+          </>
+        )}
+
+        {fase === "checkout" && diasTeste > 0 && (
+          <div className="rv-plan-terms" style={{margin: "0 20px 10px"}}>
+            {L(`Hoje não é cobrado nada. A primeira cobrança é daqui a ${diasTeste} dias.`, `Nothing is charged today. The first charge is in ${diasTeste} days.`)}
+          </div>
+        )}
+        <div id="easypay-checkout" ref={holder} className="rv-easypay" hidden={fase !== "checkout"}/>
+        {fase === "a_confirmar" && (
+          <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A confirmar a subscrição…","Confirming your subscription…")}</span></div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Mudar de plano / voltar a subscrever a partir do Perfil. */
+function PlanosRoute() {
+  const { go, showToast } = useNav();
+  const { L } = useLang();
+  const { sub, setSub } = useAccount();
+  if (!sub || !setSub) return <SubScreen title={L("Subscrição","Subscription")} onBack={() => go("subscricao")}><div className="rv-src-note" style={{margin: "0 20px"}}>{L("Indisponível.","Unavailable.")}</div></SubScreen>;
+  return <PlanosScreen estado={sub} onBack={() => go("subscricao")} onChange={(e) => { setSub(e); showToast(L("Subscrição ativa","Subscription active")); go("subscricao"); }}/>;
+}
+
+function SubscricaoPlanoCard() {
+  const { go, showToast } = useNav();
+  const { L, lang } = useLang();
+  const { sub: est, setSub } = useAccount();
+  const cancelar = useServerFn(cancelarSubscricao);
+  const [confirmar, setConfirmar] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!est || !setSub) return null;
+  const s = est.sub;
+  const plano = s ? est.planos.find((p) => p.codigo === s.plano) : null;
+  const dia = (iso: string | null) => (iso ? fmtDay(iso.slice(0, 10), lang, true) : "—");
+  if (!s || s.estado === "pendente") {
+    if (est.planos.length === 0) return null;
+    return (
+      <div className="rv-store-card" style={{margin: "0 20px 14px"}}>
+        <p style={{marginTop: 0}}>{L("Ainda não tem subscrição.","You don't have a subscription yet.")}</p>
+        <button className="rv-device-btn" data-tone="primary" onClick={() => go("planos")}>{L("Ver planos","See plans")}</button>
+      </div>
+    );
+  }
+  const nome = s.plano === "anual" ? L("Anual","Yearly") : L("Mensal","Monthly");
+  const valor = s.valor ?? plano?.valor ?? null;
+  const metodo = s.metodo === "dd" ? L("Débito direto","Direct debit") : s.metodo === "cc" ? L(`Cartão ···· ${s.ultimos4 ?? ""}`, `Card ···· ${s.ultimos4 ?? ""}`) : "—";
+  const estadoTxt =
+    s.estado === "teste" ? L(`Teste grátis até ${dia(s.proximaCobranca ?? s.inicioCobranca)}`, `Free trial until ${dia(s.proximaCobranca ?? s.inicioCobranca)}`)
+    : s.estado === "ativa" ? L("Ativa","Active")
+    : s.estado === "em_falta" ? L("A última cobrança falhou","The last payment failed")
+    : L(`Cancelada · acesso até ${dia(s.acessoAte)}`, `Cancelled · access until ${dia(s.acessoAte)}`);
+  const doCancel = async () => {
+    setBusy(true);
+    try { setSub(await cancelar()); showToast(L("Subscrição cancelada","Subscription cancelled")); }
+    catch { showToast(L("Não foi possível cancelar. Tente novamente.","Couldn't cancel. Please try again.")); }
+    finally { setBusy(false); setConfirmar(false); }
+  };
+  return (
+    <div className="rv-store-card" data-ok={s.estado === "ativa" || s.estado === "teste" || undefined} style={{margin: "0 20px 14px"}}>
+      <div className="rv-store-head">{L("Plano","Plan")} {nome}{valor != null && ` · ${fmtPreco(valor, lang)}${s.plano === "anual" ? L("/ano","/year") : L("/mês","/month")}`}</div>
+      <p style={{margin: "4px 0"}}>{estadoTxt}</p>
+      <div className="rv-store-meta">
+        {metodo}
+        {(s.estado === "teste" || s.estado === "ativa") && s.proximaCobranca && ` · ${L("próxima cobrança","next charge")} ${dia(s.proximaCobranca)}`}
+      </div>
+      {s.estado === "em_falta" && (
+        <p style={{margin: "8px 0 0"}}>{L(`Atualize o pagamento nos próximos ${DIAS_TOLERANCIA} dias para não perder o acesso.`, `Update your payment within ${DIAS_TOLERANCIA} days to keep access.`)}</p>
+      )}
+      <div className="rv-store-confirm" style={{marginTop: 10}}>
+        {(s.estado === "cancelada" || s.estado === "em_falta") && (
+          <button className="rv-device-btn" data-tone="primary" onClick={() => go("planos")}>{s.estado === "em_falta" ? L("Atualizar pagamento","Update payment") : L("Voltar a subscrever","Subscribe again")}</button>
+        )}
+        {(s.estado === "teste" || s.estado === "ativa" || s.estado === "em_falta") && !confirmar && (
+          <button className="rv-device-btn" data-tone="ghost" onClick={() => setConfirmar(true)}>{L("Cancelar subscrição","Cancel subscription")}</button>
+        )}
+      </div>
+      {confirmar && (
+        <div style={{marginTop: 10}}>
+          <p style={{margin: "0 0 8px"}}>{s.estado === "teste"
+            ? L(`Não será cobrado. Pode usar a app até ${dia(s.proximaCobranca ?? s.inicioCobranca)}.`, `You won't be charged. You can use the app until ${dia(s.proximaCobranca ?? s.inicioCobranca)}.`)
+            : s.estado === "em_falta" ? L("A subscrição termina já.","The subscription ends now.")
+            : L(`Não renova. Pode usar a app até ${dia(s.proximaCobranca)}.`, `It won't renew. You can use the app until ${dia(s.proximaCobranca)}.`)}</p>
+          <div className="rv-store-confirm">
+            <button className="rv-device-btn" onClick={() => setConfirmar(false)} disabled={busy}>{L("Manter","Keep")}</button>
+            <button className="rv-device-btn" data-tone="danger" onClick={doCancel} disabled={busy}>{busy ? L("A cancelar…","Cancelling…") : L("Cancelar","Cancel")}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Aviso no Início quando a última cobrança falhou (dentro da tolerância). */
+function HomeSubAviso() {
+  const { go } = useNav();
+  const { L } = useLang();
+  const { sub } = useAccount();
+  if (sub?.acesso !== "aviso") return null;
+  return (
+    <section className="rv-section">
+      <button type="button" className="rv-pay-banner" onClick={() => go("subscricao")}>
+        <span style={{flex: 1, textAlign: "left"}}>
+          <span style={{display: "block", fontWeight: 600}}>{L("A cobrança da subscrição falhou","Your subscription payment failed")}</span>
+          <span className="rv-pay-sub">{L("Atualize o pagamento para continuar a usar a app.","Update your payment to keep using the app.")}</span>
+        </span>
+      </button>
+    </section>
+  );
+}
+
 function SubscricaoScreen() {
   const { go } = useNav();
   const { L, lang } = useLang();
@@ -7469,6 +7735,7 @@ function SubscricaoScreen() {
 
   return (
     <SubScreen title={L("Subscrição", "Subscription")} onBack={() => go("profile")}>
+      {mode === "real" && <SubscricaoPlanoCard />}
       <div className="rv-sub-section-head" style={{marginTop: 4}}>{L("Meses grátis", "Free months")}</div>
       {status === "loading" && <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A carregar…", "Loading…")}</span></div>}
       {status === "error" && (
@@ -8201,6 +8468,19 @@ function AppV2Page() {
     }
   }, [fetchStatus]);
 
+  // Subscrição: só depois de a conta estar em ordem (consentimentos, não encerrada).
+  const fetchSub = useServerFn(estadoSubscricao);
+  const [subEstado, setSubEstado] = useState<EstadoSubscricao | null>(null);
+  const [subFalhou, setSubFalhou] = useState(false);
+  const contaEmOrdem = mode === "real" && !!account && !account.closure && account.health && !account.needsReconsent;
+  useEffect(() => {
+    if (!contaEmOrdem) { setSubEstado(null); setSubFalhou(false); return; }
+    let alive = true;
+    fetchSub().then((e) => { if (alive) { setSubEstado(e); setSubFalhou(false); } })
+      .catch(() => { if (alive) setSubFalhou(true); });
+    return () => { alive = false; };
+  }, [contaEmOrdem, fetchSub]);
+
   // Análises carregadas: cada conta real tem o seu espaço no telemóvel e, com a
   // cópia ligada, sincroniza com a conta. Na demonstração fica tudo como antes.
   const [uploadsUid, setUploadsUid] = useState<string | null>(null);
@@ -8276,6 +8556,8 @@ function AppV2Page() {
   const firstName = mode === "real" ? (account?.name?.trim().split(/\s+/)[0] || "") : PATIENT_FIRST_NAME;
   const accountValue: AccountCtxValue = {
     mode: mode === "real" ? "real" : "demo",
+    sub: subEstado,
+    setSub: setSubEstado,
     uid: uploadsUid,
     firstName,
     status: account,
@@ -8312,6 +8594,12 @@ function AppV2Page() {
       if (!account) return <div className="rv-screen"><StatusBar/><div className="rv-login"><div className="rv-modal-spinner" role="status" aria-label={L("A carregar", "Loading")}/></div></div>;
       if (account.closure || !account.health) return <ClosedAccountScreen exportUntil={account.closure?.exportUntil ?? new Date().toISOString()} onLogout={logout}/>;
       if (account.needsReconsent) return <ReconsentScreen onAccepted={() => void refreshAccount()} onLogout={logout}/>;
+      // Se não se conseguir saber o estado da subscrição, deixa entrar (não se
+      // bloqueia ninguém por uma falha de rede); volta a ver na próxima abertura.
+      if (!subEstado && !subFalhou) return <div className="rv-screen"><StatusBar/><div className="rv-login"><div className="rv-modal-spinner" role="status" aria-label={L("A carregar", "Loading")}/></div></div>;
+      if (subEstado && (subEstado.acesso === "pedir" || subEstado.acesso === "bloqueado")) {
+        return <PlanosScreen estado={subEstado} onChange={setSubEstado} onLogout={logout}/>;
+      }
     }
     return null;
   };

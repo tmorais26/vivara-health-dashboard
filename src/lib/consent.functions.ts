@@ -11,6 +11,7 @@ import { clientIp, userAgent, sha256 } from "./request-info.server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { removeAnaliseFiles } from "./account-purge.server";
+import { pararCobranca } from "./subscricao.server";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
@@ -229,6 +230,8 @@ export const closeAccount = createServerFn({ method: "POST" })
     const exportUntil = new Date(Date.now() + EXPORT_WINDOW_DAYS * 86_400_000).toISOString();
     const { error } = await supabaseAdmin.from("account_closures").insert({ user_id: uid, reason: data.reason, export_until: exportUntil });
     if (error) throw new Error(`account_closures: ${error.message}`);
+    // Conta encerrada não é cobrada (a janela de exportação é gratuita).
+    await pararCobranca(uid, "conta_encerrada").catch((e) => console.error("[closeAccount] cobrança", e instanceof Error ? e.message : e));
     return { ok: true, exportUntil };
   });
 
@@ -255,6 +258,8 @@ export const deleteAccountNow = createServerFn({ method: "POST" })
     // Originais da cópia das análises: o armazenamento não apaga em cascata.
     // As linhas (app_analises, app_definicoes) apagam-se com o utilizador.
     await removeAnaliseFiles(uid);
+    // Antes de apagar o utilizador: a Easypay deixa de cobrar.
+    await pararCobranca(uid, "conta_apagada");
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(uid);
     if (delErr) throw new Error(`delete user: ${delErr.message}`);
     await supabaseAdmin.from("account_closures").update({ deleted_at: now }).eq("id", closureId);

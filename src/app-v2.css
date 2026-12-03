@@ -2136,3 +2136,23 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-empty-card{margin:8px 20px 14px;padding:18px 16px;border-radius:var(--radius);border:1px dashed var(--line-strong);background:var(--bg-elev, transparent);}
 .rv-empty-title{font-size:15px;font-weight:600;color:var(--fg);margin-bottom:4px;}
 .rv-empty-text{font-size:13px;line-height:1.45;color:var(--fg-70);}
+
+/* ─── Subscrição (planos e checkout Easypay) ─── */
+.rv-plan-sandbox{margin:0 20px 12px;padding:6px 10px;border-radius:8px;background:rgba(224,179,65,0.12);color:#e0b341;font-size:12px;font-weight:600;text-align:center;}
+.rv-plan-intro{padding:4px 20px 14px;}
+.rv-plan-intro h2{font-size:22px;font-weight:600;letter-spacing:-0.01em;margin:0 0 8px;color:var(--fg);}
+.rv-plan-intro p{font-size:14px;line-height:1.5;color:var(--fg-70);margin:0;}
+.rv-plan-list{display:flex;flex-direction:column;gap:10px;padding:0 20px 14px;}
+.rv-plan-opt{appearance:none;display:flex;align-items:center;gap:12px;width:100%;padding:14px 14px;border-radius:14px;border:1px solid var(--line-strong);background:var(--bg-elev);color:var(--fg);font-family:inherit;text-align:left;cursor:pointer;}
+.rv-plan-opt[data-on]{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime) inset;}
+.rv-plan-opt:focus-visible{outline:2px solid var(--lime);outline-offset:2px;}
+.rv-plan-opt-radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--fg-50);flex:none;}
+.rv-plan-opt[data-on] .rv-plan-opt-radio{border-color:var(--lime);background:radial-gradient(circle,var(--lime) 45%,transparent 50%);}
+.rv-plan-opt-main{flex:1;display:flex;flex-direction:column;gap:2px;}
+.rv-plan-opt-name{font-size:15px;font-weight:600;}
+.rv-plan-opt-sub{font-size:12.5px;color:var(--fg-70);}
+.rv-plan-opt-badge{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;background:var(--lime);color:#0b0d0f;white-space:nowrap;}
+.rv-plan-facts{margin:0 20px 16px;padding:0 0 0 18px;font-size:12.5px;line-height:1.55;color:var(--fg-70);}
+.rv-plan-terms{font-size:12px;line-height:1.5;color:var(--fg-50);margin-top:10px;text-align:center;}
+.rv-easypay{margin:0 12px;border-radius:16px;overflow:hidden;background:#fff;min-height:420px;}
+.rv-easypay[hidden]{display:none;}

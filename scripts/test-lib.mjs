@@ -30,6 +30,7 @@ const clinic = await bundle("src/lib/clinic.ts", "clinic.mjs");
 const clinicPdf = await bundle("src/lib/clinic.pdf.ts", "clinic-pdf.mjs");
 const cons = await bundle("src/lib/consultas.ts", "consultas.mjs");
 const pag = await bundle("src/lib/pagamentos.ts", "pagamentos.mjs");
+const sub = await bundle("src/lib/subscricao.ts", "subscricao.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -487,5 +488,56 @@ test("detalhe: referência Multibanco e modo de teste", () => {
   assert.equal(pag.asDetalhePagamento(null), null);
   assert.equal(pag.fmtEuro(45.5).replace(/\s/g, " "), "45,50 €");
 });
+
+console.log("Subscrição");
+{
+  const now = new Date("2026-12-03T12:00:00Z");
+  const base = { plano: "mensal", metodo: "cc", ultimos4: "0000", valor: 9.9, inicioCobranca: null, proximaCobranca: null, emFaltaDesde: null, acessoAte: null, canceladaEm: null };
+  test("sem planos ativos e sem subscrição: a app não pede pagamento", () => assert.equal(sub.acessoDe(0, null, now), "livre"));
+  test("com planos ativos e sem subscrição: pede plano", () => assert.equal(sub.acessoDe(2, null, now), "pedir"));
+  test("checkout por concluir conta como sem subscrição", () => assert.equal(sub.acessoDe(2, { ...base, estado: "pendente" }, now), "pedir"));
+  test("em teste e ativa: entra", () => {
+    assert.equal(sub.acessoDe(2, { ...base, estado: "teste" }, now), "ok");
+    assert.equal(sub.acessoDe(0, { ...base, estado: "ativa" }, now), "ok");
+  });
+  test("cobrança falhada: aviso durante 7 dias, depois bloqueia", () => {
+    assert.equal(sub.acessoDe(2, { ...base, estado: "em_falta", emFaltaDesde: "2026-11-30T12:00:00Z" }, now), "aviso");
+    assert.equal(sub.acessoDe(2, { ...base, estado: "em_falta", emFaltaDesde: "2026-11-20T12:00:00Z" }, now), "bloqueado");
+  });
+  test("cancelada: mantém o acesso até ao fim do período, depois pede plano", () => {
+    assert.equal(sub.acessoDe(2, { ...base, estado: "cancelada", acessoAte: "2026-12-10T00:00:00Z" }, now), "ok");
+    assert.equal(sub.acessoDe(2, { ...base, estado: "cancelada", acessoAte: "2026-12-01T00:00:00Z" }, now), "pedir");
+  });
+  test("início das cobranças: N dias depois, em UTC, no formato da Easypay", () => {
+    assert.equal(sub.inicioCobranca(14, now), "2026-12-17 12:00");
+    assert.equal(sub.inicioCobranca(0, now), "2026-12-03 12:00");
+  });
+  test("datas da Easypay com e sem fuso", () => {
+    assert.equal(sub.epData("2026-12-17T15:20:00Z"), "2026-12-17T15:20:00.000Z");
+    assert.equal(sub.epData("2026-12-03 15:21:32"), "2026-12-03T15:21:32.000Z");
+    assert.equal(sub.epData(""), null);
+  });
+  test("ciclos: próximo pendente, pagos e última falhada", () => {
+    const c = sub.lerCiclos({ data: [
+      { status: "paid", capture_at: "2026-11-03T10:00:00Z" },
+      { status: "failed", capture_at: "2026-12-03T10:00:00Z" },
+      { status: "pending", capture_at: "2027-01-03T10:00:00Z" },
+    ] }, now);
+    assert.equal(c.pagos, 1); assert.equal(c.ultimoFalhou, true); assert.equal(c.proxima, "2027-01-03T10:00:00.000Z");
+  });
+  test("ciclos: tal como o sandbox devolve um teste grátis (só pendente)", () => {
+    const c = sub.lerCiclos({ data: [{ id: "x", type: "RENEWABLE", status: "pending", value: 9.9, capture_at: "2026-12-17T15:20:00Z" }], metadata: {} }, now);
+    assert.equal(c.pagos, 0); assert.equal(c.ultimoFalhou, false); assert.equal(c.proxima, "2026-12-17T15:20:00.000Z");
+  });
+  test("ciclos: estado desconhecido não conta como pago nem falhado", () => {
+    const c = sub.lerCiclos({ data: [{ status: "weird", capture_at: "2026-11-03T10:00:00Z" }] }, now);
+    assert.equal(c.pagos, 0); assert.equal(c.ultimoFalhou, false); assert.deepEqual(c.desconhecidos, ["weird"]);
+  });
+  test("subscrição da Easypay: método, últimos 4 e início", () => {
+    const s = sub.lerSubscricaoEp({ id: "a", key: "u1", start_time: "2026-12-17T15:20:00Z", value: 9.9, method: { type: "CC", status: "active", last_four: "0000" } });
+    assert.equal(s.metodo, "cc"); assert.equal(s.metodoEstado, "active"); assert.equal(s.ultimos4, "0000"); assert.equal(s.inicio, "2026-12-17T15:20:00.000Z");
+    assert.equal(sub.lerSubscricaoEp({ nope: 1 }), null);
+  });
+}
 
 console.log(`\n${passed} testes passaram${process.exitCode ? " — HÁ FALHAS" : ""}`);
