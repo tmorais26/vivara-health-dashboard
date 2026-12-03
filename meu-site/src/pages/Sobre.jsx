@@ -31,7 +31,7 @@ const T = {
     process: [
       ["01", "Falámos com médicos e pacientes", "Ouvimos o que se perde entre consultas e o que gostariam de ter à mão."],
       ["02", "Desenhámos com médicos em prática", "Cada funcionalidade validada por quem está na consulta todos os dias."],
-      ["03", "Testado com pacientes", "Quem a vai usar experimentou-a no dia a dia, em casa e entre consultas."],
+      ["03", "Testado com pacientes", "Com quem valoriza a sua saúde e a quer acompanhar de perto, no dia a dia."],
     ],
     clearBadge: "Para ser claro",
     clearTitle: "O que a Vivara não é.",
@@ -69,7 +69,7 @@ const T = {
     process: [
       ["01", "We talked to doctors and patients", "We listened to what gets lost between appointments and what they wish they had at hand."],
       ["02", "We designed with practising doctors", "Every feature validated by people who are in the consulting room every day."],
-      ["03", "Tested with patients", "The people who will use it tried it in daily life, at home and between appointments."],
+      ["03", "Tested with patients", "With people who value their health and want to follow it closely, every day."],
     ],
     clearBadge: "To be clear",
     clearTitle: "What Vivara is not.",
