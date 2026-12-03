@@ -1738,6 +1738,7 @@ function SymptomTrendCard({ entries }: { entries: SymptomEntry[] }) {
 function SintomasScreen() {
   const { go } = useNav();
   const { L, lang } = useLang();
+  const appToday = useAppToday();
   // Conta real: começa vazio (o histórico de sintomas de demonstração é da Maria).
   const isReal = useAccount().mode === "real";
   const [entries, setEntries] = useState<SymptomEntry[]>(isReal ? [] : SYMPTOM_LOG);
@@ -1754,7 +1755,7 @@ function SintomasScreen() {
     if (!weekMap.has(wk)) weekMap.set(wk, []);
     weekMap.get(wk)!.push(e);
   }
-  const todayWeek = startOfWeek(APP_TODAY).getTime();
+  const todayWeek = startOfWeek(appToday).getTime();
   const weekEntries = [...weekMap.entries()].sort((a, b) => b[0] - a[0]);
   const thisWeekCount = weekMap.get(todayWeek)?.length ?? 0;
 
@@ -1782,7 +1783,7 @@ function SintomasScreen() {
     const preset = SYMPTOM_PRESETS.find((s) => s.id === formSymptom)!;
     const next: SymptomEntry = {
       id: preset.id, namePt: preset.namePt, nameEn: preset.nameEn,
-      intensity: formIntensity, at: APP_TODAY.toISOString(),
+      intensity: formIntensity, at: appToday.toISOString(),
       notePt: formNote || undefined, noteEn: formNote || undefined,
     };
     setEntries((prev) => [next, ...prev]);
@@ -2096,14 +2097,15 @@ const MONTHS_LONG_EN = ["January","February","March","April","May","June","July"
 function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "calendario" }) {
   const { go } = useNav();
   const { L, lang } = useLang();
+  const appToday = useAppToday();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<RecordType | "all">("all");
   const [range, setRange] = useState("all");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   // Lista ou calendário: os mesmos registos, vistos por mês.
   const [view, setView] = useState<"lista" | "calendario">(initialView);
-  const todayKey = dayKey(APP_TODAY);
-  const [ym, setYm] = useState({ year: APP_TODAY.getFullYear(), month: APP_TODAY.getMonth() });
+  const todayKey = dayKey(appToday);
+  const [ym, setYm] = useState({ year: appToday.getFullYear(), month: appToday.getMonth() });
   const [selDay, setSelDay] = useState(todayKey);
   const uploads = useUploads();
   const { mode: accMode } = useAccount();
@@ -2116,7 +2118,7 @@ function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "ca
   // relógio real — os dados de demonstração são de 2026 e um "últimos 30 dias"
   // ancorado no relógio devolveria uma lista vazia.
   const months = RANGE_OPTIONS.find((r) => r.id === range)?.months ?? null;
-  const cutoff = months == null ? null : new Date(new Date(APP_TODAY).setMonth(APP_TODAY.getMonth() - months));
+  const cutoff = months == null ? null : new Date(new Date(appToday).setMonth(appToday.getMonth() - months));
 
   const matches = (e: RecordEntry) => {
     if (filter !== "all" && e.type !== filter) return false;
@@ -2128,7 +2130,7 @@ function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "ca
     if (!matches(e)) return false;
     // Entradas futuras (consultas agendadas) escapam ao corte: não faz sentido
     // "últimos 30 dias" esconder a consulta da semana que vem.
-    if (cutoff && new Date(e.iso) < cutoff && new Date(e.iso) <= APP_TODAY) return false;
+    if (cutoff && new Date(e.iso) < cutoff && new Date(e.iso) <= appToday) return false;
     return true;
   });
   // No calendário o período não se aplica: navega-se pelos meses.
@@ -2143,7 +2145,7 @@ function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "ca
   const groups: { key: string; label: string; items: RecordEntry[] }[] = [];
   for (const e of entries) {
     const d = new Date(e.iso);
-    const future = d > APP_TODAY;
+    const future = d > appToday;
     const key = future ? "upcoming" : `${d.getFullYear()}-${d.getMonth()}`;
     const label = future
       ? L("Próximos", "Upcoming")
@@ -3765,7 +3767,7 @@ function CondicoesScreen() {
   const [note, setNote] = useState("");
   const [errs, setErrs] = useState<{ name?: string; since?: string }>({});
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
-  const thisYear = APP_TODAY.getFullYear();
+  const thisYear = new Date().getFullYear();
 
   const suggestions = view === "form" && name.trim().length >= 2 && !CONDITION_LIST.some(([pt, en]) => pt === name || en === name)
     ? searchConditions(name) : [];
