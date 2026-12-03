@@ -40,6 +40,11 @@ scripts/testes-sql.sh            # corre supabase/tests/*.sql
 Corra `scripts/comparar-esquema.sql` em produção e na base local: os resumos (`h`) de cada
 categoria têm de ser iguais. Se não forem, alguém alterou a base à mão sem migração.
 
+## Diferenças do projeto de testes
+
+- O agendamento horário das cobranças (`vivara-cobrancas`) está desligado no `vivara-testes`,
+  para não chamar a produção. Os avisos diários (`vivara-notificacoes-diarias`) ficam ligados.
+
 ## Regras
 
 - Alterações à base só por migração em `supabase/migrations` (nunca à mão no painel).

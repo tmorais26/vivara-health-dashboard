@@ -77,4 +77,4 @@ jobs:
         if: steps.acesso.outputs.ok == '1'
         run: |
           supabase link --project-ref "$PROJETO_TESTES"
-          supabase db push --include-all
+          supabase db push --linked --include-all
