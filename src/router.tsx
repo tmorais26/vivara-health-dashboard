@@ -1,9 +1,15 @@
+import { useEffect } from "react";
+import * as Sentry from "@sentry/tanstackstart-react";
 import { createRouter, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
 function DefaultErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const mensagem = error instanceof Error ? error.message : String(error ?? "");
+  // Erros apanhados por este ecrã não chegam sozinhos ao Sentry.
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -63,6 +69,10 @@ export const getRouter = () => {
     defaultPreloadStaleTime: 0,
     defaultErrorComponent: DefaultErrorComponent,
   });
+
+  if (!router.isServer) {
+    Sentry.addIntegration(Sentry.tanstackRouterBrowserTracingIntegration(router));
+  }
 
   return router;
 };
