@@ -21,11 +21,9 @@ import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as NovaPalavraPasseRouteImport } from './routes/nova-palavra-passe'
 import { Route as ReconsentimentoRouteImport } from './routes/reconsentimento'
-import { Route as SentryTesteRouteImport } from './routes/sentry-teste'
 import { Route as ApiCobrancasRouteImport } from './routes/api/cobrancas'
 import { Route as ApiEasypayRouteImport } from './routes/api/easypay'
 import { Route as ApiLembretesRouteImport } from './routes/api/lembretes'
-import { Route as ApiSentryTesteRouteImport } from './routes/api/sentry-teste'
 import { Route as ConfirmarTokenRouteImport } from './routes/confirmar.$token'
 import { Route as ConsultaEventoIdRouteImport } from './routes/consulta.$eventoId'
 import { Route as DefinicoesRecomendarRouteImport } from './routes/definicoes_.recomendar'
@@ -93,11 +91,6 @@ const ReconsentimentoRoute = ReconsentimentoRouteImport.update({
   path: '/reconsentimento',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SentryTesteRoute = SentryTesteRouteImport.update({
-  id: '/sentry-teste',
-  path: '/sentry-teste',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiCobrancasRoute = ApiCobrancasRouteImport.update({
   id: '/api/cobrancas',
   path: '/api/cobrancas',
@@ -111,11 +104,6 @@ const ApiEasypayRoute = ApiEasypayRouteImport.update({
 const ApiLembretesRoute = ApiLembretesRouteImport.update({
   id: '/api/lembretes',
   path: '/api/lembretes',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSentryTesteRoute = ApiSentryTesteRouteImport.update({
-  id: '/api/sentry-teste',
-  path: '/api/sentry-teste',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfirmarTokenRoute = ConfirmarTokenRouteImport.update({
@@ -162,11 +150,9 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
-  '/sentry-teste': typeof SentryTesteRoute
   '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
-  '/api/sentry-teste': typeof ApiSentryTesteRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes/recomendar': typeof DefinicoesRecomendarRoute
@@ -187,11 +173,9 @@ export interface FileRoutesByTo {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
-  '/sentry-teste': typeof SentryTesteRoute
   '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
-  '/api/sentry-teste': typeof ApiSentryTesteRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes/recomendar': typeof DefinicoesRecomendarRoute
@@ -213,11 +197,9 @@ export interface FileRoutesById {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
-  '/sentry-teste': typeof SentryTesteRoute
   '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
-  '/api/sentry-teste': typeof ApiSentryTesteRoute
   '/confirmar/$token': typeof ConfirmarTokenRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/definicoes_/recomendar': typeof DefinicoesRecomendarRoute
@@ -240,11 +222,9 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
-    | '/sentry-teste'
     | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
-    | '/api/sentry-teste'
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes/recomendar'
@@ -265,11 +245,9 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
-    | '/sentry-teste'
     | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
-    | '/api/sentry-teste'
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes/recomendar'
@@ -290,11 +268,9 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
-    | '/sentry-teste'
     | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
-    | '/api/sentry-teste'
     | '/confirmar/$token'
     | '/consulta/$eventoId'
     | '/definicoes_/recomendar'
@@ -316,11 +292,9 @@ export interface RootRouteChildren {
   NotificacoesRoute: typeof NotificacoesRoute
   NovaPalavraPasseRoute: typeof NovaPalavraPasseRoute
   ReconsentimentoRoute: typeof ReconsentimentoRoute
-  SentryTesteRoute: typeof SentryTesteRoute
   ApiCobrancasRoute: typeof ApiCobrancasRoute
   ApiEasypayRoute: typeof ApiEasypayRoute
   ApiLembretesRoute: typeof ApiLembretesRoute
-  ApiSentryTesteRoute: typeof ApiSentryTesteRoute
   ConfirmarTokenRoute: typeof ConfirmarTokenRoute
   ConsultaEventoIdRoute: typeof ConsultaEventoIdRoute
   DefinicoesRecomendarRoute: typeof DefinicoesRecomendarRoute
@@ -415,13 +389,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReconsentimentoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sentry-teste': {
-      id: '/sentry-teste'
-      path: '/sentry-teste'
-      fullPath: '/sentry-teste'
-      preLoaderRoute: typeof SentryTesteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/cobrancas': {
       id: '/api/cobrancas'
       path: '/api/cobrancas'
@@ -441,13 +408,6 @@ declare module '@tanstack/react-router' {
       path: '/api/lembretes'
       fullPath: '/api/lembretes'
       preLoaderRoute: typeof ApiLembretesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/sentry-teste': {
-      id: '/api/sentry-teste'
-      path: '/api/sentry-teste'
-      fullPath: '/api/sentry-teste'
-      preLoaderRoute: typeof ApiSentryTesteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/confirmar/$token': {
@@ -508,11 +468,9 @@ const rootRouteChildren: RootRouteChildren = {
   NotificacoesRoute: NotificacoesRoute,
   NovaPalavraPasseRoute: NovaPalavraPasseRoute,
   ReconsentimentoRoute: ReconsentimentoRoute,
-  SentryTesteRoute: SentryTesteRoute,
   ApiCobrancasRoute: ApiCobrancasRoute,
   ApiEasypayRoute: ApiEasypayRoute,
   ApiLembretesRoute: ApiLembretesRoute,
-  ApiSentryTesteRoute: ApiSentryTesteRoute,
   ConfirmarTokenRoute: ConfirmarTokenRoute,
   ConsultaEventoIdRoute: ConsultaEventoIdRoute,
   DefinicoesRecomendarRoute: DefinicoesRecomendarRoute,
