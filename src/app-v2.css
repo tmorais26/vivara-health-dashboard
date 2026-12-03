@@ -2131,3 +2131,8 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-chat-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 4px 4px 10px;border-radius:999px;background:var(--bg-elev-2);border:1px solid var(--line-strong);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .rv-chat-chip button{appearance:none;border:none;background:var(--bg-elev-3);color:var(--fg);width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;}
 .rv-chat-pending .rv-field-error{flex-basis:100%;margin:0;}
+
+/* Estado vazio das contas reais (sem dados de demonstração) */
+.rv-empty-card{margin:8px 20px 14px;padding:18px 16px;border-radius:var(--radius);border:1px dashed var(--line-strong);background:var(--bg-elev, transparent);}
+.rv-empty-title{font-size:15px;font-weight:600;color:var(--fg);margin-bottom:4px;}
+.rv-empty-text{font-size:13px;line-height:1.45;color:var(--fg-70);}

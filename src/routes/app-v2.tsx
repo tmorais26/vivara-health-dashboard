@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, useContext, createContext, useRef, useCallback, useEffect, Fragment, type ReactNode } from "react";
+import { useState, useContext, createContext, useRef, useCallback, useEffect, useMemo, Fragment, type ReactNode } from "react";
 import { whoopAuthUrl, whoopExchange, whoopStatus, whoopDisconnect, type WhoopStatus } from "@/lib/whoop.server";
 import { translate, LANG_STORAGE_KEY, type Lang } from "@/lib/app-v2-i18n";
 import type { ExtractedDoc, ParsedValue } from "@/lib/lab-parse";
@@ -242,8 +242,9 @@ function InfoDrawer({ title, onClose, children }: { title: string; onClose: () =
 const IDADE_REAL = 47; // idade da persona de demonstração; o utente pode alterá-la
 const AGE_KEY = "rv-profile-age-v1";
 
-function useChronoAge(): [number, (n: number) => void] {
-  const [age, setAge] = useState(IDADE_REAL);
+function useChronoAge(fallback: number | null = IDADE_REAL): [number | null, (n: number) => void] {
+  // Numa conta real não há idade inventada: só a que a pessoa indicar.
+  const [age, setAge] = useState<number | null>(fallback);
   useEffect(() => {
     try {
       const v = Number(localStorage.getItem(AGE_KEY));
@@ -300,13 +301,19 @@ function BioAgeCard({ whoop }: { whoop: WhoopStatus | null }) {
   const { t, L, lang } = useLang();
   const { go } = useNav();
   const uploads = useUploads();
-  const [realAge, setRealAge] = useChronoAge();
+  const { mode } = useAccount();
+  const isReal = mode === "real";
+  const [realAge, setRealAge] = useChronoAge(isReal ? null : IDADE_REAL);
   const [editing, setEditing] = useState(false);
   const [info, setInfo] = useState(false);
 
-  const fromUploads = uploads.length > 0;
+  // Conta real: só as análises que a pessoa carregou, nunca o painel de demonstração.
+  const fromUploads = isReal || uploads.length > 0;
   const inputs = fromUploads ? phenoInputsFromUploads(uploads) : phenoInputsFromDemo();
-  const result = phenoAge(inputs, realAge);
+  // Sem idade indicada, mostra primeiro o que falta nas análises (se faltar).
+  const probe = realAge == null ? phenoAge(inputs, 50) : null;
+  const result = realAge != null ? phenoAge(inputs, realAge)
+    : probe && probe.status === "missing" ? probe : { status: "age" as const };
   const bio = result.status === "ok" ? Math.round(result.age) : null;
   const shown = useCountUp(bio ?? 0);
 
@@ -323,13 +330,13 @@ function BioAgeCard({ whoop }: { whoop: WhoopStatus | null }) {
   };
   const ageControl = editing ? (
     <input className="rv-bioage-age-input" type="number" inputMode="numeric" min={18} max={110}
-      defaultValue={realAge} autoFocus
+      defaultValue={realAge ?? ""} autoFocus
       onBlur={(e) => commitAge(e.target.value)}
       onKeyDown={(e) => { if (e.key === "Enter") commitAge((e.target as HTMLInputElement).value); }}
       aria-label={L("Idade real","Actual age")}/>
   ) : (
     <button type="button" className="rv-bioage-age-btn" onClick={() => setEditing(true)} aria-label={L("Alterar idade real","Change actual age")}>
-      {realAge}
+      {realAge ?? "—"}
     </button>
   );
 
@@ -343,7 +350,7 @@ function BioAgeCard({ whoop }: { whoop: WhoopStatus | null }) {
       ].filter((x) => x.r != null)
     : [];
 
-  const diff = bio != null ? realAge - bio : 0;
+  const diff = bio != null && realAge != null ? realAge - bio : 0;
   const younger = diff > 0;
   const unitWord = Math.abs(diff) === 1 ? t("bioage.year") : t("bioage.years");
   const missingList = result.status === "missing" ? [...result.missing, ...result.invalid] : [];
@@ -369,7 +376,7 @@ function BioAgeCard({ whoop }: { whoop: WhoopStatus | null }) {
             <div className="rv-bioage-compare">
               <div className="rv-bioage-row">
                 <span className="rv-bioage-row-label">{t("bioage.biological")}</span>
-                <div className="rv-bioage-bar"><div className="rv-bioage-fill" data-good={younger} style={{width: `${Math.min(100, (bio / realAge) * 100)}%`}}/></div>
+                <div className="rv-bioage-bar"><div className="rv-bioage-fill" data-good={younger} style={{width: `${Math.min(100, (bio / (realAge ?? bio)) * 100)}%`}}/></div>
                 <span className="rv-bioage-row-val">{bio}</span>
               </div>
               <div className="rv-bioage-row">
@@ -712,12 +719,58 @@ function PlanoHoje() {
   );
 }
 
+// Sinais dos últimos 7 dias numa conta real: só valores que vêm de um
+// dispositivo ligado. Sem dados, convida a ligar um wearable.
+function RealSignals(p: {
+  deepSleep: number | null; deepSleepHist: number[]; hrv: number | null; hrvHist: number[];
+  restHr: number | null; restHrHist: number[]; sleepSrc: string | null; hrvSrc: string | null; restHrSrc: string | null;
+}) {
+  const { go } = useNav();
+  const { t, L } = useLang();
+  const rows = [
+    { key: "sleep", icon: Icon.moon, name: t("signal.deepSleep"), sub: t("signal.deepSleepSub"), src: p.sleepSrc, v: p.deepSleep, hist: p.deepSleepHist, unit: "min", color: "var(--lime)" },
+    { key: "hrv", icon: Icon.heart, name: t("signal.hrv"), sub: t("signal.hrvSub"), src: p.hrvSrc, v: p.hrv, hist: p.hrvHist, unit: "ms", color: "var(--watch)" },
+    { key: "rhr", icon: Icon.zap, name: t("signal.restHr"), sub: t("signal.restHrSub"), src: p.restHrSrc, v: p.restHr, hist: p.restHrHist, unit: "bpm", color: "var(--lime)" },
+  ].filter((r) => r.v != null);
+  return (
+    <section className="rv-section">
+      <div className="rv-section-head">
+        <h3>{t("home.last7")}</h3>
+        {rows.length > 0 && <a style={{cursor: "pointer"}} onClick={() => go("devices")}>{L("Dispositivos","Devices")}</a>}
+      </div>
+      {rows.length === 0 ? (
+        <div className="rv-empty-card" style={{margin: 0}}>
+          <div className="rv-empty-title">{L("Sem dados de um dispositivo","No device data")}</div>
+          <div className="rv-empty-text">{L("Ligue um relógio ou anel para ver aqui o sono, a variabilidade cardíaca e a frequência em repouso.",
+            "Connect a watch or ring to see sleep, heart rate variability and resting heart rate here.")}</div>
+          <button className="rv-cta-ghost" style={{margin: "12px 0 0", width: "100%"}} onClick={() => go("devices")}>{L("Ligar dispositivo","Connect device")}</button>
+        </div>
+      ) : (
+        <div className="rv-signals">
+          {rows.map((r) => (
+            <div key={r.key} className="rv-signal">
+              <div className="rv-signal-icon">{r.icon}</div>
+              <div className="rv-signal-meta">
+                <span className="rv-signal-name">{r.name}</span>
+                <span className="rv-signal-sub">{r.src ? `${r.sub} · ${r.src}` : r.sub}</span>
+              </div>
+              <span className="rv-signal-val">{r.v} <span style={{color: "var(--fg-50)", fontSize: 11}}>{r.unit}</span></span>
+              {r.hist.length >= 2 && <Spark pts={r.hist} color={r.color}/>}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ─── 00 Home ─────────────────────────────────────────
 function HomeScreenV2() {
   const { go } = useNav();
   const { t, L } = useLang();
   const { status: whoop } = useWhoopStatus();
-  const { firstName } = useAccount();
+  const { firstName, mode } = useAccount();
+  const isReal = mode === "real";
   const unreadCount = useNotifications().unread.length;
   const wm = whoop?.connected ? whoop.metrics : null;
 
@@ -766,7 +819,8 @@ function HomeScreenV2() {
 
       <div className="rv-body">
         <BioAgeCard whoop={whoop} />
-        <ScoreLongevidadeCard />
+        {/* O score ainda é uma estimativa de demonstração: não aparece em contas reais. */}
+        {!isReal && <ScoreLongevidadeCard />}
         <WhoopHomeCard status={whoop} />
 
         <div className="rv-actions">
@@ -778,13 +832,21 @@ function HomeScreenV2() {
             <span className="rv-action-icon">{Icon.bars}</span>
             <span>{t("action.analyses")}</span>
           </button>
-          <button className="rv-action" data-accent="violet" onClick={() => go("summary")}>
-            <span className="rv-action-icon">{Icon.doc}</span>
-            <span>{t("action.summary")}</span>
-          </button>
+          {/* O resumo de consulta ainda é de demonstração; na conta real o atalho abre as consultas. */}
+          {isReal ? (
+            <button className="rv-action" data-accent="violet" onClick={() => go("consultas")}>
+              <span className="rv-action-icon">{CalIcon}</span>
+              <span>{L("Consultas","Appointments")}</span>
+            </button>
+          ) : (
+            <button className="rv-action" data-accent="violet" onClick={() => go("summary")}>
+              <span className="rv-action-icon">{Icon.doc}</span>
+              <span>{t("action.summary")}</span>
+            </button>
+          )}
         </div>
 
-        <section className="rv-section">
+        {!isReal && <section className="rv-section">
           <div className="rv-section-head">
             <h3>{t("home.signalTitle")}</h3>
             <a style={{cursor: "pointer"}} onClick={() => go("diary")}>{t("home.history")}</a>
@@ -802,8 +864,10 @@ function HomeScreenV2() {
                 : L("Sem dispositivo ligado","No device connected")}
             </div>
           </div>
-        </section>
+        </section>}
 
+        {isReal ? <RealSignals deepSleep={deepSleepLive} deepSleepHist={deepSleepHist} hrv={hrvLive} hrvHist={hrvHist}
+            restHr={restHrLive} restHrHist={restHrHist} sleepSrc={sleepSrc} hrvSrc={hrvSrc} restHrSrc={restHrSrc} /> :
         <section className="rv-section">
           <div className="rv-section-head">
             <h3>{t("home.last7")}</h3>
@@ -855,9 +919,10 @@ function HomeScreenV2() {
               <Spark pts={restHrHist.length >= 2 ? restHrHist : [62,60,58,57,59,56,58]} color="var(--lime)"/>
             </div>
           </div>
-        </section>
+        </section>}
 
-        <PlanoHoje />
+        {/* Plano de demonstração (medicação e suplementos fictícios): só na conta de demonstração. */}
+        {!isReal && <PlanoHoje />}
 
         <HomePagamentosAviso />
         <HomeNextConsulta />
@@ -1042,8 +1107,16 @@ function stateFromRange(v: number, r: { min: number | null; max: number | null }
   return "optimal";
 }
 
-function mergeUploads(base: BioMarker[], uploads: StoredUpload[]): BioMarker[] {
-  if (uploads.length === 0) return base;
+/** Marcadores a mostrar. Numa conta real só entram os das análises carregadas
+ *  (o painel de demonstração serve apenas de catálogo: painel, alvo, unidade). */
+function useMarkers(): BioMarker[] {
+  const uploads = useUploads();
+  const { mode } = useAccount();
+  return useMemo(() => mergeUploads(BIOMARKERS, uploads, mode === "real"), [uploads, mode]);
+}
+
+function mergeUploads(base: BioMarker[], uploads: StoredUpload[], onlyUploaded = false): BioMarker[] {
+  if (uploads.length === 0) return onlyUploaded ? [] : base;
 
   // Série por marcador, da colheita mais antiga para a mais recente. Se o
   // mesmo marcador aparece no mesmo dia em dois documentos, fica o do
@@ -1068,7 +1141,7 @@ function mergeUploads(base: BioMarker[], uploads: StoredUpload[]): BioMarker[] {
       if (keepNew) list[list.indexOf(same)] = winner;
     }
   }
-  if (series.size === 0) return base;
+  if (series.size === 0) return onlyUploaded ? [] : base;
 
   const shape = (name: string, pts: (MarkerPoint & { ref: string })[], prev?: BioMarker): BioMarker => {
     const last = pts[pts.length - 1];
@@ -1096,9 +1169,9 @@ function mergeUploads(base: BioMarker[], uploads: StoredUpload[]): BioMarker[] {
     };
   };
 
-  const merged = base.map((b) => {
+  const merged = base.flatMap((b) => {
     const pts = series.get(b.name);
-    return pts ? shape(b.name, pts, b) : b;
+    return pts ? [shape(b.name, pts, b)] : onlyUploaded ? [] : [b];
   });
   const known = new Set(base.map((b) => b.name));
   for (const [name, pts] of series) if (!known.has(name)) merged.push(shape(name, pts));
@@ -1252,10 +1325,10 @@ function DadosScreen() {
   const { go } = useNav();
   const { t, L } = useLang();
   const [panelId, setPanelId] = useState<string | null>(null);
-  const uploads = useUploads();
   // Os valores confirmados nas análises carregadas substituem os do painel de
-  // demonstração — é aqui que "ir para o histórico" acontece.
-  const markers = mergeUploads(BIOMARKERS, uploads);
+  // demonstração — é aqui que "ir para o histórico" acontece. Numa conta real
+  // só aparecem os marcadores carregados.
+  const markers = useMarkers();
   // "Das suas análises" agrupa por proveniência, não por painel temático: um
   // marcador carregado continua a pertencer ao painel dele (a glicose é
   // cardiometabólica venha de onde vier), e o que muda é a origem do valor.
@@ -1281,14 +1354,21 @@ function DadosScreen() {
 
         <div className="rv-panel-chips">
           <button className="rv-period-chip" data-active={panelId === null || undefined} onClick={() => setPanelId(null)}>{L("Ver tudo","View all")}</button>
-          {BIO_PANELS.filter((p) => p.id !== "carregados" || uploadedCount > 0).map((p) => (
+          {BIO_PANELS.filter((p) => (p.id === "carregados" ? uploadedCount > 0 : markers.some((b) => b.panel === p.id))).map((p) => (
             <button key={p.id} className="rv-period-chip" data-active={panelId === p.id || undefined} onClick={() => setPanelId(p.id)}>
               <span style={{display: "inline-flex", verticalAlign: "-3px", marginRight: 4}}>{p.icon}</span>{L(p.namePt, p.nameEn)}
             </button>
           ))}
         </div>
 
-        <BioStateSummary markers={gridList} />
+        {markers.length === 0 ? (
+          <div className="rv-empty-card">
+            <div className="rv-empty-title">{L("Ainda não há análises","No lab results yet")}</div>
+            <div className="rv-empty-text">{L("Carregue o PDF ou uma fotografia de uma análise. Os valores ficam aqui, com o histórico de cada marcador.",
+              "Upload the PDF or a photo of a lab result. The values appear here, with each marker's history.")}</div>
+            <button className="rv-cta-ghost" style={{margin: "12px 0 0", width: "100%"}} onClick={() => go("upload")}>{L("Carregar análise","Upload lab result")}</button>
+          </div>
+        ) : <BioStateSummary markers={gridList} />}
         {uploadedCount > 0 && (
           <div className="rv-bio-fromyou">
             {L(`${uploadedCount} valores vêm das suas análises carregadas`,
@@ -1648,7 +1728,9 @@ function SymptomTrendCard({ entries }: { entries: SymptomEntry[] }) {
 function SintomasScreen() {
   const { go } = useNav();
   const { L, lang } = useLang();
-  const [entries, setEntries] = useState<SymptomEntry[]>(SYMPTOM_LOG);
+  // Conta real: começa vazio (o histórico de sintomas de demonstração é da Maria).
+  const isReal = useAccount().mode === "real";
+  const [entries, setEntries] = useState<SymptomEntry[]>(isReal ? [] : SYMPTOM_LOG);
   const [showForm, setShowForm] = useState(false);
   const [formSymptom, setFormSymptom] = useState(SYMPTOM_PRESETS[2].id);
   const [formIntensity, setFormIntensity] = useState(3);
@@ -1935,7 +2017,7 @@ function uploadTitle(u: StoredUpload, lang: Lang): string {
 
 // A timeline é montada a partir das mesmas fontes que alimentam os outros
 // ecrãs — não há aqui uma segunda cópia dos dados a divergir com o tempo.
-function buildTimeline(uploads: StoredUpload[] = []): RecordEntry[] {
+function buildTimeline(uploads: StoredUpload[] = [], withDemo = true): RecordEntry[] {
   const carregadas: RecordEntry[] = uploads.map((u) => ({
     id: u.id,
     type: "analise" as const,
@@ -1947,7 +2029,7 @@ function buildTimeline(uploads: StoredUpload[] = []): RecordEntry[] {
     subPt: `${u.values.length} valores lidos · PDF ${u.pages} pág.`,
     subEn: `${u.values.length} values read · ${u.pages}-page PDF`,
   }));
-  return [...carregadas, ...buildMockTimeline()].sort(
+  return [...carregadas, ...(withDemo ? buildMockTimeline() : [])].sort(
     (a, b) => new Date(b.iso).getTime() - new Date(a.iso).getTime(),
   );
 }
@@ -2007,8 +2089,10 @@ function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "ca
   const [ym, setYm] = useState({ year: APP_TODAY.getFullYear(), month: APP_TODAY.getMonth() });
   const [selDay, setSelDay] = useState(todayKey);
   const uploads = useUploads();
+  const { mode: accMode } = useAccount();
 
-  const all = buildTimeline(uploads);
+  // Conta real: só o que a pessoa carregou (sem sintomas, consultas e medicação de demonstração).
+  const all = buildTimeline(uploads, accMode !== "real");
   const term = q.trim().toLowerCase();
 
   // O intervalo conta para trás a partir da data de referência da app, não do
@@ -3800,16 +3884,17 @@ function useAssistantFacts(): AsstFacts {
   const notifs = useNotifications();
   const today = useAppToday();
   const clinicAppts = useClinicAppts();
+  const isReal = useAccount().mode === "real";
   return {
     today: dayKey(today),
     appts: clinicAppts.map((a) => ({ id: a.id, iso: a.iso, titlePt: a.titlePt, titleEn: a.titleEn })),
     reminders: reminders.list.map((r) => ({ day: r.day, time: r.time, text: r.text })),
     docs: [
-      ...LAB_DOCS.map((d) => ({ id: d.id, iso: d.iso, lab: d.lab, titlePt: d.titlePt, titleEn: d.titleEn, markers: d.rows.map((r) => r.marker).filter((m): m is string => !!m) })),
+      ...(isReal ? [] : LAB_DOCS).map((d) => ({ id: d.id, iso: d.iso, lab: d.lab, titlePt: d.titlePt, titleEn: d.titleEn, markers: d.rows.map((r) => r.marker).filter((m): m is string => !!m) })),
       ...uploads.map((u) => ({ id: u.id, iso: u.collectedISO, lab: u.lab ?? "—", titlePt: "Análise carregada por si", titleEn: "Lab result you uploaded", markers: u.values.map((v) => v.marker).filter((m): m is string => !!m) })),
     ],
     unread: notifs.unread.map((n) => ({ titlePt: n.titlePt, titleEn: n.titleEn })),
-    supplements: PLANO_HOJE.filter((p) => p.type === "supplement").map((p) => ({
+    supplements: (isReal ? [] : PLANO_HOJE).filter((p) => p.type === "supplement").map((p) => ({
       namePt: translate("pt", p.key), nameEn: translate("en", p.key), whenPt: p.time, whenEn: p.time,
     })),
     conditions: conds.list.map((c) => c.name),
@@ -3908,7 +3993,8 @@ function DiarioScreen() {
   const [mood, setMood] = useState(3);
   const [energy, setEnergy] = useState(2);
   const [sleep, setSleep] = useState("so-so");
-  const [symptoms, setSymptoms] = useState(new Set(["afrontamentos"]));
+  const isReal = useAccount().mode === "real";
+  const [symptoms, setSymptoms] = useState(new Set<string>(isReal ? [] : ["afrontamentos"]));
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(false);
 
@@ -5374,8 +5460,8 @@ function PerfilScreen() {
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("nutricao"); }}>
             <div className="rv-list-icon">{Icon.pill}</div>
             <div className="rv-list-text">
-              <span className="rv-list-name">{L("Nutrição & Suplementos","Nutrition & Supplements")}</span>
-              <span className="rv-list-sub">{L("Dose, objetivo e histórico","Dose, goal and history")}</span>
+              <span className="rv-list-name">{mode === "real" ? L("Nutrição","Nutrition") : L("Nutrição & Suplementos","Nutrition & Supplements")}</span>
+              <span className="rv-list-sub">{mode === "real" ? L("Orientação a partir das suas análises","Guidance from your lab results") : L("Dose, objetivo e histórico","Dose, goal and history")}</span>
             </div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
@@ -5412,11 +5498,12 @@ function PerfilScreen() {
             <div className="rv-list-text"><span className="rv-list-name">{t("profile.privacy")}</span><span className="rv-list-sub">{t("profile.privacySub")}</span></div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
-          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("equipa"); }}>
+          {/* Lista de profissionais ainda de demonstração: não aparece em contas reais. */}
+          {mode !== "real" && <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("equipa"); }}>
             <div className="rv-list-icon"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="5" r="2" stroke="currentColor" strokeWidth="1.4" fill="none"/><path d="M2 13 a5 5 0 0 1 10 0" stroke="currentColor" strokeWidth="1.4" fill="none"/></svg></div>
             <div className="rv-list-text"><span className="rv-list-name">{t("profile.teamAccess")}</span></div>
             <span className="rv-chev">{Icon.chev}</span>
-          </a>
+          </a>}
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("exportar"); }}>
             <div className="rv-list-icon">{Icon.upload}</div>
             <div className="rv-list-text"><span className="rv-list-name">{t("profile.export")}</span></div>
@@ -5626,8 +5713,10 @@ const SUPPLEMENTS: Supplement[] = [
 function NutricaoScreen() {
   const { go } = useNav();
   const { L } = useLang();
+  // Os suplementos desta lista são de demonstração; numa conta real só fica a orientação.
+  const supps = useAccount().mode === "real" ? [] : SUPPLEMENTS;
   return (
-    <SubScreen title={L("Nutrição & Suplementos", "Nutrition & Supplements")} onBack={() => go("profile")}>
+    <SubScreen title={supps.length ? L("Nutrição & Suplementos", "Nutrition & Supplements") : L("Nutrição", "Nutrition")} onBack={() => go("profile")}>
       <button type="button" className="rv-nutri-cta" onClick={() => go("orientacao")}>
         <span className="rv-nutri-cta-icon" aria-hidden="true">{Icon.sparkle}</span>
         <span className="rv-nutri-cta-text">
@@ -5636,14 +5725,14 @@ function NutricaoScreen() {
         </span>
         <span className="rv-chev">{Icon.chev}</span>
       </button>
-      <div className="rv-consent">
+      {supps.length > 0 && <div className="rv-consent">
         <div className="rv-consent-title">{L("Contexto e histórico", "Context and history")}</div>
         <p className="rv-consent-text">
           {L("Definidos pela sua equipa clínica. Para marcar como tomado hoje, use o Plano de hoje na página inicial.", "Set by your clinical team. To mark as taken today, use Today's plan on the home screen.")}
         </p>
-      </div>
+      </div>}
 
-      {SUPPLEMENTS.map((s) => (
+      {supps.map((s) => (
         <div key={s.id} className="rv-supp-card">
           <div className="rv-supp-head">
             <div>
@@ -6188,7 +6277,7 @@ type QueryResult =
   | { kind: "refer"; marker?: BioMarker }
   | { kind: "none" };
 
-function runQuery(raw: string): QueryResult {
+function runQuery(raw: string, markers: BioMarker[] = BIOMARKERS): QueryResult {
   const q = norm(raw.trim());
   if (!q) return { kind: "none" };
 
@@ -6196,7 +6285,7 @@ function runQuery(raw: string): QueryResult {
 
   // Marcador mencionado: ganha o nome mais longo que aparece na frase, para
   // "colesterol total" não ser capturado por "colesterol".
-  const marker = BIOMARKERS
+  const marker = markers
     .filter((b) => q.includes(norm(b.name)))
     .sort((a, b) => b.name.length - a.name.length)[0];
 
@@ -6214,7 +6303,9 @@ function PesquisaScreen() {
   const { go } = useNav();
   const { L, lang } = useLang();
   const [q, setQ] = useState("");
-  const result = runQuery(q);
+  const isReal = useAccount().mode === "real";
+  const markers = useMarkers();
+  const result = runQuery(q, markers);
 
   const examples = [
     L("Última análise de Estradiol", "Latest Estradiol result"),
@@ -6222,7 +6313,7 @@ function PesquisaScreen() {
     L("Suplementos activos", "Active supplements"),
   ];
 
-  const supplements = PLANO_HOJE.filter((p) => p.type === "supplement");
+  const supplements = isReal ? [] : PLANO_HOJE.filter((p) => p.type === "supplement");
 
   return (
     <div className="rv-screen">
@@ -7391,8 +7482,10 @@ const NUTRI_DEMO_KEY = "rv-nutri-demo-v1";
 function useNutritionInputs() {
   const uploads = useUploads();
   const conds = useConditions();
-  const [age] = useChronoAge();
-  const markers = mergeUploads(BIOMARKERS, uploads);
+  const { mode } = useAccount();
+  const isReal = mode === "real";
+  const [age] = useChronoAge(isReal ? null : IDADE_REAL);
+  const markers = mergeUploads(BIOMARKERS, uploads, isReal);
   const readings: MarkerReading[] = [];
   for (const m of markers) {
     if (m.points && m.points.length) {
@@ -7403,8 +7496,11 @@ function useNutritionInputs() {
     }
   }
   const conditions = conds.list.filter((c) => c.status === "active").map((c) => c.name);
-  // Persona de demonstração: mulher, IMC 25,2, cintura 82 cm.
-  const profile: NutritionProfile = { age, sex: "F", bmi: 25.2, waistCm: 82 };
+  // Persona de demonstração: mulher, IMC 25,2, cintura 82 cm. Numa conta real
+  // não se inventa nada: só a idade, se a pessoa a indicou.
+  const profile: NutritionProfile = isReal
+    ? { age, sex: null, bmi: null, waistCm: null }
+    : { age, sex: "F", bmi: 25.2, waistCm: 82 };
   return { readings, conditions, profile };
 }
 
