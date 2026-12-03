@@ -2983,6 +2983,7 @@ function lerVistos(): Record<string, string> {
 }
 function marcarVisto(utenteId: string, iso: string) {
   try { const v = lerVistos(); if (!v[utenteId] || v[utenteId] < iso) { v[utenteId] = iso; localStorage.setItem(CHAT_VISTO_KEY, JSON.stringify(v)); } } catch { /* modo privado */ }
+  try { window.dispatchEvent(new Event("rv-chat-visto")); } catch { /* sem janela */ }
 }
 
 // Cache curta para o contador do separador (o TabBar aparece em quase todos os ecrãs).
@@ -3001,8 +3002,10 @@ function useChatPorLer(): number | null {
   useEffect(() => {
     if (mode !== "real") return;
     let alive = true;
-    conversasComCache().then((cs) => { if (alive) { const v = lerVistos(); setN(cs.filter((c) => temNovas(c, v[c.utenteId] ?? null)).length); } }).catch(() => {});
-    return () => { alive = false; };
+    const contar = () => conversasComCache().then((cs) => { if (alive) { const v = lerVistos(); setN(cs.filter((c) => temNovas(c, v[c.utenteId] ?? null)).length); } }).catch(() => {});
+    contar();
+    window.addEventListener("rv-chat-visto", contar);
+    return () => { alive = false; window.removeEventListener("rv-chat-visto", contar); };
   }, [mode]);
   return mode === "real" ? n : null;
 }
