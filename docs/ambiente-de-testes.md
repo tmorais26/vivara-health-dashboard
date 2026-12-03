@@ -9,6 +9,30 @@
 
 Ambos em `eu-central-1` (Frankfurt).
 
+## Pré-visualizações do Vercel
+
+As pré-visualizações (cada ramo e cada pull request) usam o `vivara-testes`; a produção usa a
+base de produção. No Vercel, `VITE_SUPABASE_URL`, `SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+e `SUPABASE_PUBLISHABLE_KEY` têm um valor para *Production* e outro para *Preview*.
+Para as funções do servidor (pagamentos, faturação, IA…) funcionarem nas pré-visualizações, falta
+`SUPABASE_SERVICE_ROLE_KEY` em *Preview* com a chave de servidor do `vivara-testes`.
+
+## Contas de exemplo (só no `vivara-testes`)
+
+Criadas por `supabase/dados-exemplo.sql`. Todas com a mesma palavra-passe das contas de teste
+(não fica no repositório).
+
+| Conta | Papel |
+|---|---|
+| `dona.clinica@vivara-teste.invalid` | Clínica Exemplo — dona (administração e médica) |
+| `medico.clinica@vivara-teste.invalid` | Clínica Exemplo — médico |
+| `rececao.clinica@vivara-teste.invalid` | Clínica Exemplo — receção (administrativa) |
+| `medico.individual@vivara-teste.invalid` | Consultório individual |
+
+A clínica tem 2 serviços, horários de segunda a sexta, 5 utentes fictícios, consultas
+realizadas e marcadas, 2 pagamentos e o seguro Médis com tabela de preços. No primeiro acesso,
+cada conta aceita os documentos legais (como em produção).
+
 ## Verificações automáticas (GitHub Actions, `.github/workflows/ci.yml`)
 
 Em cada pull request e em cada alteração ao `main`:
