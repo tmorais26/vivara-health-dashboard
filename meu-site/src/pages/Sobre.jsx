@@ -10,7 +10,7 @@ const T = {
     header: {
       badge: "Sobre nós",
       title: <>A sua saúde, <em>finalmente junta.</em></>,
-      desc: "Criámos a Vivara para que médicos e pacientes tenham tudo no mesmo sítio, e mais tranquilidade entre consultas.",
+      desc: "Criámos a Vivara para que médicos e pacientes tenham a mesma visão da saúde, num só sítio.",
     },
     problemBadge: "O problema",
     problemTitle: <>A informação existia. <em>Só nunca estava junta.</em></>,
@@ -31,7 +31,7 @@ const T = {
     process: [
       ["01", "Falámos com médicos e pacientes", "Ouvimos o que se perde entre consultas e o que gostariam de ter à mão."],
       ["02", "Desenhámos com médicos em prática", "Cada funcionalidade validada por quem está na consulta todos os dias."],
-      ["03", "Testado com pacientes", "Pessoas comuns usaram a app no seu dia a dia, e não só em laboratório de testes."],
+      ["03", "Testado com pacientes", "Quem a vai usar experimentou-a no dia a dia, em casa e entre consultas."],
     ],
     clearBadge: "Para ser claro",
     clearTitle: "O que a Vivara não é.",
@@ -48,7 +48,7 @@ const T = {
     header: {
       badge: "About us",
       title: <>Your health, <em>finally in one place.</em></>,
-      desc: "We built Vivara so doctors and patients have everything in one place, and more peace of mind between appointments.",
+      desc: "We built Vivara so doctors and patients share the same view of health, in one place.",
     },
     problemBadge: "The problem",
     problemTitle: <>The information existed. <em>It was never in one place.</em></>,
@@ -69,7 +69,7 @@ const T = {
     process: [
       ["01", "We talked to doctors and patients", "We listened to what gets lost between appointments and what they wish they had at hand."],
       ["02", "We designed with practising doctors", "Every feature validated by people who are in the consulting room every day."],
-      ["03", "Tested with patients", "Ordinary people used the app in their daily lives, not just in a testing lab."],
+      ["03", "Tested with patients", "The people who will use it tried it in daily life, at home and between appointments."],
     ],
     clearBadge: "To be clear",
     clearTitle: "What Vivara is not.",
