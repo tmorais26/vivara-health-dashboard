@@ -7,7 +7,8 @@
 | Conta e perfil | enquanto ativa; apagar no fim da janela de exportação após encerramento | já existe `purge_closed_accounts` (diário) |
 | Consentimentos | 5 anos após o fim da conta | prova do consentimento; confirmar prazo |
 | Orientação nutricional e auditoria | enquanto a conta existir | apagar com a conta |
-| Dados do dispositivo (análises, diário) | até o utente apagar | não estão no servidor |
+| Análises carregadas | até o utente apagar | no telemóvel e, se a cópia estiver ligada, na conta (UE); desligar a cópia apaga-a da conta |
+| Diário, sintomas, condições | até o utente apagar | só no telemóvel |
 | Dados clínicos do portal (consultas, documentos, requisições) | **decidido pela clínica** (responsável) | a app não apaga o processo clínico da clínica ao encerrar a conta: só desliga a conta da ficha |
 | Logs técnicos | 30 dias (proposta) | configurar na Vercel/Supabase |
 

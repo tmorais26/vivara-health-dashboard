@@ -44,6 +44,8 @@
 - **30 nov 2026:** a orientação nutricional com IA passou a correr só na UE (Google Vertex AI, multi-região «eu»); deixou de haver caminho para a API da Anthropic nos EUA.
 - **30 nov 2026:** «Apagar já» no ecrã de conta encerrada, que apaga a conta e os dados deste dispositivo.
 - **30 nov 2026:** texto do consentimento da IA atualizado (Claude, processado na UE através do Google Cloud), versão `ia-nutricao-v2`; quem autorizou o texto anterior volta a ser perguntado.
+- **3 dez 2026:** contas reais deixaram de mostrar dados de demonstração (e a IA nutricional deixou de receber o perfil e os marcadores de demonstração).
+- **3 dez 2026:** cópia das análises carregadas na conta (Frankfurt, só o próprio, ligada por omissão com interruptor; desligar apaga a cópia). Cada conta tem o seu espaço no telemóvel. Os ficheiros são apagados com a conta («Apagar já» e tarefa diária após 90 dias).
 - Pedido ao portal para passar exames, documentos e dados administrativos para funções RPC: `docs/portal-funcoes-app-exames-documentos.md`.
 
 ## E a Octo Health? O que se pode reaproveitar

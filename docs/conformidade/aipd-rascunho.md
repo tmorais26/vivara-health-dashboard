@@ -9,7 +9,7 @@ App web do utente da Vivara ligada ao portal das clínicas (mesma base de dados 
 ## 2. Necessidade e proporcionalidade
 
 - Bases legais por finalidade (registo, secção A/B).
-- Minimização: análises carregadas e diário ficam **só no dispositivo**; para a IA vão só dados nutricionais sem identificação direta; emails sem conteúdo clínico.
+- Minimização: diário e sintomas ficam **só no dispositivo**; as análises carregadas ficam no dispositivo e numa cópia na conta (UE, só o próprio acede, pode desligar); para a IA vão só dados nutricionais sem identificação direta; emails sem conteúdo clínico.
 - Transparência: consentimentos separados e versionados; política de privacidade (a rever).
 - Direitos: exportar, retirar consentimentos, encerrar conta (ver `procedimentos.md`).
 

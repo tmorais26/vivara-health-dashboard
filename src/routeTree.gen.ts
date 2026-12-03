@@ -19,6 +19,7 @@ import { Route as PrescricoesRouteImport } from './routes/prescricoes'
 import { Route as RegistoRouteImport } from './routes/registo'
 import { Route as ConsultaEventoIdRouteImport } from './routes/consulta.$eventoId'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
+import { Route as ApiCronApagarContasRouteImport } from './routes/api/cron/apagar-contas'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -70,6 +71,11 @@ const UtentesUtenteIdRoute = UtentesUtenteIdRouteImport.update({
   path: '/utentes/$utenteId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronApagarContasRoute = ApiCronApagarContasRouteImport.update({
+  id: '/api/cron/apagar-contas',
+  path: '/api/cron/apagar-contas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/registo': typeof RegistoRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/registo': typeof RegistoRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   '/registo': typeof RegistoRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
     | '/registo'
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
+    | '/api/cron/apagar-contas'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -133,6 +143,7 @@ export interface FileRouteTypes {
     | '/registo'
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
+    | '/api/cron/apagar-contas'
   id:
     | '__root__'
     | '/'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/registo'
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
+    | '/api/cron/apagar-contas'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +170,7 @@ export interface RootRouteChildren {
   RegistoRoute: typeof RegistoRoute
   ConsultaEventoIdRoute: typeof ConsultaEventoIdRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
+  ApiCronApagarContasRoute: typeof ApiCronApagarContasRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UtentesUtenteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/apagar-contas': {
+      id: '/api/cron/apagar-contas'
+      path: '/api/cron/apagar-contas'
+      fullPath: '/api/cron/apagar-contas'
+      preLoaderRoute: typeof ApiCronApagarContasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -246,6 +266,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegistoRoute: RegistoRoute,
   ConsultaEventoIdRoute: ConsultaEventoIdRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,
+  ApiCronApagarContasRoute: ApiCronApagarContasRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

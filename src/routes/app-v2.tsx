@@ -2010,13 +2010,20 @@ const ANALISE_ENTRIES: RecordEntry[] = LAB_DOCS.map((doc) => ({
 // Análises carregadas pela utente, lidas do armazenamento do dispositivo.
 // Começa vazio e só lê depois de montar: no servidor não há localStorage, e
 // devolver conteúdo diferente dos dois lados partiria a hidratação.
+// Numa conta real só se lê depois de se saber de quem é a conta (cada conta tem
+// o seu espaço no telemóvel); até lá, lista vazia. Atualiza quando a lista muda
+// (análise nova, apagada ou vinda da cópia na conta).
 function useUploads(): StoredUpload[] {
   const [uploads, setUploads] = useState<StoredUpload[]>([]);
+  const { mode } = useAccount();
   useEffect(() => {
     let alive = true;
-    import("@/lib/uploads.store").then((m) => { if (alive) setUploads(m.loadUploads()); });
-    return () => { alive = false; };
-  }, []);
+    let mod: typeof import("@/lib/uploads.store") | null = null;
+    const load = () => { if (alive && mod) setUploads(mode === "real" && !mod.uploadsOwner() ? [] : mod.loadUploads()); };
+    import("@/lib/uploads.store").then((m) => { mod = m; load(); });
+    window.addEventListener("rv-uploads-changed", load);
+    return () => { alive = false; window.removeEventListener("rv-uploads-changed", load); };
+  }, [mode]);
   return uploads;
 }
 
@@ -2607,6 +2614,7 @@ type UploadErr = "notext" | "novalues" | "failed";
 function ShareUploadScreen() {
   const { go, showToast } = useNav();
   const { L, lang } = useLang();
+  const copia = useCopiaAnalises();
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<UploadStep>("pick");
   const [errorKind, setErrorKind] = useState<UploadErr>("failed");
@@ -2766,11 +2774,16 @@ function ShareUploadScreen() {
             <div className="rv-up-privacy">
               <div className="rv-up-privacy-head">
                 <span className="rv-up-privacy-icon">{Icon.shield}</span>
-                {L("O ficheiro não sai do seu telemóvel","The file never leaves your phone")}
+                {copia.on
+                  ? L("Lido no telemóvel, guardado também na sua conta","Read on your phone, also kept in your account")
+                  : L("O ficheiro não sai do seu telemóvel","The file never leaves your phone")}
               </div>
               <p>
-                {L("É lido aqui dentro da app, incluindo o reconhecimento de texto em fotografias. Os valores ficam guardados neste telemóvel e não são enviados para nenhum servidor.",
-                   "It's read here inside the app, including text recognition on photos. The values are stored on this phone and are not sent to any server.")}
+                {copia.on
+                  ? L("É lido aqui dentro da app, incluindo o reconhecimento de texto em fotografias. Depois de o confirmar, fica neste telemóvel e numa cópia na sua conta Vivara (União Europeia), a que só você acede. Pode desligar a cópia em Perfil › Análises carregadas.",
+                      "It's read here inside the app, including text recognition on photos. Once you confirm it, it's kept on this phone and in a copy in your Vivara account (European Union) that only you can access. You can switch the copy off in Profile › Uploaded labs.")
+                  : L("É lido aqui dentro da app, incluindo o reconhecimento de texto em fotografias. Os valores ficam guardados neste telemóvel e não são enviados para nenhum servidor.",
+                      "It's read here inside the app, including text recognition on photos. The values are stored on this phone and are not sent to any server.")}
               </p>
             </div>
 
@@ -5354,6 +5367,7 @@ function PerfilScreen() {
   const liveWeight = body?.weightKg ?? null;
   const liveImc = body?.imc ?? null;
   const { mode, status: account } = useAccount();
+  const copiaPerfil = useCopiaAnalises();
   const real = mode === "real";
   const capi = useConsultasApi();
   const [clinicas, setClinicas] = useState<string[]>([]);
@@ -5455,7 +5469,7 @@ function PerfilScreen() {
             <div className="rv-list-icon">{Icon.doc}</div>
             <div className="rv-list-text">
               <span className="rv-list-name">{L("Análises carregadas","Uploaded labs")}</span>
-              <span className="rv-list-sub">{L("Guardadas no dispositivo · apagar e exportar","Stored on device · delete and export")}</span>
+              <span className="rv-list-sub">{copiaPerfil.on ? L("No telemóvel e na sua conta · apagar e exportar","On your phone and in your account · delete and export") : L("Guardadas no dispositivo · apagar e exportar","Stored on device · delete and export")}</span>
             </div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
@@ -5543,6 +5557,68 @@ function PerfilScreen() {
 // Onde se vê o que está guardado, se o browser se comprometeu a não o
 // apagar, e onde se apaga — porque "fica até o utente apagar" exige que
 // haja uma forma de apagar.
+
+/** Cópia das análises na conta (só contas reais). null = ainda a carregar ou sem conta. */
+function useCopiaAnalises() {
+  const { mode, uid } = useAccount();
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (mode !== "real" || !uid) { setOn(null); return; }
+    let alive = true;
+    const load = () => import("@/lib/uploads.sync").then((m) => m.getCopiaLigada(uid)).then((v) => { if (alive) setOn(v); }).catch(() => {});
+    void load();
+    window.addEventListener("rv-copia-mudou", load);
+    return () => { alive = false; window.removeEventListener("rv-copia-mudou", load); };
+  }, [mode, uid]);
+  const set = async (v: boolean) => {
+    if (!uid) return;
+    await (await import("@/lib/uploads.sync")).setCopiaLigada(uid, v);
+    setOn(v);
+    window.dispatchEvent(new Event("rv-copia-mudou"));
+  };
+  return { real: mode === "real", on, set };
+}
+
+function CopiaContaToggle() {
+  const { L } = useLang();
+  const { showToast } = useNav();
+  const { real, on, set } = useCopiaAnalises();
+  const [confirmOff, setConfirmOff] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!real || on == null) return null;
+  const change = async (v: boolean) => {
+    setBusy(true);
+    try {
+      await set(v);
+      showToast(v ? L("Cópia na conta ligada","Account copy on") : L("Cópia na conta apagada","Account copy deleted"));
+    } catch { showToast(L("Não foi possível alterar. Tente novamente.","Couldn't change it. Please try again.")); }
+    finally { setBusy(false); setConfirmOff(false); }
+  };
+  return (
+    <div className="rv-toggle-list">
+      <button type="button" className="rv-toggle-row" role="switch" aria-checked={on} disabled={busy}
+        onClick={() => (on ? setConfirmOff(true) : change(true))}>
+        <div className="rv-toggle-meta">
+          <div className="rv-toggle-label">{L("Guardar cópia na minha conta","Keep a copy in my account")}</div>
+          <div className="rv-toggle-sub">{L("As análises que carrega ficam também na sua conta Vivara, na União Europeia (Frankfurt). Só você lhes acede. Se mudar de telemóvel, voltam a aparecer.",
+            "The lab results you upload are also kept in your Vivara account, in the European Union (Frankfurt). Only you can access them. If you change phones, they come back.")}</div>
+        </div>
+        <div className="rv-toggle-switch" data-on={on}><span/></div>
+      </button>
+      {confirmOff && (
+        <div className="rv-store-card" style={{margin: "8px 20px 0"}}>
+          <p style={{marginTop: 0}}>{L("Ao desligar, a cópia na sua conta é apagada. As análises ficam só neste telemóvel e perdem-se se o trocar ou limpar o navegador.",
+            "If you switch this off, the copy in your account is deleted. Your results stay only on this phone and are lost if you change it or clear the browser.")}</p>
+          <div className="rv-store-confirm">
+            <button className="rv-device-btn" onClick={() => setConfirmOff(false)} disabled={busy}>{L("Manter","Keep")}</button>
+            <button className="rv-device-btn" data-tone="danger" onClick={() => change(false)} disabled={busy}>{L("Desligar e apagar","Switch off and delete")}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AnalisesGuardadasScreen() {
   const { go, showToast } = useNav();
   const { L, lang } = useLang();
@@ -5556,7 +5632,11 @@ function AnalisesGuardadasScreen() {
     setStatus(await store.storageStatus());
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    window.addEventListener("rv-uploads-changed", refresh);
+    return () => window.removeEventListener("rv-uploads-changed", refresh);
+  }, [refresh]);
 
   const askPersist = async () => {
     const { requestPersistence } = await import("@/lib/uploads.store");
@@ -5590,6 +5670,7 @@ function AnalisesGuardadasScreen() {
 
   return (
     <SubScreen title={L("Análises carregadas","Uploaded labs")} onBack={() => go("profile")}>
+      <CopiaContaToggle />
       {status && (
         <div className="rv-store-card" data-ok={status.persisted || undefined}>
           <div className="rv-store-head">
@@ -6822,6 +6903,8 @@ function AssistantFAB() {
 type AccountMode = "demo" | "real";
 interface AccountCtxValue {
   mode: AccountMode;
+  /** Id da conta real, quando já se sabe (para a cópia das análises). */
+  uid?: string | null;
   firstName: string;
   status: ConsentStatus | null;
   refresh: () => Promise<void>;
@@ -8116,6 +8199,50 @@ function AppV2Page() {
     }
   }, [fetchStatus]);
 
+  // Análises carregadas: cada conta real tem o seu espaço no telemóvel e, com a
+  // cópia ligada, sincroniza com a conta. Na demonstração fica tudo como antes.
+  const [uploadsUid, setUploadsUid] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const store = await import("@/lib/uploads.store");
+      const ok = mode === "real" && !!account && !account.closure && account.health;
+      if (!ok) { store.setUploadsOwner(null); store.setRemoteFileFetcher(null); if (alive) setUploadsUid(null); return; }
+      const { data } = await supabase.auth.getUser();
+      const uid = data.user?.id;
+      if (!alive || !uid) return;
+      store.setUploadsOwner(uid);
+      (await import("@/lib/uploads.sync")).attachRemoteFiles(uid);
+      setUploadsUid(uid);
+    })().catch(() => {});
+    return () => { alive = false; };
+  }, [mode, account]);
+
+  useEffect(() => {
+    if (!uploadsUid) return;
+    let syncing = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const run = async () => {
+      if (syncing) return;
+      syncing = true;
+      try { await (await import("@/lib/uploads.sync")).syncUploads(uploadsUid); }
+      catch (e) { console.warn("[cópia das análises]", e instanceof Error ? e.message : e); }
+      finally { syncing = false; }
+    };
+    const onChange = () => { if (syncing) return; if (timer) clearTimeout(timer); timer = setTimeout(run, 1500); };
+    const onVisible = () => { if (document.visibilityState === "visible") void run(); };
+    void run();
+    window.addEventListener("rv-uploads-changed", onChange);
+    window.addEventListener("rv-copia-mudou", onChange);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("rv-uploads-changed", onChange);
+      window.removeEventListener("rv-copia-mudou", onChange);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [uploadsUid]);
+
   // Sessão real guardada pelo Supabase (inclui o regresso do link de confirmação do email).
   useEffect(() => {
     let alive = true;
@@ -8147,6 +8274,7 @@ function AppV2Page() {
   const firstName = mode === "real" ? (account?.name?.trim().split(/\s+/)[0] || "") : PATIENT_FIRST_NAME;
   const accountValue: AccountCtxValue = {
     mode: mode === "real" ? "real" : "demo",
+    uid: uploadsUid,
     firstName,
     status: account,
     refresh: refreshAccount,

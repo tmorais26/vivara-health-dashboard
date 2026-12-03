@@ -3,7 +3,11 @@
 // Os valores e o texto extraído ficam em localStorage (são poucos KB). O PDF
 // original vai para IndexedDB, que aguenta blobs e tem quota muito maior; se
 // não estiver disponível, grava-se na mesma o resto e perde-se só o botão de
-// abrir o original. Nada disto toca na rede.
+// abrir o original. Este ficheiro não toca na rede; numa conta real com a
+// cópia ligada, uploads.sync.ts envia o mesmo para a conta da pessoa.
+//
+// Cada conta real tem o seu próprio espaço no telemóvel (chave com o id da
+// conta), para nunca se misturarem análises de duas pessoas nem da demonstração.
 
 import type { ParsedValue } from "./lab-parse";
 
@@ -45,10 +49,42 @@ export interface StoredUpload {
 const KEY = "rv-uploads-v1";
 const MAX_LINES = 400; // um relatório longo cabe bem; evita encher o localStorage
 
+let owner: string | null = null;
+/** Conta real com sessão (id do utilizador) ou null na demonstração. */
+export function setUploadsOwner(o: string | null) {
+  if (o === owner) return;
+  owner = o;
+  notify();
+}
+export const uploadsOwner = () => owner;
+const listKey = () => (owner ? `${KEY}:${owner}` : KEY);
+const delKey = () => `rv-uploads-del:${owner}`;
+const fileKey = (id: string) => (owner ? `${owner}/${id}` : id);
+
+export const UPLOADS_EVENT = "rv-uploads-changed";
+function notify() {
+  try { window.dispatchEvent(new Event(UPLOADS_EVENT)); } catch { /* sem janela */ }
+}
+
+/** Ids apagados neste telemóvel que ainda falta apagar na conta. */
+export function loadDeleted(): string[] {
+  if (!owner) return [];
+  try { const v = JSON.parse(localStorage.getItem(delKey()) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+export function clearDeleted(ids: string[]) {
+  if (!owner) return;
+  try { localStorage.setItem(delKey(), JSON.stringify(loadDeleted().filter((x) => !ids.includes(x)))); } catch { /* modo privado */ }
+}
+
+/** Substitui a lista local de uma vez (usado pela sincronização). */
+export function replaceUploads(list: StoredUpload[]) {
+  persist(list);
+}
+
 export function loadUploads(): StoredUpload[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(listKey());
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as StoredUpload[]) : [];
@@ -58,7 +94,8 @@ export function loadUploads(): StoredUpload[] {
 }
 
 function persist(list: StoredUpload[]) {
-  window.localStorage.setItem(KEY, JSON.stringify(list));
+  window.localStorage.setItem(listKey(), JSON.stringify(list));
+  notify();
 }
 
 export function saveUpload(u: StoredUpload): StoredUpload[] {
@@ -68,6 +105,9 @@ export function saveUpload(u: StoredUpload): StoredUpload[] {
 }
 
 export function deleteUpload(id: string): StoredUpload[] {
+  if (owner) {
+    try { localStorage.setItem(delKey(), JSON.stringify([...new Set([...loadDeleted(), id])])); } catch { /* modo privado */ }
+  }
   const list = loadUploads().filter((x) => x.id !== id);
   persist(list);
   void deleteFile(id);
@@ -178,7 +218,7 @@ export async function putFile(id: string, file: File): Promise<boolean> {
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put(file, id);
+      tx.objectStore(STORE).put(file, fileKey(id));
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
@@ -188,12 +228,25 @@ export async function putFile(id: string, file: File): Promise<boolean> {
   });
 }
 
+// Na conta real, se o original não está neste telemóvel, vai-se buscá-lo à
+// cópia da conta (definido por uploads.sync.ts) e guarda-se cá.
+let remoteFile: ((id: string) => Promise<File | null>) | null = null;
+export function setRemoteFileFetcher(fn: ((id: string) => Promise<File | null>) | null) { remoteFile = fn; }
+
 export async function getFile(id: string): Promise<File | null> {
+  const local = await getLocalFile(id);
+  if (local || !owner || !remoteFile) return local;
+  const f = await remoteFile(id).catch(() => null);
+  if (f) await putFile(id, f);
+  return f;
+}
+
+export async function getLocalFile(id: string): Promise<File | null> {
   const db = await openDb();
   if (!db) return null;
   return new Promise((resolve) => {
     try {
-      const req = db.transaction(STORE, "readonly").objectStore(STORE).get(id);
+      const req = db.transaction(STORE, "readonly").objectStore(STORE).get(fileKey(id));
       req.onsuccess = () => resolve((req.result as File) ?? null);
       req.onerror = () => resolve(null);
     } catch {
@@ -206,7 +259,7 @@ export async function deleteFile(id: string): Promise<void> {
   const db = await openDb();
   if (!db) return;
   try {
-    db.transaction(STORE, "readwrite").objectStore(STORE).delete(id);
+    db.transaction(STORE, "readwrite").objectStore(STORE).delete(fileKey(id));
   } catch {
     /* ignorado — o registo já foi removido do localStorage */
   }
