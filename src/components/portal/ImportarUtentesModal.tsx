@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { Upload } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { ModalActions, PrimaryButton, SecondaryButton, SimpleModal } from "@/components/portal/SimpleModal";
+import {
+  ModalActions,
+  PrimaryButton,
+  SecondaryButton,
+  SimpleModal,
+} from "@/components/portal/SimpleModal";
 import { FundamentoLegalDialog } from "@/components/dashboard/FundamentoLegalDialog";
 import { interpretarImportacao, type UtenteImportado } from "@/lib/exportacao";
 import { criarUtentes } from "@/lib/dados";
@@ -66,11 +71,22 @@ export function ImportarUtentesModal({
   }
 
   return (
-    <SimpleModal open={open} onClose={fechar} title={t.importarTitulo} description={t.importarAjuda} width="sm">
+    <SimpleModal
+      open={open}
+      onClose={fechar}
+      title={t.importarTitulo}
+      description={t.importarAjuda}
+      width="sm"
+    >
       <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 py-6 text-center text-sm text-foreground hover:bg-accent/40 focus-within:ring-1 focus-within:ring-ring">
         <Upload className="h-5 w-5 text-muted-foreground" />
         {t.escolherFicheiro}
-        <input type="file" accept=".json,.csv,application/json,text/csv" className="sr-only" onChange={(e) => ler(e.target.files?.[0])} />
+        <input
+          type="file"
+          accept=".json,.csv,application/json,text/csv"
+          className="sr-only"
+          onChange={(e) => ler(e.target.files?.[0])}
+        />
       </label>
       {erro && (
         <p role="alert" className="mt-3 text-xs text-state-alert">
@@ -80,12 +96,19 @@ export function ImportarUtentesModal({
       {lidos && (
         <div role="status" className="mt-3 text-sm text-foreground">
           <p>{t.encontrados(lidos.length)}</p>
-          {ignoradas > 0 && <p className="text-xs text-muted-foreground">{t.linhasIgnoradas(ignoradas)}</p>}
+          {ignoradas > 0 && (
+            <p className="text-xs text-muted-foreground">{t.linhasIgnoradas(ignoradas)}</p>
+          )}
           <ul className="mt-2 max-h-40 overflow-y-auto rounded-xl border border-border text-xs">
             {lidos.slice(0, 200).map((u, i) => (
-              <li key={i} className="flex justify-between gap-3 border-b border-border px-3 py-1.5 last:border-0">
+              <li
+                key={i}
+                className="flex justify-between gap-3 border-b border-border px-3 py-1.5 last:border-0"
+              >
                 <span>{u.nome}</span>
-                <span className="text-muted-foreground">{[u.data_nascimento, u.sexo, u.cidade].filter(Boolean).join(" · ") || "—"}</span>
+                <span className="text-muted-foreground">
+                  {[u.data_nascimento, u.sexo, u.cidade].filter(Boolean).join(" · ") || "—"}
+                </span>
               </li>
             ))}
           </ul>
@@ -94,7 +117,9 @@ export function ImportarUtentesModal({
       <ModalActions>
         <SecondaryButton onClick={fechar}>{t.cancelar}</SecondaryButton>
         {lidos && (
-          <PrimaryButton onClick={() => setPendentes(lidos.map((u) => ({ ...u, id: crypto.randomUUID() })))}>
+          <PrimaryButton
+            onClick={() => setPendentes(lidos.map((u) => ({ ...u, id: crypto.randomUUID() })))}
+          >
             {t.continuar}
           </PrimaryButton>
         )}

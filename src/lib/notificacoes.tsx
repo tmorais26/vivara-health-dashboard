@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSessaoOpcional } from "@/lib/sessao";
 import type { NotificacaoDb } from "@/lib/dados";
@@ -19,7 +27,15 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
 }
 
 export function useNotificacoesDb(): Valor {
-  return useContext(Ctx) ?? { lista: null, naoLidas: 0, marcarLida: async () => {}, marcarTodas: async () => {}, recarregar: async () => {} };
+  return (
+    useContext(Ctx) ?? {
+      lista: null,
+      naoLidas: 0,
+      marcarLida: async () => {},
+      marcarTodas: async () => {},
+      recarregar: async () => {},
+    }
+  );
 }
 
 // Notificações do utilizador (geradas pela base de dados), com atualização em tempo real.
@@ -44,29 +60,40 @@ function useFonte(): Valor {
     void carregar();
     const canal = supabase
       .channel(`notificacoes-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "notificacoes", filter: `user_id=eq.${userId}` }, () => void carregar())
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "notificacoes", filter: `user_id=eq.${userId}` },
+        () => void carregar(),
+      )
       .subscribe();
     return () => {
       void supabase.removeChannel(canal);
     };
   }, [userId, carregar]);
 
-  const marcarLida = useCallback(
-    async (id: string) => {
-      setLista((xs) => xs?.map((n) => (n.id === id ? { ...n, lida: true } : n)) ?? xs);
-      await supabase.from("notificacoes").update({ lida: true }).eq("id", id);
-    },
-    [],
-  );
+  const marcarLida = useCallback(async (id: string) => {
+    setLista((xs) => xs?.map((n) => (n.id === id ? { ...n, lida: true } : n)) ?? xs);
+    await supabase.from("notificacoes").update({ lida: true }).eq("id", id);
+  }, []);
 
   const marcarTodas = useCallback(async () => {
     if (!userId) return;
     setLista((xs) => xs?.map((n) => ({ ...n, lida: true })) ?? xs);
-    await supabase.from("notificacoes").update({ lida: true }).eq("user_id", userId).eq("lida", false);
+    await supabase
+      .from("notificacoes")
+      .update({ lida: true })
+      .eq("user_id", userId)
+      .eq("lida", false);
   }, [userId]);
 
   return useMemo(
-    () => ({ lista, naoLidas: (lista ?? []).filter((n) => !n.lida).length, marcarLida, marcarTodas, recarregar: carregar }),
+    () => ({
+      lista,
+      naoLidas: (lista ?? []).filter((n) => !n.lida).length,
+      marcarLida,
+      marcarTodas,
+      recarregar: carregar,
+    }),
     [lista, marcarLida, marcarTodas, carregar],
   );
 }

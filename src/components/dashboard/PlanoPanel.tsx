@@ -18,10 +18,7 @@ import {
   type Utente,
 } from "@/data/mock-utente";
 
-const tipoMeta: Record<
-  TipoTarefa,
-  { label: string; Icon: typeof Pill; tone: string }
-> = {
+const tipoMeta: Record<TipoTarefa, { label: string; Icon: typeof Pill; tone: string }> = {
   suplemento: {
     label: "Suplemento",
     Icon: Pill,
@@ -82,7 +79,12 @@ export function PlanoPanel({
   }
 
   function abrirNovo(tipo: TipoTarefa = "suplemento") {
-    setDraft({ tipo, titulo: "", detalhe: "", prazo: tipo === "analise" ? "Até próxima consulta" : "Diário" });
+    setDraft({
+      tipo,
+      titulo: "",
+      detalhe: "",
+      prazo: tipo === "analise" ? "Até próxima consulta" : "Diário",
+    });
     setCriando(true);
   }
 
@@ -111,7 +113,11 @@ export function PlanoPanel({
     setTarefas((prev) =>
       prev.map((t) =>
         t.id === id
-          ? { ...t, feita: !t.feita, feitaEm: !t.feita ? new Date().toISOString().slice(0, 10) : undefined }
+          ? {
+              ...t,
+              feita: !t.feita,
+              feitaEm: !t.feita ? new Date().toISOString().slice(0, 10) : undefined,
+            }
           : t,
       ),
     );
@@ -171,7 +177,9 @@ export function PlanoPanel({
             <TarefaRow
               key={t.id}
               tarefa={t}
-              marcador={t.marcadorId ? utente.marcadores.find((m) => m.id === t.marcadorId) : undefined}
+              marcador={
+                t.marcadorId ? utente.marcadores.find((m) => m.id === t.marcadorId) : undefined
+              }
               onToggle={() => toggle(t.id)}
               onRemove={() => remover(t.id)}
             />
@@ -216,13 +224,7 @@ export function PlanoPanel({
   );
 }
 
-function QuickAddButton({
-  tipo,
-  onClick,
-}: {
-  tipo: TipoTarefa;
-  onClick: () => void;
-}) {
+function QuickAddButton({ tipo, onClick }: { tipo: TipoTarefa; onClick: () => void }) {
   const meta = tipoMeta[tipo];
   const Icon = meta.Icon;
   return (
@@ -263,7 +265,9 @@ function NovaTarefaForm({
     <div className="border-b border-border bg-accent/30 px-6 py-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.tone}`}>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.tone}`}
+          >
             <Icon className="h-3 w-3" />
             {meta.label}
           </span>
@@ -287,9 +291,7 @@ function NovaTarefaForm({
           value={draft.titulo}
           onChange={(e) => onChange({ ...draft, titulo: e.target.value })}
           placeholder={
-            draft.tipo === "analise"
-              ? "Ex: Repetir HbA1c"
-              : "Ex: Magnésio bisglicinato 300 mg"
+            draft.tipo === "analise" ? "Ex: Repetir HbA1c" : "Ex: Magnésio bisglicinato 300 mg"
           }
           className="font-serif w-full rounded-lg border border-border bg-background px-3 py-2 text-lg text-foreground placeholder:text-muted-foreground/60 focus:border-foreground/30 focus:outline-none"
         />
@@ -364,7 +366,9 @@ function TarefaRow({
       </button>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${meta.tone}`}>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${meta.tone}`}
+          >
             <Icon className="h-3 w-3" />
             {meta.label}
           </span>
@@ -384,9 +388,7 @@ function TarefaRow({
         >
           {tarefa.titulo}
         </div>
-        {tarefa.detalhe && (
-          <p className="mt-1 text-sm text-muted-foreground">{tarefa.detalhe}</p>
-        )}
+        {tarefa.detalhe && <p className="mt-1 text-sm text-muted-foreground">{tarefa.detalhe}</p>}
         <div className="mt-2 text-[11px] text-muted-foreground">
           {tarefa.feita && tarefa.feitaEm
             ? `Feita a ${formatarData(tarefa.feitaEm)}`
@@ -432,9 +434,7 @@ function MobilePreview({
 
         {/* header */}
         <div className="px-5 pt-3">
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Hoje
-          </div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Hoje</div>
           <h3 className="font-serif mt-0.5 text-2xl text-foreground">
             Olá, {utente.nome.split(" ")[0]}
           </h3>
@@ -497,9 +497,7 @@ function MobilePreview({
                     {t.titulo}
                   </div>
                   {t.prazo && (
-                    <div className="tabular mt-1 text-[10px] text-muted-foreground">
-                      {t.prazo}
-                    </div>
+                    <div className="tabular mt-1 text-[10px] text-muted-foreground">{t.prazo}</div>
                   )}
                 </div>
               </button>

@@ -15,7 +15,11 @@ export function idade(dataNascimento: string | null): number | null {
   const n = new Date(dataNascimento);
   const hoje = new Date();
   let a = hoje.getFullYear() - n.getFullYear();
-  if (hoje.getMonth() < n.getMonth() || (hoje.getMonth() === n.getMonth() && hoje.getDate() < n.getDate())) a--;
+  if (
+    hoje.getMonth() < n.getMonth() ||
+    (hoje.getMonth() === n.getMonth() && hoje.getDate() < n.getDate())
+  )
+    a--;
   return a >= 0 && a < 130 ? a : null;
 }
 
@@ -37,8 +41,16 @@ export function soData(iso: string, idioma: "pt" | "en" = "pt") {
   });
 }
 
-export function rotuloMembro(m: Pick<MembroDb, "nome_exibicao" | "funcao" | "profissao">, t: { medico: string; administrativo: string }) {
-  const funcao = m.funcao === "medico" ? t.medico : m.funcao === "administrativo" ? t.administrativo : m.profissao ?? "";
+export function rotuloMembro(
+  m: Pick<MembroDb, "nome_exibicao" | "funcao" | "profissao">,
+  t: { medico: string; administrativo: string },
+) {
+  const funcao =
+    m.funcao === "medico"
+      ? t.medico
+      : m.funcao === "administrativo"
+        ? t.administrativo
+        : (m.profissao ?? "");
   return funcao ? `${m.nome_exibicao} · ${funcao}` : m.nome_exibicao;
 }
 
@@ -64,22 +76,40 @@ export async function listarUtentes(espacoId: string, membroId: string): Promise
   const proximas = new Map<string, ConsultaDb>();
   for (const c of cs ?? []) if (!proximas.has(c.utente_id)) proximas.set(c.utente_id, c);
   const segue = new Set((ss ?? []).map((s) => s.utente_id));
-  return (us ?? []).map((u) => ({ ...u, proxima: proximas.get(u.id) ?? null, segue: segue.has(u.id) }));
+  return (us ?? []).map((u) => ({
+    ...u,
+    proxima: proximas.get(u.id) ?? null,
+    segue: segue.has(u.id),
+  }));
 }
 
 export async function membrosDoEspaco(espacoId: string): Promise<MembroDb[]> {
-  const { data } = await supabase.from("membros").select("*").eq("espaco_id", espacoId).order("nome_exibicao");
+  const { data } = await supabase
+    .from("membros")
+    .select("*")
+    .eq("espaco_id", espacoId)
+    .order("nome_exibicao");
   return data ?? [];
 }
 
 export type NovoUtente = Omit<TablesInsert<"utentes">, "espaco_id" | "criado_por">;
 
-export async function criarUtente(espacoId: string, membroId: string, u: NovoUtente & { id: string }) {
-  const { error } = await supabase.from("utentes").insert({ ...u, espaco_id: espacoId, criado_por: membroId });
+export async function criarUtente(
+  espacoId: string,
+  membroId: string,
+  u: NovoUtente & { id: string },
+) {
+  const { error } = await supabase
+    .from("utentes")
+    .insert({ ...u, espaco_id: espacoId, criado_por: membroId });
   if (error) throw error;
 }
 
-export async function criarUtentes(espacoId: string, membroId: string, us: (NovoUtente & { id: string })[]) {
+export async function criarUtentes(
+  espacoId: string,
+  membroId: string,
+  us: (NovoUtente & { id: string })[],
+) {
   if (!us.length) return;
   const { error } = await supabase
     .from("utentes")

@@ -61,9 +61,7 @@ export function PatientMobileView({
     setTimeout(() => setToast(null), 2200);
   }
 
-  const ultimaNota = [...utente.notasMedicas].sort((a, b) =>
-    b.data.localeCompare(a.data),
-  )[0];
+  const ultimaNota = [...utente.notasMedicas].sort((a, b) => b.data.localeCompare(a.data))[0];
   const notasRecentes = [...utente.notasMedicas]
     .sort((a, b) => b.data.localeCompare(a.data))
     .slice(0, 3);
@@ -82,9 +80,27 @@ export function PatientMobileView({
 
   // Adesão (mock determinístico) — pior casos primeiro
   const adesao = [
-    { id: "vitd", titulo: "Vitamina D3 5000 UI", taxa: 20, dias: "2 de 10 dias", tom: "alert" as const },
-    { id: "berb", titulo: "Berberina 500 mg", taxa: 60, dias: "6 de 10 dias", tom: "warn" as const },
-    { id: "mag", titulo: "Magnésio bisglicinato", taxa: 90, dias: "9 de 10 dias", tom: "ok" as const },
+    {
+      id: "vitd",
+      titulo: "Vitamina D3 5000 UI",
+      taxa: 20,
+      dias: "2 de 10 dias",
+      tom: "alert" as const,
+    },
+    {
+      id: "berb",
+      titulo: "Berberina 500 mg",
+      taxa: 60,
+      dias: "6 de 10 dias",
+      tom: "warn" as const,
+    },
+    {
+      id: "mag",
+      titulo: "Magnésio bisglicinato",
+      taxa: 90,
+      dias: "9 de 10 dias",
+      tom: "ok" as const,
+    },
   ];
 
   // Sinais vitais — últimos 7 dias agregados a partir da série
@@ -121,7 +137,9 @@ export function PatientMobileView({
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
                 <span>F · {utente.cidade}</span>
                 <span>·</span>
-                <span>{t.lista.plano} {utente.plano}</span>
+                <span>
+                  {t.lista.plano} {utente.plano}
+                </span>
               </div>
             </div>
           </div>
@@ -154,7 +172,11 @@ export function PatientMobileView({
               <span className="text-muted-foreground">{t.clinicaUtente.label}</span>
               <ClinicaUtenteChip utenteId={utente.id} utenteNome={utente.nome} />
             </div>
-            <Row label={t.mobile.contacto} value="+351 91 000 0000" icon={<Phone className="h-3 w-3" />} />
+            <Row
+              label={t.mobile.contacto}
+              value="+351 91 000 0000"
+              icon={<Phone className="h-3 w-3" />}
+            />
           </div>
         )}
 
@@ -230,7 +252,10 @@ export function PatientMobileView({
                 <p className="text-muted-foreground">{t.mobile.foraDoAlvoTexto}</p>
               </InfoHint>
             </span>
-            <span>{utente.marcadores.filter((m) => calcularEstado(m) !== "ok").length} {t.mobile.foraDoAlvoN}</span>
+            <span>
+              {utente.marcadores.filter((m) => calcularEstado(m) !== "ok").length}{" "}
+              {t.mobile.foraDoAlvoN}
+            </span>
           </div>
           <ul className="space-y-2">
             {utente.alertas.map((a) => {
@@ -315,15 +340,10 @@ export function PatientMobileView({
                   ? "text-state-warn"
                   : "text-state-ok";
             return (
-              <li
-                key={a.id}
-                className="rounded-xl border border-border bg-surface-raised p-3"
-              >
+              <li key={a.id} className="rounded-xl border border-border bg-surface-raised p-3">
                 <div className="flex items-center justify-between text-[12px] text-foreground">
                   <span className="truncate">{a.titulo}</span>
-                  <span className={`tabular text-[11px] font-medium ${txtColor}`}>
-                    {a.taxa}%
-                  </span>
+                  <span className={`tabular text-[11px] font-medium ${txtColor}`}>{a.taxa}%</span>
                 </div>
                 <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-muted">
                   <div className={`h-full ${barColor}`} style={{ width: `${a.taxa}%` }} />
@@ -600,15 +620,7 @@ export function PatientMobileView({
   );
 }
 
-function Row({
-  label,
-  value,
-  icon,
-}: {
-  label: string;
-  value: string;
-  icon?: React.ReactNode;
-}) {
+function Row({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-muted-foreground">{label}</span>
@@ -641,9 +653,7 @@ function AnamneseMobileRow({
       <div className="flex items-center gap-2 text-[12px] font-medium">
         {icon}
         <span>{title}</span>
-        <span className="ml-auto text-[10.5px] text-muted-foreground">
-          {items.length}
-        </span>
+        <span className="ml-auto text-[10.5px] text-muted-foreground">{items.length}</span>
       </div>
       <ul className="mt-2 space-y-1.5 text-[11.5px] text-muted-foreground">
         {items.length === 0 ? (

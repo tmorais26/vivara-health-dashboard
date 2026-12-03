@@ -3,9 +3,22 @@ import { Building2, Pencil } from "lucide-react";
 import { formatarData } from "@/data/mock-utente";
 import { useT } from "@/lib/i18n";
 import { definirClinica, useClinicasConhecidas, useClinicaUtente } from "@/lib/utente-clinica";
-import { Field, ModalActions, PrimaryButton, SecondaryButton, SimpleModal, inputClass } from "@/components/portal/SimpleModal";
+import {
+  Field,
+  ModalActions,
+  PrimaryButton,
+  SecondaryButton,
+  SimpleModal,
+  inputClass,
+} from "@/components/portal/SimpleModal";
 
-export function ClinicaUtenteChip({ utenteId, utenteNome }: { utenteId: string; utenteNome: string }) {
+export function ClinicaUtenteChip({
+  utenteId,
+  utenteNome,
+}: {
+  utenteId: string;
+  utenteNome: string;
+}) {
   const t = useT().clinicaUtente;
   const clinica = useClinicaUtente(utenteId);
   const [open, setOpen] = useState(false);
@@ -23,7 +36,12 @@ export function ClinicaUtenteChip({ utenteId, utenteNome }: { utenteId: string; 
         <Pencil className="h-2.5 w-2.5 text-muted-foreground" />
       </button>
       {open && (
-        <ClinicaUtenteModal open onClose={() => setOpen(false)} utenteId={utenteId} utenteNome={utenteNome} />
+        <ClinicaUtenteModal
+          open
+          onClose={() => setOpen(false)}
+          utenteId={utenteId}
+          utenteNome={utenteNome}
+        />
       )}
     </>
   );
@@ -46,7 +64,13 @@ function ClinicaUtenteModal({
   const [valor, setValor] = useState(clinica?.atual ?? "");
 
   return (
-    <SimpleModal open={open} onClose={onClose} title={t.titulo} description={`${utenteNome} · ${t.descricao}`} width="sm">
+    <SimpleModal
+      open={open}
+      onClose={onClose}
+      title={t.titulo}
+      description={`${utenteNome} · ${t.descricao}`}
+      width="sm"
+    >
       <Field label={t.label}>
         <input
           className={inputClass}
@@ -64,12 +88,16 @@ function ClinicaUtenteModal({
       </Field>
       {clinica && clinica.historico.length > 0 && (
         <div className="mt-4">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{t.historico}</div>
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            {t.historico}
+          </div>
           <ul className="mt-1.5 space-y-1 text-sm">
             {[...clinica.historico].reverse().map((h, i) => (
               <li key={i} className="flex justify-between gap-3 text-foreground">
                 <span>{h.clinica}</span>
-                <span className="text-xs text-muted-foreground">{t.desde(formatarData(h.desde))}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t.desde(formatarData(h.desde))}
+                </span>
               </li>
             ))}
           </ul>

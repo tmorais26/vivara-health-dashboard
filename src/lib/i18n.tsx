@@ -61,7 +61,8 @@ const pt = {
     inativa: "Desativada",
     ativar: "Ativar",
     desativar: "Desativar",
-    confirmarDesativar: "Desativar a autenticação de dois fatores? A conta fica protegida só pela palavra-passe.",
+    confirmarDesativar:
+      "Desativar a autenticação de dois fatores? A conta fica protegida só pela palavra-passe.",
     passo1: "1. Leia este código QR com a app de autenticação (ou escreva a chave abaixo).",
     chave: "Chave",
     passo2: "2. Escreva o código de 6 dígitos que a app mostra.",
@@ -71,7 +72,8 @@ const pt = {
     ativada: "Autenticação de dois fatores ativada.",
     desativada: "Autenticação de dois fatores desativada.",
     codigoErrado: "Código errado ou expirado. Tente o código mais recente.",
-    erroRede: "A ligação à internet mudou durante a verificação. Tente outra vez com o código atual.",
+    erroRede:
+      "A ligação à internet mudou durante a verificação. Tente outra vez com o código atual.",
     erro: "Não foi possível concluir. Tente novamente.",
     verificarTitulo: "Código de verificação",
     verificarSub: "Abra a app de autenticação e escreva o código de 6 dígitos da Vivara.",
@@ -643,7 +645,8 @@ const pt = {
     conviteErro: "Não foi possível enviar o convite. Tente novamente.",
   },
   faturacao: {
-    caixaFechada: "A caixa desse dia já foi fechada. Escolha outra data ou peça à administração para a reabrir.",
+    caixaFechada:
+      "A caixa desse dia já foi fechada. Escolha outra data ou peça à administração para a reabrir.",
     nav: "Faturação",
     titulo: "Faturação",
     sub: "Serviços, pagamentos e indicadores do espaço",
@@ -857,9 +860,11 @@ const pt = {
     aviso:
       "Este registo não é uma receita. As receitas são emitidas na PEM do SNS ou noutro software declarado conforme pela SPMS; registe aqui o número da receita.",
     prescreverPem: "Prescrever na PEM (SPMS)",
-    pemCopiado: (n: string) => `N.º de utente ${n} copiado: cole-o na pesquisa do doente na PEM. Depois de prescrever, registe aqui a medicação com o n.º da receita.`,
+    pemCopiado: (n: string) =>
+      `N.º de utente ${n} copiado: cole-o na pesquisa do doente na PEM. Depois de prescrever, registe aqui a medicação com o n.º da receita.`,
     pemComSns: "Ao abrir a PEM, o n.º de utente do SNS é copiado para colar na pesquisa do doente.",
-    pemSemSns: "Dica: guarde o n.º de utente do SNS em «Editar dados» para o ter pronto ao abrir a PEM.",
+    pemSemSns:
+      "Dica: guarde o n.º de utente do SNS em «Editar dados» para o ter pronto ao abrir a PEM.",
     registar: "Registar medicação",
     editar: "Editar",
     ativa: "Medicação ativa",
@@ -949,7 +954,12 @@ const pt = {
       insights: "Insights",
       seguros: "Seguros",
     } as Record<string, string>,
-    periodos: { mes: "Este mês", mesPassado: "Mês passado", trimestre: "Este trimestre", ano: "Este ano" } as Record<string, string>,
+    periodos: {
+      mes: "Este mês",
+      mesPassado: "Mês passado",
+      trimestre: "Este trimestre",
+      ano: "Este ano",
+    } as Record<string, string>,
   },
   insights: {
     faturado: "Faturado",
@@ -974,9 +984,15 @@ const pt = {
     video: "Videoconsulta",
     porDia: "Dias da semana mais fortes",
     dias: ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"],
-    semValor: (n: number) => `${n} consulta${n === 1 ? "" : "s"} realizada${n === 1 ? "" : "s"} sem preço — defina os preços em «Serviços e preços» para valores completos.`,
+    semValor: (n: number) =>
+      `${n} consulta${n === 1 ? "" : "s"} realizada${n === 1 ? "" : "s"} sem preço — defina os preços em «Serviços e preços» para valores completos.`,
     semDados: "Ainda não há consultas realizadas neste período.",
-    periodos: { mes: "Este mês", mesPassado: "Mês passado", trimestre: "Últimos 3 meses", ano: "Este ano" } as Record<string, string>,
+    periodos: {
+      mes: "Este mês",
+      mesPassado: "Mês passado",
+      trimestre: "Últimos 3 meses",
+      ano: "Este ano",
+    } as Record<string, string>,
     consultasN: (n: number) => `${n} consulta${n === 1 ? "" : "s"}`,
   },
   seguros: {
@@ -998,7 +1014,8 @@ const pt = {
     particular: "Particular",
     definir: "Seguro / regime",
     tituloRegime: "Regime da consulta",
-    subRegime: "Escolha o seguro ou subsistema. Com acordo, indique o copagamento do utente; o resto fica a faturar à entidade.",
+    subRegime:
+      "Escolha o seguro ou subsistema. Com acordo, indique o copagamento do utente; o resto fica a faturar à entidade.",
     entidade: "Entidade",
     valorTotal: "Valor total da consulta (€)",
     copagamento: "Copagamento do utente (€)",
@@ -1016,8 +1033,14 @@ const pt = {
     resumoReembolso: (e: string) => `${e} · reembolso`,
     // Gestão
     tab: "Seguros",
-    gestaoSub: "Consultas realizadas com acordo: o que falta faturar a cada entidade e o que já foi pago.",
-    estados: { por_faturar: "Por faturar", enviada: "Enviada", paga: "Paga", recusada: "Recusada" } as Record<string, string>,
+    gestaoSub:
+      "Consultas realizadas com acordo: o que falta faturar a cada entidade e o que já foi pago.",
+    estados: {
+      por_faturar: "Por faturar",
+      enviada: "Enviada",
+      paga: "Paga",
+      recusada: "Recusada",
+    } as Record<string, string>,
     todos: "Todos",
     data: "Data",
     utente: "Utente",
@@ -1035,16 +1058,25 @@ const pt = {
     titulo: "Programa de faturação",
     sub: "As faturas são emitidas no programa certificado da clínica, com o NIF e a série da clínica. A Vivara só envia os dados de cada pagamento e guarda o número da fatura.",
     programa: "Programa",
-    programas: { manual: "Outro / emitir à mão", invoicexpress: "InvoiceXpress", vendus: "Vendus" } as Record<string, string>,
-    manualAjuda: "Sem ligação: emite as faturas no seu programa e escreve o número ao registar o pagamento. Pode também exportar os pagamentos para importar no seu programa (Gestão → Pagamentos).",
+    programas: {
+      manual: "Outro / emitir à mão",
+      invoicexpress: "InvoiceXpress",
+      vendus: "Vendus",
+    } as Record<string, string>,
+    manualAjuda:
+      "Sem ligação: emite as faturas no seu programa e escreve o número ao registar o pagamento. Pode também exportar os pagamentos para importar no seu programa (Gestão → Pagamentos).",
     conta: "Nome da conta",
     contaAjuda: "O que aparece antes de .app.invoicexpress.com (Definições da conta → API).",
     apiKey: "Chave da API",
     apiKeyGuardada: "Guardada — escreva só para substituir",
-    ajudaIx: "No InvoiceXpress: Conta → Definições → API. Confirme que a conta tem os impostos IVA0 (isento), IVA6, IVA13 e IVA23.",
+    ajudaIx:
+      "No InvoiceXpress: Conta → Definições → API. Confirme que a conta tem os impostos IVA0 (isento), IVA6, IVA13 e IVA23.",
     ajudaVendus: "No Vendus: Configuração → Utilizadores → Opções → API.",
     modo: "Modo",
-    modos: { teste: "Testes (documentos sem validade fiscal)", producao: "Produção" } as Record<string, string>,
+    modos: { teste: "Testes (documentos sem validade fiscal)", producao: "Produção" } as Record<
+      string,
+      string
+    >,
     auto: "Emitir a fatura-recibo automaticamente quando se regista um pagamento",
     autoAjuda: "Ao anular um pagamento com fatura emitida, é emitida a nota de crédito.",
     guardar: "Guardar",
@@ -1072,7 +1104,8 @@ const pt = {
   rcm: {
     // Tabela de preços
     precos: "Tabela de preços",
-    precosSub: "Valor acordado e copagamento por serviço. Preenche automaticamente o regime das consultas com este seguro.",
+    precosSub:
+      "Valor acordado e copagamento por serviço. Preenche automaticamente o regime das consultas com este seguro.",
     semServicos: "Ainda não há serviços (Definições → Serviços e preços).",
     valorAcordado: "Valor (€)",
     copagamento: "Copagamento (€)",
@@ -1084,10 +1117,17 @@ const pt = {
     // Recusas
     recusar: "Recusar…",
     tituloRecusa: "Recusa da entidade",
-    subRecusa: (n: number) => `Indique o motivo da recusa (${n} consulta${n === 1 ? "" : "s"}). Fica no histórico e serve para corrigir e refaturar.`,
+    subRecusa: (n: number) =>
+      `Indique o motivo da recusa (${n} consulta${n === 1 ? "" : "s"}). Fica no histórico e serve para corrigir e refaturar.`,
     motivo: "Motivo",
     motivoExemplo: "Ex.: falta n.º de autorização; beneficiário inválido",
-    motivos: ["Falta autorização", "Beneficiário inválido ou inativo", "Ato não coberto", "Valor acima da tabela", "Documentação em falta"],
+    motivos: [
+      "Falta autorização",
+      "Beneficiário inválido ou inativo",
+      "Ato não coberto",
+      "Valor acima da tabela",
+      "Documentação em falta",
+    ],
     confirmarRecusa: "Marcar como recusada",
     corrigir: "Corrigir e refaturar",
     refaturar: "Refaturar sem alterações",
@@ -1096,7 +1136,8 @@ const pt = {
     // Recebimentos
     registarPagamento: "Registar pagamento",
     tituloPagamento: (e: string) => `Pagamento de ${e}`,
-    subPagamento: "Registe o valor transferido pela entidade e reparta-o pelas consultas. Consultas pagas em parte ficam com divergência.",
+    subPagamento:
+      "Registe o valor transferido pela entidade e reparta-o pelas consultas. Consultas pagas em parte ficam com divergência.",
     data: "Data do pagamento",
     referencia: "Referência / n.º do lote",
     valorRecebido: "Valor recebido (€)",
@@ -1110,19 +1151,25 @@ const pt = {
     registar: "Registar pagamento",
     cancelar: "Cancelar",
     erro: "Não foi possível registar.",
-    registado: (p: number, d: number) => `Registado: ${p} paga${p === 1 ? "" : "s"}${d ? `, ${d} com divergência` : ""}.`,
+    registado: (p: number, d: number) =>
+      `Registado: ${p} paga${p === 1 ? "" : "s"}${d ? `, ${d} com divergência` : ""}.`,
     // IA
     lerNota: "Ler nota de pagamento (PDF ou imagem)",
-    lerNotaSub: "A nota é enviada ao serviço de IA só para extrair as linhas; confirme tudo antes de registar.",
+    lerNotaSub:
+      "A nota é enviada ao serviço de IA só para extrair as linhas; confirme tudo antes de registar.",
     aLer: "A ler a nota…",
-    lida: (n: number, m: number) => `Lidas ${n} linha${n === 1 ? "" : "s"}; ${m} associada${m === 1 ? "" : "s"} a consultas. Confirme antes de registar.`,
-    naoAssociadas: (n: number) => `${n} linha${n === 1 ? "" : "s"} da nota sem consulta correspondente:`,
-    iaNaoConfigurada: "A leitura automática ainda não está ativa (falta configurar o serviço de IA). Preencha à mão.",
+    lida: (n: number, m: number) =>
+      `Lidas ${n} linha${n === 1 ? "" : "s"}; ${m} associada${m === 1 ? "" : "s"} a consultas. Confirme antes de registar.`,
+    naoAssociadas: (n: number) =>
+      `${n} linha${n === 1 ? "" : "s"} da nota sem consulta correspondente:`,
+    iaNaoConfigurada:
+      "A leitura automática ainda não está ativa (falta configurar o serviço de IA). Preencha à mão.",
     iaErro: "Não foi possível ler a nota. Preencha à mão.",
     ficheiroGrande: "Ficheiro demasiado grande (máx. 8 MB).",
     // Painel
     painel: "Ciclo de receita por entidade",
-    painelSub: "Consultas do período. O aging conta tudo o que está enviado e por receber, de qualquer data.",
+    painelSub:
+      "Consultas do período. O aging conta tudo o que está enviado e por receber, de qualquer data.",
     entidade: "Entidade",
     porFaturar: "Por faturar",
     faturado: "Faturado",
@@ -1141,7 +1188,8 @@ const pt = {
     aberta: "Caixa aberta",
     fechada: "Caixa fechada",
     semCaixa: "A caixa deste dia ainda não foi aberta.",
-    jaHaRecebimentos: (n: number, v: string) => `Já há ${n} recebimento${n === 1 ? "" : "s"} registado${n === 1 ? "" : "s"} neste dia (${v}).`,
+    jaHaRecebimentos: (n: number, v: string) =>
+      `Já há ${n} recebimento${n === 1 ? "" : "s"} registado${n === 1 ? "" : "s"} neste dia (${v}).`,
     fundoInicial: "Fundo inicial (numerário)",
     abrir: "Abrir caixa",
     resumo: "Resumo do dia",
@@ -1159,7 +1207,8 @@ const pt = {
     reabrir: "Reabrir caixa",
     fechadaEm: (d: string) => `Fechada em ${d}.`,
     contarPrimeiro: "Indique o numerário contado antes de fechar.",
-    confirmarFecho: "Fechar a caixa deste dia? Depois disso não se registam mais pagamentos com esta data.",
+    confirmarFecho:
+      "Fechar a caixa deste dia? Depois disso não se registam mais pagamentos com esta data.",
     confirmarReabrir: "Reabrir a caixa deste dia?",
     recebimentos: (n: number) => `Recebimentos (${n})`,
     semRecebimentos: "Sem recebimentos neste dia.",
@@ -1246,7 +1295,8 @@ const pt = {
   comissoes: {
     ajudaAdmin:
       "Comissões calculadas sobre as consultas realizadas no período, segundo as regras de cada profissional. Registe aqui o pagamento ao prestador (com a retenção na fonte).",
-    ajudaProfissional: "As suas consultas realizadas no período, a comissão acordada com a clínica e os pagamentos recebidos.",
+    ajudaProfissional:
+      "As suas consultas realizadas no período, a comissão acordada com a clínica e os pagamentos recebidos.",
     vazio: "Sem consultas realizadas neste período.",
     profissional: "Profissional",
     consultas: "Consultas",
@@ -1265,11 +1315,13 @@ const pt = {
     semPagamentos: "Ainda não há pagamentos registados.",
     pagoEm: (d: string) => `pago a ${d}`,
     regrasDe: (n: string) => `Comissão de ${n}`,
-    regrasAjuda: "Uma regra geral e, se quiser, regras diferentes por serviço (sobrepõem-se à geral). Deixe em branco para não aplicar.",
+    regrasAjuda:
+      "Uma regra geral e, se quiser, regras diferentes por serviço (sobrepõem-se à geral). Deixe em branco para não aplicar.",
     todosServicos: "Todos os serviços (regra geral)",
     percentagem: "Percentagem",
     fixo: "Valor fixo por consulta",
-    retencaoAjuda: "Para prestadores em regime de trabalho independente. Confirme a taxa com o contabilista.",
+    retencaoAjuda:
+      "Para prestadores em regime de trabalho independente. Confirme a taxa com o contabilista.",
     erroRegra: "Há valores inválidos (percentagem até 100; retenção até 50%).",
     erroValores: "Valores inválidos.",
     erro: "Não foi possível guardar. Tente novamente.",
@@ -1322,7 +1374,8 @@ const pt = {
     mb: "Referência Multibanco",
     cc: "Cartão",
     validade: "Validade da ligação (dias)",
-    notificacao: "Endereço de notificações (colar na Easypay: Configuração API 2.0 → Notificações → Genérica)",
+    notificacao:
+      "Endereço de notificações (colar na Easypay: Configuração API 2.0 → Notificações → Genérica)",
     copiar: "Copiar",
     copiado: "Copiado",
     guardar: "Guardar",
@@ -1330,7 +1383,8 @@ const pt = {
     erro: "Não foi possível guardar. Verifique os dados.",
     faltaChave: "Indique o Account ID e a API Key antes de ligar.",
     auto: "Cobrança automática depois da consulta",
-    autoAjuda: "Quando uma consulta fica realizada e não foi paga ao balcão, o utente recebe por email a referência Multibanco e a ligação para MB WAY ou cartão. Se continuar por pagar, recebe lembretes.",
+    autoAjuda:
+      "Quando uma consulta fica realizada e não foi paga ao balcão, o utente recebe por email a referência Multibanco e a ligação para MB WAY ou cartão. Se continuar por pagar, recebe lembretes.",
     espera: "Enviar após (horas)",
     lembrete1: "1.º lembrete (dias)",
     lembrete2: "2.º lembrete (dias)",
@@ -1338,12 +1392,14 @@ const pt = {
     precisaEmail: "Os emails só são enviados com o envio de emails configurado no servidor.",
     automatico: "automático",
     emailEnviado: "email enviado",
-    lembretesEnviados: (n: number) => `${n} lembrete${n === 1 ? "" : "s"} enviado${n === 1 ? "" : "s"}`,
+    lembretesEnviados: (n: number) =>
+      `${n} lembrete${n === 1 ? "" : "s"} enviado${n === 1 ? "" : "s"}`,
     semEnvio: "por enviar",
     emAtraso: "Pagamentos online por receber",
     emAtrasoVazio: "Não há pagamentos online por receber.",
     ha: (n: number) => (n === 0 ? "hoje" : `há ${n} dia${n === 1 ? "" : "s"}`),
-    ajudaConta: "Crie a conta em easypay.pt; os dados estão no backoffice em Desenvolvimento → Configuração API 2.0.",
+    ajudaConta:
+      "Crie a conta em easypay.pt; os dados estão no backoffice em Desenvolvimento → Configuração API 2.0.",
     // Ficha / conta corrente
     pedir: "Pedir pagamento online",
     pedidos: "Pagamentos online",
@@ -1371,7 +1427,12 @@ const pt = {
     gerarReferencia: "Gerar referência Multibanco",
     entidade: "Entidade",
     referencia: "Referência",
-    estados: { pendente: "Por pagar", pago: "Pago", cancelado: "Cancelado", expirado: "Expirado" } as Record<string, string>,
+    estados: {
+      pendente: "Por pagar",
+      pago: "Pago",
+      cancelado: "Cancelado",
+      expirado: "Expirado",
+    } as Record<string, string>,
     anular: "Cancelar pedido",
     confirmarAnular: "Cancelar este pedido de pagamento?",
     nota: "Quando o pagamento é feito, fica registado automaticamente na conta corrente.",
@@ -1424,8 +1485,10 @@ const pt = {
   },
   marcarOnline: {
     sub: "Escolha o serviço, o dia e a hora. Demora menos de um minuto.",
-    indisponivel: "A marcação online não está disponível nesta ligação. Contacte diretamente o consultório.",
-    semOferta: "De momento não há marcações online disponíveis. Contacte diretamente o consultório.",
+    indisponivel:
+      "A marcação online não está disponível nesta ligação. Contacte diretamente o consultório.",
+    semOferta:
+      "De momento não há marcações online disponíveis. Contacte diretamente o consultório.",
     servico: "Serviço",
     profissional: "Profissional",
     diaHora: "Dia e hora",
@@ -1445,9 +1508,11 @@ const pt = {
     notaAuto: "A consulta fica marcada logo. Pode desmarcar pela ligação que recebe.",
     notaPedido: "O consultório confirma a marcação por telefone ou email.",
     marcadaTitulo: "Consulta marcada",
-    marcadaTexto: "Se deixou o email, recebe um lembrete na véspera com a opção de confirmar ou desmarcar.",
+    marcadaTexto:
+      "Se deixou o email, recebe um lembrete na véspera com a opção de confirmar ou desmarcar.",
     pedidoTitulo: "Pedido enviado",
-    pedidoTexto: "O consultório vai confirmar a marcação por telefone ou email. A hora fica reservada até lá.",
+    pedidoTexto:
+      "O consultório vai confirmar a marcação por telefone ou email. A hora fica reservada até lá.",
     gerir: "Confirmar ou desmarcar esta consulta",
     erroDados: "Indique o nome e um número de telemóvel válido.",
     erroEmail: "O email não parece válido.",
@@ -1492,7 +1557,8 @@ const pt = {
     aceitar: "Aceitar",
     recusar: "Recusar",
     confirmarRecusar: "Recusar este pedido? Contacte o utente para propor outra hora.",
-    ajuda: "Ao aceitar, a consulta é marcada e o utente é criado (ou associado à ficha com o mesmo telefone ou email).",
+    ajuda:
+      "Ao aceitar, a consulta é marcada e o utente é criado (ou associado à ficha com o mesmo telefone ou email).",
     erroSobreposicao: "Essa hora já foi ocupada entretanto. Recuse e contacte o utente.",
     erro: "Não foi possível tratar o pedido.",
   },
@@ -1516,7 +1582,8 @@ const pt = {
     legConfirmada: "Confirmada",
     legRealizada: "Realizada",
     legFalta: "Falta",
-    ajudaClique: "Clique ou arraste numa vaga para marcar; arraste uma consulta para a mudar de hora (ou puxe a borda de baixo para mudar a duração).",
+    ajudaClique:
+      "Clique ou arraste numa vaga para marcar; arraste uma consulta para a mudar de hora (ou puxe a borda de baixo para mudar a duração).",
   },
   acoesConsulta: {
     proxima: "Marcar próxima consulta",
@@ -1539,7 +1606,8 @@ const pt = {
   },
   horarios: {
     titulo: "Horários e ausências",
-    ajuda: "Os horários aparecem na agenda e servem para avisar marcações fora de horas e sugerir a próxima vaga.",
+    ajuda:
+      "Os horários aparecem na agenda e servem para avisar marcações fora de horas e sugerir a próxima vaga.",
     profissional: "Profissional",
     semProfissionais: "Não há profissionais de saúde neste espaço.",
     semanal: "Horário semanal",
@@ -1567,7 +1635,8 @@ const pt = {
     gerar: "Gerar resumo",
     atualizar: "Gerar de novo",
     aGerar: "A preparar…",
-    ajuda: "Um resumo curto da ficha (últimas consultas, notas, medicação, análises e pendentes), preparado por IA quando pedir.",
+    ajuda:
+      "Um resumo curto da ficha (últimas consultas, notas, medicação, análises e pendentes), preparado por IA quando pedir.",
     secoes: {
       desdeUltima: "Desde a última consulta",
       atencao: "A ter em atenção",
@@ -1606,13 +1675,15 @@ const pt = {
     semConsultas: "Sem consultas marcadas para hoje.",
     amanhaPorConfirmar: (n: number) => (n === 0 ? "Amanhã" : `Amanhã · ${n} por confirmar`),
     amanhaTudo: "Todas as consultas de amanhã estão confirmadas (ou não há nenhuma).",
-    amanhaAjuda: "Pode copiar a ligação de confirmação e enviá-la por SMS ou WhatsApp a quem ainda não respondeu.",
+    amanhaAjuda:
+      "Pode copiar a ligação de confirmação e enviá-la por SMS ou WhatsApp a quem ainda não respondeu.",
     porFechar: (n: number) => `${n} consulta${n === 1 ? "" : "s"} por fechar`,
     fechar: "Fechar",
     vagas: "Vagas livres (próximos 7 dias)",
     semVagas: "Nenhum utente desmarcou.",
     emEspera: (n: number) => (n === 0 ? "Lista de espera vazia" : `${n} na lista de espera →`),
-    mensagens: (n: number) => (n === 0 ? "Mensagens de utentes" : `${n} mensage${n === 1 ? "m" : "ns"} por responder`),
+    mensagens: (n: number) =>
+      n === 0 ? "Mensagens de utentes" : `${n} mensage${n === 1 ? "m" : "ns"} por responder`,
     semMensagens: "Nenhuma mensagem por responder.",
     exames: (n: number) => `${n} exame${n === 1 ? "" : "s"} em atraso`,
     porCobrar: "Por cobrar",
@@ -1633,7 +1704,8 @@ const pt = {
     voltar: "Voltar",
     confirmada: "Presença confirmada. Obrigado!",
     afinalNao: "Afinal não posso ir",
-    desmarcada: "Consulta desmarcada. Obrigado por avisar. Para marcar outra data, contacte o consultório.",
+    desmarcada:
+      "Consulta desmarcada. Obrigado por avisar. Para marcar outra data, contacte o consultório.",
     cancelada: "Esta consulta foi cancelada.",
     passou: "Esta consulta já não pode ser confirmada nem desmarcada por aqui.",
     erro: "Não foi possível registar a resposta. Tente novamente.",
@@ -1653,12 +1725,14 @@ const pt = {
     desmarcou: "Utente desmarcou",
     copiar: "Ligação",
     copiada: "Copiada",
-    copiarAjuda: "Copiar a ligação para o utente confirmar ou desmarcar (pode enviá-la por SMS ou WhatsApp).",
+    copiarAjuda:
+      "Copiar a ligação para o utente confirmar ou desmarcar (pode enviá-la por SMS ou WhatsApp).",
   },
   listaEspera: {
     titulo: "Lista de espera",
     adicionar: "Adicionar",
-    vazia: "Ninguém em espera. Quando um utente quiser vaga mais cedo, junte-o aqui; se alguém desmarcar, é avisado.",
+    vazia:
+      "Ninguém em espera. Quando um utente quiser vaga mais cedo, junte-o aqui; se alguém desmarcar, é avisado.",
     qualquer: "Qualquer profissional",
     desde: (d: string) => `desde ${d}`,
     marcar: "Marcar",
@@ -1679,9 +1753,15 @@ const pt = {
     titulo: "Requisições de exames",
     vazio: "Ainda não foram emitidas requisições para este utente.",
     novaTitulo: "Requisitar exames",
-    novaDescricao: "Gera a requisição em PDF e junta os exames aos exames pedidos, até chegar o resultado.",
+    novaDescricao:
+      "Gera a requisição em PDF e junta os exames aos exames pedidos, até chegar o resultado.",
     entidade: "Entidade responsável",
-    entidades: { particular: "Particular", adse: "ADSE", seguro: "Seguro de saúde", outro: "Outro subsistema" },
+    entidades: {
+      particular: "Particular",
+      adse: "ADSE",
+      seguro: "Seguro de saúde",
+      outro: "Outro subsistema",
+    },
     entidadeNome: "Nome do seguro ou subsistema",
     entidadeNomeExemplo: "Ex.: Médis, Multicare, SAMS",
     beneficiario: "N.º de beneficiário ou apólice",
@@ -1926,7 +2006,8 @@ const en: Dicionario = {
     inativa: "Off",
     ativar: "Turn on",
     desativar: "Turn off",
-    confirmarDesativar: "Turn off two-factor authentication? The account will be protected by the password only.",
+    confirmarDesativar:
+      "Turn off two-factor authentication? The account will be protected by the password only.",
     passo1: "1. Scan this QR code with the authenticator app (or type the key below).",
     chave: "Key",
     passo2: "2. Enter the 6-digit code the app shows.",
@@ -1936,7 +2017,8 @@ const en: Dicionario = {
     ativada: "Two-factor authentication is on.",
     desativada: "Two-factor authentication is off.",
     codigoErrado: "Wrong or expired code. Try the latest one.",
-    erroRede: "Your internet connection changed during verification. Please try again with the current code.",
+    erroRede:
+      "Your internet connection changed during verification. Please try again with the current code.",
     erro: "Could not complete. Please try again.",
     verificarTitulo: "Verification code",
     verificarSub: "Open your authenticator app and enter the 6-digit Vivara code.",
@@ -2507,7 +2589,8 @@ const en: Dicionario = {
     conviteErro: "Could not send the invite. Please try again.",
   },
   faturacao: {
-    caixaFechada: "The cash for that day is already closed. Choose another date or ask the administration to reopen it.",
+    caixaFechada:
+      "The cash for that day is already closed. Choose another date or ask the administration to reopen it.",
     nav: "Billing",
     titulo: "Billing",
     sub: "Services, payments and indicators for this workspace",
@@ -2715,8 +2798,10 @@ const en: Dicionario = {
     aviso:
       "This record is not a prescription. Prescriptions are issued in the SNS PEM or other software declared conformant by SPMS; record the prescription number here.",
     prescreverPem: "Prescribe in PEM (SPMS)",
-    pemCopiado: (n: string) => `SNS number ${n} copied: paste it in PEM's patient search. After prescribing, record the medication here with the prescription number.`,
-    pemComSns: "When opening PEM, the patient's SNS number is copied so you can paste it in the patient search.",
+    pemCopiado: (n: string) =>
+      `SNS number ${n} copied: paste it in PEM's patient search. After prescribing, record the medication here with the prescription number.`,
+    pemComSns:
+      "When opening PEM, the patient's SNS number is copied so you can paste it in the patient search.",
     pemSemSns: "Tip: save the SNS number in «Edit details» to have it ready when opening PEM.",
     registar: "Record medication",
     editar: "Edit",
@@ -2807,7 +2892,12 @@ const en: Dicionario = {
       insights: "Insights",
       seguros: "Insurance",
     } as Record<string, string>,
-    periodos: { mes: "This month", mesPassado: "Last month", trimestre: "This quarter", ano: "This year" } as Record<string, string>,
+    periodos: {
+      mes: "This month",
+      mesPassado: "Last month",
+      trimestre: "This quarter",
+      ano: "This year",
+    } as Record<string, string>,
   },
   insights: {
     faturado: "Billed",
@@ -2832,9 +2922,15 @@ const en: Dicionario = {
     video: "Video",
     porDia: "Strongest weekdays",
     dias: ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-    semValor: (n: number) => `${n} completed appointment${n === 1 ? "" : "s"} without a price — set prices under "Services and prices" for complete figures.`,
+    semValor: (n: number) =>
+      `${n} completed appointment${n === 1 ? "" : "s"} without a price — set prices under "Services and prices" for complete figures.`,
     semDados: "No completed appointments in this period yet.",
-    periodos: { mes: "This month", mesPassado: "Last month", trimestre: "Last 3 months", ano: "This year" } as Record<string, string>,
+    periodos: {
+      mes: "This month",
+      mesPassado: "Last month",
+      trimestre: "Last 3 months",
+      ano: "This year",
+    } as Record<string, string>,
     consultasN: (n: number) => `${n} appointment${n === 1 ? "" : "s"}`,
   },
   seguros: {
@@ -2855,7 +2951,8 @@ const en: Dicionario = {
     particular: "Private",
     definir: "Insurance",
     tituloRegime: "Appointment billing",
-    subRegime: "Choose the insurer or health scheme. With an agreement, enter the patient's co-payment; the rest is billed to the insurer.",
+    subRegime:
+      "Choose the insurer or health scheme. With an agreement, enter the patient's co-payment; the rest is billed to the insurer.",
     entidade: "Insurer",
     valorTotal: "Total appointment value (€)",
     copagamento: "Patient co-payment (€)",
@@ -2868,12 +2965,19 @@ const en: Dicionario = {
     cancelar: "Cancel",
     erroCopagamento: "The co-payment must be between 0 and the total value.",
     jaFaturada: "This appointment was already billed to the insurer and can't change.",
-    semEntidades: "Administration hasn't set up insurers yet (Settings → Insurance and agreements).",
+    semEntidades:
+      "Administration hasn't set up insurers yet (Settings → Insurance and agreements).",
     resumoAcordo: (e: string, cop: string) => `${e} · co-payment ${cop}`,
     resumoReembolso: (e: string) => `${e} · reimbursement`,
     tab: "Insurance",
-    gestaoSub: "Completed appointments under an agreement: what remains to bill each insurer and what has been paid.",
-    estados: { por_faturar: "To bill", enviada: "Sent", paga: "Paid", recusada: "Rejected" } as Record<string, string>,
+    gestaoSub:
+      "Completed appointments under an agreement: what remains to bill each insurer and what has been paid.",
+    estados: {
+      por_faturar: "To bill",
+      enviada: "Sent",
+      paga: "Paid",
+      recusada: "Rejected",
+    } as Record<string, string>,
     todos: "All",
     data: "Date",
     utente: "Patient",
@@ -2891,16 +2995,25 @@ const en: Dicionario = {
     titulo: "Invoicing software",
     sub: "Invoices are issued in the clinic's own certified software, with the clinic's tax number and series. Vivara only sends each payment's details and stores the invoice number.",
     programa: "Software",
-    programas: { manual: "Other / issue by hand", invoicexpress: "InvoiceXpress", vendus: "Vendus" } as Record<string, string>,
-    manualAjuda: "Not connected: issue invoices in your software and type the number when recording the payment. You can also export payments to import into your software (Management → Payments).",
+    programas: {
+      manual: "Other / issue by hand",
+      invoicexpress: "InvoiceXpress",
+      vendus: "Vendus",
+    } as Record<string, string>,
+    manualAjuda:
+      "Not connected: issue invoices in your software and type the number when recording the payment. You can also export payments to import into your software (Management → Payments).",
     conta: "Account name",
     contaAjuda: "What comes before .app.invoicexpress.com (Account settings → API).",
     apiKey: "API key",
     apiKeyGuardada: "Saved — type only to replace",
-    ajudaIx: "In InvoiceXpress: Account → Settings → API. Make sure the account has the taxes IVA0 (exempt), IVA6, IVA13 and IVA23.",
+    ajudaIx:
+      "In InvoiceXpress: Account → Settings → API. Make sure the account has the taxes IVA0 (exempt), IVA6, IVA13 and IVA23.",
     ajudaVendus: "In Vendus: Settings → Users → Options → API.",
     modo: "Mode",
-    modos: { teste: "Testing (documents with no tax validity)", producao: "Production" } as Record<string, string>,
+    modos: { teste: "Testing (documents with no tax validity)", producao: "Production" } as Record<
+      string,
+      string
+    >,
     auto: "Issue the invoice-receipt automatically when a payment is recorded",
     autoAjuda: "Voiding a payment with an issued invoice issues the credit note.",
     guardar: "Save",
@@ -2926,7 +3039,8 @@ const en: Dicionario = {
   },
   rcm: {
     precos: "Price list",
-    precosSub: "Agreed price and co-payment per service. Pre-fills the billing of appointments with this insurer.",
+    precosSub:
+      "Agreed price and co-payment per service. Pre-fills the billing of appointments with this insurer.",
     semServicos: "No services yet (Settings → Services and prices).",
     valorAcordado: "Price (€)",
     copagamento: "Co-payment (€)",
@@ -2937,10 +3051,17 @@ const en: Dicionario = {
     daTabela: "Values from this insurer's price list.",
     recusar: "Reject…",
     tituloRecusa: "Insurer rejection",
-    subRecusa: (n: number) => `Enter the rejection reason (${n} appointment${n === 1 ? "" : "s"}). It is kept in the history to fix and rebill.`,
+    subRecusa: (n: number) =>
+      `Enter the rejection reason (${n} appointment${n === 1 ? "" : "s"}). It is kept in the history to fix and rebill.`,
     motivo: "Reason",
     motivoExemplo: "E.g. missing authorisation no.; invalid member",
-    motivos: ["Missing authorisation", "Invalid or inactive member", "Act not covered", "Price above agreement", "Missing documents"],
+    motivos: [
+      "Missing authorisation",
+      "Invalid or inactive member",
+      "Act not covered",
+      "Price above agreement",
+      "Missing documents",
+    ],
     confirmarRecusa: "Mark as rejected",
     corrigir: "Fix and rebill",
     refaturar: "Rebill as is",
@@ -2948,7 +3069,8 @@ const en: Dicionario = {
     recebidoParcial: (r: string, t: string) => `Received ${r} of ${t}`,
     registarPagamento: "Record payment",
     tituloPagamento: (e: string) => `Payment from ${e}`,
-    subPagamento: "Record the amount transferred by the insurer and split it across appointments. Partly paid appointments are flagged as discrepancies.",
+    subPagamento:
+      "Record the amount transferred by the insurer and split it across appointments. Partly paid appointments are flagged as discrepancies.",
     data: "Payment date",
     referencia: "Reference / batch no.",
     valorRecebido: "Amount received (€)",
@@ -2962,17 +3084,23 @@ const en: Dicionario = {
     registar: "Record payment",
     cancelar: "Cancel",
     erro: "Could not record.",
-    registado: (p: number, d: number) => `Recorded: ${p} paid${d ? `, ${d} with discrepancy` : ""}.`,
+    registado: (p: number, d: number) =>
+      `Recorded: ${p} paid${d ? `, ${d} with discrepancy` : ""}.`,
     lerNota: "Read remittance note (PDF or image)",
-    lerNotaSub: "The note is sent to the AI service only to extract its lines; check everything before recording.",
+    lerNotaSub:
+      "The note is sent to the AI service only to extract its lines; check everything before recording.",
     aLer: "Reading the note…",
-    lida: (n: number, m: number) => `Read ${n} line${n === 1 ? "" : "s"}; ${m} matched to appointments. Check before recording.`,
-    naoAssociadas: (n: number) => `${n} line${n === 1 ? "" : "s"} in the note without a matching appointment:`,
-    iaNaoConfigurada: "Automatic reading isn't active yet (the AI service isn't configured). Fill in by hand.",
+    lida: (n: number, m: number) =>
+      `Read ${n} line${n === 1 ? "" : "s"}; ${m} matched to appointments. Check before recording.`,
+    naoAssociadas: (n: number) =>
+      `${n} line${n === 1 ? "" : "s"} in the note without a matching appointment:`,
+    iaNaoConfigurada:
+      "Automatic reading isn't active yet (the AI service isn't configured). Fill in by hand.",
     iaErro: "Could not read the note. Fill in by hand.",
     ficheiroGrande: "File too large (max 8 MB).",
     painel: "Revenue cycle by insurer",
-    painelSub: "Appointments in the period. Aging counts everything sent and unpaid, from any date.",
+    painelSub:
+      "Appointments in the period. Aging counts everything sent and unpaid, from any date.",
     entidade: "Insurer",
     porFaturar: "To bill",
     faturado: "Billed",
@@ -2991,7 +3119,8 @@ const en: Dicionario = {
     aberta: "Cash open",
     fechada: "Cash closed",
     semCaixa: "The cash register for this day hasn't been opened yet.",
-    jaHaRecebimentos: (n: number, v: string) => `${n} payment${n === 1 ? "" : "s"} already recorded on this day (${v}).`,
+    jaHaRecebimentos: (n: number, v: string) =>
+      `${n} payment${n === 1 ? "" : "s"} already recorded on this day (${v}).`,
     fundoInicial: "Opening float (cash)",
     abrir: "Open cash",
     resumo: "Day summary",
@@ -3096,7 +3225,8 @@ const en: Dicionario = {
   comissoes: {
     ajudaAdmin:
       "Commissions on completed appointments in the period, per each professional's rules. Record the payment to the provider here (with withholding tax).",
-    ajudaProfissional: "Your completed appointments in the period, the commission agreed with the clinic and payments received.",
+    ajudaProfissional:
+      "Your completed appointments in the period, the commission agreed with the clinic and payments received.",
     vazio: "No completed appointments in this period.",
     profissional: "Professional",
     consultas: "Appointments",
@@ -3115,7 +3245,8 @@ const en: Dicionario = {
     semPagamentos: "No payments recorded yet.",
     pagoEm: (d: string) => `paid on ${d}`,
     regrasDe: (n: string) => `Commission for ${n}`,
-    regrasAjuda: "A general rule and, optionally, different rules per service (they override the general one). Leave blank to not apply.",
+    regrasAjuda:
+      "A general rule and, optionally, different rules per service (they override the general one). Leave blank to not apply.",
     todosServicos: "All services (general rule)",
     percentagem: "Percentage",
     fixo: "Fixed amount per appointment",
@@ -3172,7 +3303,8 @@ const en: Dicionario = {
     mb: "Multibanco reference",
     cc: "Card",
     validade: "Link validity (days)",
-    notificacao: "Notification URL (paste in Easypay: API 2.0 Configuration → Notifications → Generic)",
+    notificacao:
+      "Notification URL (paste in Easypay: API 2.0 Configuration → Notifications → Generic)",
     copiar: "Copy",
     copiado: "Copied",
     guardar: "Save",
@@ -3180,7 +3312,8 @@ const en: Dicionario = {
     erro: "Could not save. Check the details.",
     faltaChave: "Enter the Account ID and API Key before turning it on.",
     auto: "Automatic billing after the appointment",
-    autoAjuda: "When an appointment is completed and wasn't paid at the desk, the patient gets the Multibanco reference and an MB WAY/card link by email. If it stays unpaid, reminders follow.",
+    autoAjuda:
+      "When an appointment is completed and wasn't paid at the desk, the patient gets the Multibanco reference and an MB WAY/card link by email. If it stays unpaid, reminders follow.",
     espera: "Send after (hours)",
     lembrete1: "1st reminder (days)",
     lembrete2: "2nd reminder (days)",
@@ -3193,7 +3326,8 @@ const en: Dicionario = {
     emAtraso: "Online payments outstanding",
     emAtrasoVazio: "No online payments outstanding.",
     ha: (n: number) => (n === 0 ? "today" : `${n} day${n === 1 ? "" : "s"} ago`),
-    ajudaConta: "Create the account at easypay.pt; the details are in the back office under Development → API 2.0 Configuration.",
+    ajudaConta:
+      "Create the account at easypay.pt; the details are in the back office under Development → API 2.0 Configuration.",
     pedir: "Request online payment",
     pedidos: "Online payments",
     novo: "Request online payment",
@@ -3220,7 +3354,12 @@ const en: Dicionario = {
     gerarReferencia: "Generate Multibanco reference",
     entidade: "Entity",
     referencia: "Reference",
-    estados: { pendente: "Unpaid", pago: "Paid", cancelado: "Cancelled", expirado: "Expired" } as Record<string, string>,
+    estados: {
+      pendente: "Unpaid",
+      pago: "Paid",
+      cancelado: "Cancelled",
+      expirado: "Expired",
+    } as Record<string, string>,
     anular: "Cancel request",
     confirmarAnular: "Cancel this payment request?",
     nota: "When paid, it is recorded automatically in the account.",
@@ -3272,8 +3411,10 @@ const en: Dicionario = {
   },
   marcarOnline: {
     sub: "Choose the service, day and time. It takes less than a minute.",
-    indisponivel: "Online booking isn't available at this link. Please contact the practice directly.",
-    semOferta: "There are no online bookings available right now. Please contact the practice directly.",
+    indisponivel:
+      "Online booking isn't available at this link. Please contact the practice directly.",
+    semOferta:
+      "There are no online bookings available right now. Please contact the practice directly.",
     servico: "Service",
     profissional: "Professional",
     diaHora: "Day and time",
@@ -3293,7 +3434,8 @@ const en: Dicionario = {
     notaAuto: "The appointment is booked right away. You can cancel via the link you receive.",
     notaPedido: "The practice will confirm the booking by phone or email.",
     marcadaTitulo: "Appointment booked",
-    marcadaTexto: "If you left your email, you'll get a reminder the day before with the option to confirm or cancel.",
+    marcadaTexto:
+      "If you left your email, you'll get a reminder the day before with the option to confirm or cancel.",
     pedidoTitulo: "Request sent",
     pedidoTexto: "The practice will confirm by phone or email. The slot is held until then.",
     gerir: "Confirm or cancel this appointment",
@@ -3340,7 +3482,8 @@ const en: Dicionario = {
     aceitar: "Accept",
     recusar: "Decline",
     confirmarRecusar: "Decline this request? Contact the patient to suggest another time.",
-    ajuda: "Accepting books the appointment and creates the patient (or links to the record with the same phone or email).",
+    ajuda:
+      "Accepting books the appointment and creates the patient (or links to the record with the same phone or email).",
     erroSobreposicao: "That time was taken in the meantime. Decline and contact the patient.",
     erro: "Could not handle the request.",
   },
@@ -3364,7 +3507,8 @@ const en: Dicionario = {
     legConfirmada: "Confirmed",
     legRealizada: "Done",
     legFalta: "No-show",
-    ajudaClique: "Click or drag on a free slot to book; drag an appointment to move it (or pull its bottom edge to change the duration).",
+    ajudaClique:
+      "Click or drag on a free slot to book; drag an appointment to move it (or pull its bottom edge to change the duration).",
   },
   acoesConsulta: {
     proxima: "Book next appointment",
@@ -3387,7 +3531,8 @@ const en: Dicionario = {
   },
   horarios: {
     titulo: "Schedules and absences",
-    ajuda: "Schedules show on the calendar, warn about bookings outside hours and suggest the next free slot.",
+    ajuda:
+      "Schedules show on the calendar, warn about bookings outside hours and suggest the next free slot.",
     profissional: "Professional",
     semProfissionais: "There are no health professionals in this workspace.",
     semanal: "Weekly schedule",
@@ -3415,7 +3560,8 @@ const en: Dicionario = {
     gerar: "Generate summary",
     atualizar: "Regenerate",
     aGerar: "Preparing…",
-    ajuda: "A short summary of the record (recent appointments, notes, medication, labs and pending items), prepared by AI when you ask.",
+    ajuda:
+      "A short summary of the record (recent appointments, notes, medication, labs and pending items), prepared by AI when you ask.",
     secoes: {
       desdeUltima: "Since the last appointment",
       atencao: "Watch out for",
@@ -3454,13 +3600,15 @@ const en: Dicionario = {
     semConsultas: "No appointments today.",
     amanhaPorConfirmar: (n: number) => (n === 0 ? "Tomorrow" : `Tomorrow · ${n} not confirmed`),
     amanhaTudo: "All of tomorrow's appointments are confirmed (or there are none).",
-    amanhaAjuda: "You can copy the confirmation link and send it by SMS or WhatsApp to those who haven't replied.",
+    amanhaAjuda:
+      "You can copy the confirmation link and send it by SMS or WhatsApp to those who haven't replied.",
     porFechar: (n: number) => `${n} appointment${n === 1 ? "" : "s"} not closed`,
     fechar: "Close",
     vagas: "Free slots (next 7 days)",
     semVagas: "No patient cancelled.",
     emEspera: (n: number) => (n === 0 ? "Waiting list empty" : `${n} on the waiting list →`),
-    mensagens: (n: number) => (n === 0 ? "Patient messages" : `${n} message${n === 1 ? "" : "s"} to answer`),
+    mensagens: (n: number) =>
+      n === 0 ? "Patient messages" : `${n} message${n === 1 ? "" : "s"} to answer`,
     semMensagens: "No messages to answer.",
     exames: (n: number) => `${n} overdue test${n === 1 ? "" : "s"}`,
     porCobrar: "To collect",
@@ -3476,12 +3624,14 @@ const en: Dicionario = {
     invalida: "This link is not valid. Please contact your practice directly.",
     confirmo: "I'll be there",
     naoPosso: "I can't make it",
-    temCerteza: "Are you sure? The appointment will be cancelled and the slot freed for someone else.",
+    temCerteza:
+      "Are you sure? The appointment will be cancelled and the slot freed for someone else.",
     simDesmarcar: "Yes, cancel",
     voltar: "Back",
     confirmada: "Attendance confirmed. Thank you!",
     afinalNao: "Actually, I can't make it",
-    desmarcada: "Appointment cancelled. Thanks for letting us know. To book another date, contact the practice.",
+    desmarcada:
+      "Appointment cancelled. Thanks for letting us know. To book another date, contact the practice.",
     cancelada: "This appointment was cancelled.",
     passou: "This appointment can no longer be confirmed or cancelled here.",
     erro: "Could not save your answer. Please try again.",
@@ -3501,12 +3651,14 @@ const en: Dicionario = {
     desmarcou: "Patient cancelled",
     copiar: "Link",
     copiada: "Copied",
-    copiarAjuda: "Copy the link for the patient to confirm or cancel (you can send it by SMS or WhatsApp).",
+    copiarAjuda:
+      "Copy the link for the patient to confirm or cancel (you can send it by SMS or WhatsApp).",
   },
   listaEspera: {
     titulo: "Waiting list",
     adicionar: "Add",
-    vazia: "Nobody waiting. Add patients who want an earlier slot; if someone cancels, you'll be told.",
+    vazia:
+      "Nobody waiting. Add patients who want an earlier slot; if someone cancels, you'll be told.",
     qualquer: "Any professional",
     desde: (d: string) => `since ${d}`,
     marcar: "Book",
@@ -3527,9 +3679,15 @@ const en: Dicionario = {
     titulo: "Test requests",
     vazio: "No test requests issued for this patient yet.",
     novaTitulo: "Request tests",
-    novaDescricao: "Generates the request as a PDF and adds the tests to the requested tests until the result arrives.",
+    novaDescricao:
+      "Generates the request as a PDF and adds the tests to the requested tests until the result arrives.",
     entidade: "Responsible entity",
-    entidades: { particular: "Private", adse: "ADSE", seguro: "Health insurance", outro: "Other scheme" },
+    entidades: {
+      particular: "Private",
+      adse: "ADSE",
+      seguro: "Health insurance",
+      outro: "Other scheme",
+    },
     entidadeNome: "Insurer or scheme name",
     entidadeNomeExemplo: "E.g. Médis, Multicare, SAMS",
     beneficiario: "Member or policy no.",

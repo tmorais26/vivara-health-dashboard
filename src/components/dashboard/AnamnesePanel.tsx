@@ -31,9 +31,7 @@ const gravidadeTone: Record<string, string> = {
 
 export function AnamnesePanel({ utente }: { utente: Utente }) {
   const f = utente.fichaClinica;
-  const notasOrdenadas = [...utente.notasMedicas].sort((a, b) =>
-    a.data < b.data ? 1 : -1,
-  );
+  const notasOrdenadas = [...utente.notasMedicas].sort((a, b) => (a.data < b.data ? 1 : -1));
   const [draft, setDraft] = useState("");
 
   return (
@@ -46,9 +44,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
             <Lock className="h-4 w-4 text-foreground" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium text-foreground">
-              Área clínica privada
-            </div>
+            <div className="text-sm font-medium text-foreground">Área clínica privada</div>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Visível apenas à equipa médica. A utente não vê esta secção. Ficha preenchida por{" "}
               <span className="text-foreground">{f.preenchidaPor}</span> em{" "}
@@ -81,9 +77,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-foreground">
-                      {a.substancia}
-                    </div>
+                    <div className="text-sm font-medium text-foreground">{a.substancia}</div>
                     <div className="text-xs text-muted-foreground">{a.reacao}</div>
                   </div>
                   <span
@@ -107,10 +101,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
           >
             <ul className="flex flex-col gap-1.5">
               {f.antecedentesPessoais.map((p) => (
-                <li
-                  key={p}
-                  className="flex items-start gap-2 text-sm text-foreground"
-                >
+                <li key={p} className="flex items-start gap-2 text-sm text-foreground">
                   <span className="mt-1.5 inline-block h-1 w-1 shrink-0 rounded-full bg-muted-foreground/60" />
                   <span className="min-w-0">{p}</span>
                 </li>
@@ -154,9 +145,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
                   key={m.nome}
                   className="rounded-xl border border-border bg-background px-3.5 py-2.5"
                 >
-                  <div className="text-sm font-medium text-foreground">
-                    {m.nome}
-                  </div>
+                  <div className="text-sm font-medium text-foreground">{m.nome}</div>
                   <div className="mt-0.5 text-xs text-muted-foreground">
                     {m.posologia}
                     {m.desde && <span> · desde {m.desde}</span>}
@@ -200,13 +189,9 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
                 >
                   <div className="min-w-0">
                     <div className="text-foreground">{c.intervencao}</div>
-                    {c.nota && (
-                      <div className="text-xs text-muted-foreground">{c.nota}</div>
-                    )}
+                    {c.nota && <div className="text-xs text-muted-foreground">{c.nota}</div>}
                   </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {c.ano}
-                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{c.ano}</span>
                 </li>
               ))}
             </ul>
@@ -238,9 +223,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
             icon={<ClipboardList className="h-4 w-4 text-foreground" />}
             title="Notas gerais da médica"
           >
-            <p className="font-serif text-base leading-relaxed text-foreground">
-              {f.notasGerais}
-            </p>
+            <p className="font-serif text-base leading-relaxed text-foreground">{f.notasGerais}</p>
           </Section>
         )}
       </div>
@@ -253,9 +236,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 Diário clínico
               </div>
-              <h3 className="font-serif mt-1 text-2xl text-foreground">
-                Nova entrada
-              </h3>
+              <h3 className="font-serif mt-1 text-2xl text-foreground">Nova entrada</h3>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">
               <Lock className="h-3 w-3" />
@@ -269,9 +250,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
             className="mt-3 min-h-[120px] w-full resize-none rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           />
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-[11px] text-muted-foreground">
-              {draft.length} caracteres
-            </span>
+            <span className="text-[11px] text-muted-foreground">{draft.length} caracteres</span>
             <button
               type="button"
               disabled={draft.trim().length === 0}
@@ -291,10 +270,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
 
         <ol className="flex flex-col gap-3">
           {notasOrdenadas.map((n) => (
-            <li
-              key={n.id}
-              className="rounded-2xl border border-border bg-surface-raised p-5"
-            >
+            <li key={n.id} className="rounded-2xl border border-border bg-surface-raised p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
@@ -315,13 +291,9 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
               </div>
 
               <div className="mt-3 flex flex-col gap-2.5 text-sm">
-                {n.subjetivo && (
-                  <Field label="S — Subjetivo" texto={n.subjetivo} />
-                )}
+                {n.subjetivo && <Field label="S — Subjetivo" texto={n.subjetivo} />}
                 {n.objetivo && <Field label="O — Objetivo" texto={n.objetivo} />}
-                {n.avaliacao && (
-                  <Field label="A — Avaliação" texto={n.avaliacao} />
-                )}
+                {n.avaliacao && <Field label="A — Avaliação" texto={n.avaliacao} />}
                 {n.plano && (
                   <Field
                     label="P — Plano"
@@ -380,15 +352,7 @@ function Section({
   );
 }
 
-function Field({
-  label,
-  texto,
-  icon,
-}: {
-  label: string;
-  texto: string;
-  icon?: React.ReactNode;
-}) {
+function Field({ label, texto, icon }: { label: string; texto: string; icon?: React.ReactNode }) {
   return (
     <div>
       <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">

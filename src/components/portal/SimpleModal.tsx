@@ -50,9 +50,7 @@ export function SimpleModal({
         <header className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
           <div>
             <h3 className="font-serif text-xl text-foreground">{title}</h3>
-            {description && (
-              <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-            )}
+            {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
           </div>
           <button
             type="button"

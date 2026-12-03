@@ -1,6 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Building2, CalendarClock, MessageSquare, Plus, Search, Upload, UserRoundCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  CalendarClock,
+  MessageSquare,
+  Plus,
+  Search,
+  Upload,
+  UserRoundCheck,
+} from "lucide-react";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, iniciais, useSessao } from "@/lib/sessao";
@@ -31,7 +40,9 @@ function Index() {
   const [erro, setErro] = useState(false);
   const [query, setQuery] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("nome");
-  const [filtro, setFiltro] = useState<Filtro>(clinico && atual?.espaco.tipo === "clinica" ? "sigo" : "todos");
+  const [filtro, setFiltro] = useState<Filtro>(
+    clinico && atual?.espaco.tipo === "clinica" ? "sigo" : "todos",
+  );
   const [novoOpen, setNovoOpen] = useState(false);
   const [importarOpen, setImportarOpen] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -78,9 +89,13 @@ function Index() {
       <main className="mx-auto max-w-[1100px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{atual?.espaco.nome}</div>
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              {atual?.espaco.nome}
+            </div>
             <h1 className="font-serif mt-2 text-3xl text-foreground sm:text-4xl">{tu.titulo}</h1>
-            {utentes && !vazio && <p className="mt-2 text-sm text-muted-foreground">{tu.sub(utentes.length)}</p>}
+            {utentes && !vazio && (
+              <p className="mt-2 text-sm text-muted-foreground">{tu.sub(utentes.length)}</p>
+            )}
           </div>
           {!vazio && (
             <div className="flex items-center gap-2">
@@ -105,12 +120,18 @@ function Index() {
         </div>
 
         {aviso && (
-          <div role="status" className="mb-4 rounded-xl border border-border bg-surface-raised px-4 py-2.5 text-sm text-foreground">
+          <div
+            role="status"
+            className="mb-4 rounded-xl border border-border bg-surface-raised px-4 py-2.5 text-sm text-foreground"
+          >
             {aviso}
           </div>
         )}
         {erro && (
-          <div role="alert" className="mb-4 rounded-xl border border-state-alert/30 bg-state-alert-soft px-4 py-2.5 text-sm text-state-alert">
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-state-alert/30 bg-state-alert-soft px-4 py-2.5 text-sm text-state-alert"
+          >
             {tu.erroCarregar}
           </div>
         )}
@@ -163,7 +184,10 @@ function Index() {
                 />
               </div>
               {mostrarFiltro && (
-                <div role="group" className="flex rounded-full border border-border bg-surface-raised p-0.5 text-xs">
+                <div
+                  role="group"
+                  className="flex rounded-full border border-border bg-surface-raised p-0.5 text-xs"
+                >
                   {(["sigo", "todos"] as const).map((f) => (
                     <button
                       key={f}
@@ -230,7 +254,10 @@ function ListaACarregar() {
   return (
     <ul className="grid grid-cols-1 gap-3" aria-hidden>
       {[0, 1, 2].map((i) => (
-        <li key={i} className="h-20 animate-pulse rounded-2xl border border-border bg-surface-raised" />
+        <li
+          key={i}
+          className="h-20 animate-pulse rounded-2xl border border-border bg-surface-raised"
+        />
       ))}
     </ul>
   );
@@ -239,7 +266,9 @@ function ListaACarregar() {
 function UtenteCard({ u, idioma }: { u: ResumoUtenteDb; idioma: "pt" | "en" }) {
   const tu = useT().utentes;
   const anos = idade(u.data_nascimento);
-  const detalhe = [anos !== null ? tu.anos(anos) : null, u.sexo, u.cidade].filter(Boolean).join(" · ");
+  const detalhe = [anos !== null ? tu.anos(anos) : null, u.sexo, u.cidade]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Link
       to="/utentes/$utenteId"

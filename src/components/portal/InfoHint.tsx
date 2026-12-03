@@ -68,9 +68,7 @@ export function InfoHint({
           <div className="max-h-[78%] overflow-y-auto rounded-t-3xl border-t border-border bg-surface-raised px-5 pb-7 pt-3 text-left shadow-2xl">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
             <div className="flex items-start justify-between gap-3">
-              <h3 className="font-serif text-[20px] leading-tight text-foreground">
-                {title}
-              </h3>
+              <h3 className="font-serif text-[20px] leading-tight text-foreground">{title}</h3>
               <button
                 type="button"
                 onClick={() => setOpen(false)}

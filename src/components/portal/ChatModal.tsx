@@ -18,7 +18,9 @@ import { useT } from "@/lib/i18n";
 const MAX_ANEXO = 10 * 1024 * 1024;
 
 function tamanho(b: number) {
-  return b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
+  return b < 1024 * 1024
+    ? `${Math.max(1, Math.round(b / 1024))} KB`
+    : `${(b / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export function ChatModal({
@@ -86,7 +88,11 @@ export function ChatModal({
   }
 
   const estadoLabel =
-    chat.estado === "ativo" ? t.estadoAtivo : chat.estado === "bloqueado" ? t.estadoBloqueado : t.estadoDesativado;
+    chat.estado === "ativo"
+      ? t.estadoAtivo
+      : chat.estado === "bloqueado"
+        ? t.estadoBloqueado
+        : t.estadoDesativado;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -112,11 +118,17 @@ export function ChatModal({
             <ArrowLeft className="h-4 w-4 text-foreground" />
           </button>
           <div className="min-w-0 flex-1">
-            <div className="font-serif truncate text-[16px] leading-tight text-foreground">{utente.nome}</div>
+            <div className="font-serif truncate text-[16px] leading-tight text-foreground">
+              {utente.nome}
+            </div>
             <div className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
               <span
                 className={`inline-block h-1.5 w-1.5 rounded-full ${
-                  chat.estado === "ativo" ? "bg-state-ok" : chat.estado === "bloqueado" ? "bg-state-alert" : "bg-muted-foreground"
+                  chat.estado === "ativo"
+                    ? "bg-state-ok"
+                    : chat.estado === "bloqueado"
+                      ? "bg-state-alert"
+                      : "bg-muted-foreground"
                 }`}
               />
               {estadoLabel}
@@ -153,7 +165,10 @@ export function ChatModal({
                 label={chat.estado === "bloqueado" ? t.desbloquear : t.bloquear}
                 ajuda={chat.estado === "bloqueado" ? undefined : t.bloquearAjuda}
                 onClick={() => {
-                  chatAcoes.definirEstado(utente.id, chat.estado === "bloqueado" ? "ativo" : "bloqueado");
+                  chatAcoes.definirEstado(
+                    utente.id,
+                    chat.estado === "bloqueado" ? "ativo" : "bloqueado",
+                  );
                   setMenuOpen(false);
                 }}
               />
@@ -197,7 +212,9 @@ export function ChatModal({
           <>
             <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
               {chat.mensagens.length === 0 && (
-                <p className="mx-auto mt-8 max-w-[260px] text-center text-xs text-muted-foreground">{t.vazio}</p>
+                <p className="mx-auto mt-8 max-w-[260px] text-center text-xs text-muted-foreground">
+                  {t.vazio}
+                </p>
               )}
               {chat.mensagens.map((m) => {
                 const mine = m.autor === "medico";
@@ -205,14 +222,18 @@ export function ChatModal({
                   <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div
                       className={`max-w-[78%] rounded-2xl px-3 py-2 text-[12.5px] leading-snug ${
-                        mine ? "bg-foreground text-background" : "border border-border bg-surface text-foreground"
+                        mine
+                          ? "bg-foreground text-background"
+                          : "border border-border bg-surface text-foreground"
                       }`}
                     >
                       {m.anexos?.map((a, i) => (
                         <AnexoView key={i} anexo={a} mine={mine} />
                       ))}
                       {m.texto && <div className="whitespace-pre-wrap">{m.texto}</div>}
-                      <div className={`tabular mt-1 text-[9px] ${mine ? "text-background/60" : "text-muted-foreground"}`}>
+                      <div
+                        className={`tabular mt-1 text-[9px] ${mine ? "text-background/60" : "text-muted-foreground"}`}
+                      >
                         {formatarDataHora(m.enviadaEm)}
                       </div>
                     </div>
@@ -303,7 +324,11 @@ export function ChatModal({
 
         {confirmarEliminar && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 p-6">
-            <div role="alertdialog" aria-modal="true" className="w-full rounded-2xl border border-border bg-surface-raised p-5">
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              className="w-full rounded-2xl border border-border bg-surface-raised p-5"
+            >
               <p className="text-sm font-medium text-foreground">{t.eliminar}</p>
               <p className="mt-1 text-xs text-muted-foreground">{t.eliminarAjuda}</p>
               <div className="mt-4 flex justify-end gap-2">
@@ -378,7 +403,9 @@ function AnexoView({ anexo, mine }: { anexo: Anexo; mine: boolean }) {
       <FileText className="h-4 w-4 shrink-0" />
       <span className="min-w-0">
         <span className="block truncate">{anexo.nome}</span>
-        <span className={`block text-[9.5px] ${mine ? "text-background/60" : "text-muted-foreground"}`}>
+        <span
+          className={`block text-[9.5px] ${mine ? "text-background/60" : "text-muted-foreground"}`}
+        >
           {tamanho(anexo.tamanho)}
         </span>
       </span>
