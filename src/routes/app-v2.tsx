@@ -55,6 +55,16 @@ export const Route = createFileRoute("/app-v2")({
     meta: [
       { title: "Vivara Health — App v2" },
       { name: "description", content: "Vivara Health app do utente — v2" },
+      { name: "theme-color", content: "#0b0d0f" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Vivara" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black" },
+    ],
+    links: [
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
     ],
   }),
   component: AppV2Page,
@@ -5488,6 +5498,7 @@ function PerfilScreen() {
             <div className="rv-list-text"><span className="rv-list-name">{L("Recomendar o meu médico","Recommend my doctor")}</span><span className="rv-list-sub">{L("Partilhe o seu código","Share your code")}</span></div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
+          <InstallRow />
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("notificacoes"); }}>
             <div className="rv-list-icon">{Icon.bell}</div>
             <div className="rv-list-text"><span className="rv-list-name">{t("profile.notifications")}</span></div>
@@ -7928,7 +7939,80 @@ function LoginScreen({ onDemo, onReal, onSignup }: { onDemo: () => void; onReal:
   );
 }
 
+// ─── Instalar no telemóvel (PWA) ─────────────────────
+// O service worker só guarda os ficheiros da app, nunca dados do utente (public/sw.js).
+interface InstallPromptEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
+let deferredInstall: InstallPromptEvent | null = null;
+
+function isStandalone(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia?.("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+}
+
+function useInstall() {
+  const [canPrompt, setCanPrompt] = useState(false);
+  const [installed, setInstalled] = useState(true);
+  useEffect(() => {
+    setInstalled(isStandalone());
+    setCanPrompt(!!deferredInstall);
+    const onPrompt = (e: Event) => { e.preventDefault(); deferredInstall = e as InstallPromptEvent; setCanPrompt(true); };
+    const onInstalled = () => { deferredInstall = null; setInstalled(true); };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
+  }, []);
+  const ios = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const prompt = async () => {
+    if (!deferredInstall) return false;
+    await deferredInstall.prompt();
+    const { outcome } = await deferredInstall.userChoice;
+    deferredInstall = null; setCanPrompt(false);
+    return outcome === "accepted";
+  };
+  return { installed, canPrompt, ios, prompt };
+}
+
+function InstallRow() {
+  const { L } = useLang();
+  const { installed, canPrompt, ios, prompt } = useInstall();
+  const [help, setHelp] = useState(false);
+  if (installed) return null;
+  return (
+    <>
+      <a className="rv-list-row" style={{cursor: "pointer"}} onClick={async (e) => { e.preventDefault(); if (!(canPrompt && await prompt())) setHelp(true); }}>
+        <div className="rv-list-icon"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="3.5" y="1" width="7" height="12" rx="1.6" stroke="currentColor" strokeWidth="1.3" fill="none"/><path d="M6 11 H8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/></svg></div>
+        <div className="rv-list-text">
+          <span className="rv-list-name">{L("Instalar a app no telemóvel","Install the app on your phone")}</span>
+          <span className="rv-list-sub">{L("Abre como uma app, a partir do ecrã principal","Opens like an app, from your home screen")}</span>
+        </div>
+        <span className="rv-chev">{Icon.chev}</span>
+      </a>
+      {help && (
+        <InfoDrawer title={L("Instalar a app","Install the app")} onClose={() => setHelp(false)}>
+          {ios ? (
+            <p>{L("No Safari, toque em Partilhar (o quadrado com a seta) e depois em «Adicionar ao ecrã principal».",
+                  "In Safari, tap Share (the square with the arrow) and then “Add to Home Screen”.")}</p>
+          ) : (
+            <p>{L("No menu do navegador (⋮), escolha «Instalar app» ou «Adicionar ao ecrã principal».",
+                  "In the browser menu (⋮), choose “Install app” or “Add to Home screen”.")}</p>
+          )}
+          <p>{L("Assim a app abre em ecrã inteiro e o telemóvel guarda as suas análises carregadas de forma mais duradoura.",
+                "The app then opens full screen and your phone keeps your uploaded results more durably.")}</p>
+        </InfoDrawer>
+      )}
+    </>
+  );
+}
+
+function useServiceWorker() {
+  useEffect(() => {
+    if (import.meta.env.DEV || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => { /* sem service worker, a app funciona na mesma */ });
+  }, []);
+}
+
 function AppV2Page() {
+  useServiceWorker();
   const [route, setRoute] = useState<NavRoute>("home");
   // "none": ainda não entrou; "demo": conta de demonstração; "real": Supabase.
   const [mode, setMode] = useState<"none" | AccountMode>("none");
