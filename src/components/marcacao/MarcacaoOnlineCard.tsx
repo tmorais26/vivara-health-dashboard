@@ -33,6 +33,7 @@ export function MarcacaoOnlineCard() {
     dias: "60",
     mensagem: "",
     alteracao: "24",
+    regra: "qualquer",
   });
   const [servicos, setServicos] = useState<Tables<"servicos">[]>([]);
   const [membros, setMembros] = useState<MembroDb[]>([]);
@@ -52,6 +53,7 @@ export function MarcacaoOnlineCard() {
       dias: String(e.marcacao_dias),
       mensagem: e.marcacao_mensagem ?? "",
       alteracao: String(e.alteracao_ate_h),
+      regra: e.marcacao_regra ?? "qualquer",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [espacoId]);
@@ -114,6 +116,7 @@ export function MarcacaoOnlineCard() {
         marcacao_dias: dias,
         marcacao_mensagem: f.mensagem.trim() || null,
         alteracao_ate_h: alt,
+        marcacao_regra: f.regra,
       })
       .eq("id", atual.espaco_id)
       .select("id");
@@ -200,6 +203,22 @@ export function MarcacaoOnlineCard() {
             />
           </div>
         </div>
+
+        <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
+          {tm.regra}
+          <select
+            className={`${inputClass} mt-1 normal-case tracking-normal`}
+            value={f.regra}
+            onChange={(e) => setF({ ...f, regra: e.target.value })}
+          >
+            {(["qualquer", "meu_medico", "primeira_livre"] as const).map((r) => (
+              <option key={r} value={r}>
+                {tm.regras[r]}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block normal-case tracking-normal">{tm.regraAjuda}</span>
+        </label>
 
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">

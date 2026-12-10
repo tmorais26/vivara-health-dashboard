@@ -92,6 +92,11 @@ export function FichaUtente({
   const [editarOpen, setEditarOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [naApp, setNaApp] = useState(false);
+  const [marcarApp, setMarcarApp] = useState<{
+    pode: boolean;
+    regra: string;
+    motivo: string | null;
+  } | null>(null);
 
   const carregar = useCallback(async () => {
     if (!atual) return;
@@ -104,6 +109,13 @@ export function FichaUtente({
       .select("utente_id", { count: "exact", head: true })
       .eq("utente_id", u.id)
       .then(({ count }) => setNaApp((count ?? 0) > 0));
+    // Marcação pela app (regra da clínica): só em clínicas com marcação online.
+    if (atual.espaco.tipo === "clinica" && atual.espaco.marcacao_online)
+      void supabase.rpc("marcacao_app_utente", { p_utente: u.id }).then(({ data }) => {
+        const r = data as { pode: boolean; regra: string; motivo: string | null } | null;
+        setMarcarApp(r ?? null);
+      });
+    else setMarcarApp(null);
     const [ms, ss, cs, ds, os] = await Promise.all([
       membrosDoEspaco(u.espaco_id),
       supabase.from("seguimentos").select("membro_id").eq("utente_id", u.id),
@@ -318,6 +330,17 @@ export function FichaUtente({
               {naApp && (
                 <span className="ml-1.5 mt-2 inline-flex rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-medium text-foreground">
                   {tf.appLigada}
+                </span>
+              )}
+              {marcarApp && (
+                <span
+                  className={`ml-1.5 mt-2 inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-medium ${marcarApp.pode ? "bg-state-ok-soft text-state-ok" : "bg-accent text-muted-foreground"}`}
+                >
+                  {tf.marcarApp(
+                    marcarApp.pode,
+                    tf.regrasCurtas[marcarApp.regra] ?? marcarApp.regra,
+                    marcarApp.motivo ? (tf.motivosMarcarApp[marcarApp.motivo] ?? null) : null,
+                  )}
                 </span>
               )}
             </div>

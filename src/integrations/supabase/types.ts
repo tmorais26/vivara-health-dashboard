@@ -288,9 +288,9 @@ export type Database = {
         Relationships: Rel[]
       }
       espacos: {
-        Row: { alteracao_ate_h: number; marcacao_online: boolean; slug: string | null; marcacao_auto: boolean; marcacao_antecedencia_h: number; marcacao_dias: number; marcacao_mensagem: string | null; ia_resumo: boolean; ia_resumo_ligado_por: string | null; ia_resumo_ligado_em: string | null; lembretes_email: boolean; criado_em: string; criado_por: string; id: string; nome: string; tipo: string }
-        Insert: { alteracao_ate_h?: number; marcacao_online?: boolean; slug?: string | null; marcacao_auto?: boolean; marcacao_antecedencia_h?: number; marcacao_dias?: number; marcacao_mensagem?: string | null; ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por: string; id?: string; nome: string; tipo: string }
-        Update: { alteracao_ate_h?: number; marcacao_online?: boolean; slug?: string | null; marcacao_auto?: boolean; marcacao_antecedencia_h?: number; marcacao_dias?: number; marcacao_mensagem?: string | null; ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por?: string; id?: string; nome?: string; tipo?: string }
+        Row: { marcacao_regra: string; alteracao_ate_h: number; marcacao_online: boolean; slug: string | null; marcacao_auto: boolean; marcacao_antecedencia_h: number; marcacao_dias: number; marcacao_mensagem: string | null; ia_resumo: boolean; ia_resumo_ligado_por: string | null; ia_resumo_ligado_em: string | null; lembretes_email: boolean; criado_em: string; criado_por: string; id: string; nome: string; tipo: string }
+        Insert: { marcacao_regra?: string; alteracao_ate_h?: number; marcacao_online?: boolean; slug?: string | null; marcacao_auto?: boolean; marcacao_antecedencia_h?: number; marcacao_dias?: number; marcacao_mensagem?: string | null; ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por: string; id?: string; nome: string; tipo: string }
+        Update: { marcacao_regra?: string; alteracao_ate_h?: number; marcacao_online?: boolean; slug?: string | null; marcacao_auto?: boolean; marcacao_antecedencia_h?: number; marcacao_dias?: number; marcacao_mensagem?: string | null; ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por?: string; id?: string; nome?: string; tipo?: string }
         Relationships: Rel[]
       }
       medico_consentimento_marketing: {
@@ -429,6 +429,7 @@ export type Database = {
       recusar_faturacao_entidade: { Args: { p_consultas: string[]; p_motivo: string }; Returns: number }
       registar_recebimento_entidade: { Args: { p_entidade: string; p_data: string; p_referencia: string | null; p_valor_total: number; p_linhas: Json }; Returns: Json }
       painel_receita: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
+      marcacao_app_utente: { Args: { p_utente: string }; Returns: Json }
       definir_faturacao_programa: { Args: { p_espaco: string; p_fornecedor: string; p_conta: string | null; p_api_key: string | null; p_modo: string; p_auto: boolean }; Returns: undefined }
       faturacao_credenciais: { Args: { p_espaco: string }; Returns: { fornecedor: string; conta: string | null; modo: string; api_key: string }[] }
       registar_teste_faturacao: { Args: { p_espaco: string; p_ok: boolean }; Returns: undefined }

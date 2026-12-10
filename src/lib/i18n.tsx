@@ -357,6 +357,18 @@ const pt = {
     exemplo: "Utente de exemplo — dados fictícios para conhecer a ficha clínica.",
     segue: "Segue este utente",
     appLigada: "App ligada",
+    marcarApp: (pode: boolean, regra: string, motivo: string | null) =>
+      `Pode marcar pela app: ${pode ? "sim" : "não"}${motivo ? ` (${motivo})` : ""} · regra: ${regra}`,
+    regrasCurtas: {
+      qualquer: "qualquer profissional",
+      meu_medico: "só com o médico que o segue",
+      primeira_livre: "1.ª consulta livre, depois só o seu médico",
+    } as Record<string, string>,
+    motivosMarcarApp: {
+      sem_conta_app: "sem conta na app",
+      sem_medico: "sem médico atribuído",
+      sem_marcacao_online: "marcação online desligada",
+    } as Record<string, string>,
     naoSegue: "Não segue este utente",
     naoSegueTexto:
       "Vê apenas os dados de identificação e as observações partilhadas consigo. A ficha clínica e os diários ficam disponíveis quando tiver uma consulta marcada com este utente.",
@@ -1551,6 +1563,14 @@ const pt = {
     alteracao: "O utente pode alterar até (horas antes)",
     aparecer: "Aparecer na marcação online",
     aparecerAjuda: "Os utentes podem marcar consigo nas vagas do seu horário.",
+    regra: "Quem pode marcar pela app",
+    regras: {
+      qualquer: "Qualquer profissional com marcação online.",
+      meu_medico: "Só com o médico que segue o utente.",
+      primeira_livre: "Primeira consulta livre; depois só com o médico que o segue.",
+    } as Record<string, string>,
+    regraAjuda:
+      "Aplica-se só às marcações feitas pelo utente na app. A receção marca sempre tudo, e a página pública continua aberta a quem ainda não é utente. Atribuir um médico ao utente desbloqueia a marcação.",
   },
   pedidosMarcacao: {
     titulo: (n: number) => `${n} pedido${n === 1 ? "" : "s"} de marcação online`,
@@ -2301,6 +2321,18 @@ const en: Dicionario = {
     exemplo: "Example patient — fictitious data to explore the clinical record.",
     segue: "You follow this patient",
     appLigada: "App connected",
+    marcarApp: (pode: boolean, regra: string, motivo: string | null) =>
+      `Can book in the app: ${pode ? "yes" : "no"}${motivo ? ` (${motivo})` : ""} · rule: ${regra}`,
+    regrasCurtas: {
+      qualquer: "any professional",
+      meu_medico: "only the doctor who follows them",
+      primeira_livre: "1st appointment open, then only their doctor",
+    } as Record<string, string>,
+    motivosMarcarApp: {
+      sem_conta_app: "no app account",
+      sem_medico: "no doctor assigned",
+      sem_marcacao_online: "online booking off",
+    } as Record<string, string>,
     naoSegue: "You don't follow this patient",
     naoSegueTexto:
       "You only see identification data and notes shared with you. The clinical record and journals become available once you have an appointment with this patient.",
@@ -3476,6 +3508,14 @@ const en: Dicionario = {
     alteracao: "Patient can change up to (hours before)",
     aparecer: "Appear in online booking",
     aparecerAjuda: "Patients can book with you in your schedule's free slots.",
+    regra: "Who can be booked in the app",
+    regras: {
+      qualquer: "Any professional with online booking.",
+      meu_medico: "Only the doctor who follows the patient.",
+      primeira_livre: "First appointment open; then only the doctor who follows them.",
+    } as Record<string, string>,
+    regraAjuda:
+      "Applies only to bookings made by the patient in the app. Reception can always book anything, and the public page stays open to people who aren't patients yet. Assigning a doctor to the patient unlocks booking.",
   },
   pedidosMarcacao: {
     titulo: (n: number) => `${n} online booking request${n === 1 ? "" : "s"}`,
