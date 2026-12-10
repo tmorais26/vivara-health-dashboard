@@ -30,6 +30,9 @@ export const CAIXA_IDS = {
 export const URL_APP_UTENTE =
   import.meta.env.VITE_APP_UTENTE_URL ?? "https://dist-coral-one-31.vercel.app";
 
+// Entrada na app do utente (o «É utente? Entre na app Vivara» do ecrã de entrada).
+export const URL_APP_UTENTE_ENTRAR = `${URL_APP_UTENTE}/app-v2`;
+
 export function ligacaoUtente(codigo: string) {
   return `${URL_APP_UTENTE}/registo?codigo=${encodeURIComponent(codigo)}`;
 }
