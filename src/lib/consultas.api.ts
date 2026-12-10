@@ -69,12 +69,12 @@ export function createDemoApi(now: () => Date = () => new Date()): ConsultasApi 
     "clinica-lumiar": {
       espaco: "Clínica Lumiar", mensagem: "Marcações com pelo menos 24 horas de antecedência.", auto: true, dias: 60,
       servicos: [{ id: "s1", nome: "Consulta de acompanhamento", duracao: 30, preco: 60 }, { id: "s2", nome: "Revisão de análises", duracao: 45, preco: 80 }],
-      profissionais: [{ id: "p1", nome: "Dra. Inês Carvalho", profissao: "Médica" }, { id: "p2", nome: "Dr. Rui Matos", profissao: "Médico" }],
+      profissionais: [{ id: "p1", nome: "Dra. Inês Carvalho", profissao: "Médica" }, { id: "p2", nome: "Dr. Rui Matos", profissao: "Médico" }], regra: "qualquer", bloqueio: null,
     },
     "clinica-atlantico": {
       espaco: "Clínica Atlântico", mensagem: null, auto: false, dias: 45,
       servicos: [{ id: "s3", nome: "Primeira consulta", duracao: 60, preco: null }],
-      profissionais: [{ id: "p3", nome: "Dra. Sofia Lopes", profissao: "Nutricionista" }],
+      profissionais: [{ id: "p3", nome: "Dra. Sofia Lopes", profissao: "Nutricionista" }], regra: "qualquer", bloqueio: null,
     },
   };
 

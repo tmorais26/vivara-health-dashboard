@@ -4530,6 +4530,13 @@ function MarcarView({ clinicas, onBack, onDone }: { clinicas: ClinicaApp[]; onBa
         <button type="button" className="rv-device-btn" data-tone="primary" onClick={() => setAttempt((n) => n + 1)}>{L("Tentar novamente", "Try again")}</button>
       </div>
     );
+  } else if (page.bloqueio === "sem_medico") {
+    body = (
+      <div className="rv-src-note" style={{margin: "4px 20px"}}>
+        {L(`${clinic.nome} só deixa marcar pela app a quem já tem um médico atribuído. Para a primeira consulta, contacte a clínica.`,
+           `${clinic.nome} only lets patients book in the app once they have an assigned doctor. For your first appointment, please contact the clinic.`)}
+      </div>
+    );
   } else if (page.servicos.length === 0 || page.profissionais.length === 0) {
     body = <div className="rv-src-note" style={{margin: "4px 20px"}}>{L("Esta clínica não tem consultas disponíveis para marcar online neste momento.", "This clinic has no appointments available to book online right now.")}</div>;
   } else if (!servico) {

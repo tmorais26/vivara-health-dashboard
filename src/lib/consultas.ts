@@ -54,6 +54,10 @@ export interface PaginaMarcacao {
   dias: number;
   servicos: ServicoMarcacao[];
   profissionais: ProfissionalMarcacao[];
+  /** Regra da clínica para quem marca pela app (definida no portal). */
+  regra: "qualquer" | "meu_medico" | "primeira_livre";
+  /** Preenchido pelo portal quando esta pessoa não pode marcar já (ainda sem médico que a siga). */
+  bloqueio: "sem_medico" | null;
 }
 
 export interface MarcarResultado { estado: "marcada" | "pendente"; token: string | null }
@@ -133,6 +137,8 @@ export function asPaginaMarcacao(v: unknown): PaginaMarcacao | null {
     dias: Math.max(1, Math.min(365, Math.round(num(v.dias, 60)))),
     servicos: servicos.map((s) => ({ ...s, preco: s.preco !== null && Number.isNaN(s.preco) ? null : s.preco })),
     profissionais,
+    regra: v.regra === "meu_medico" || v.regra === "primeira_livre" ? v.regra : "qualquer",
+    bloqueio: v.bloqueio === "sem_medico" ? "sem_medico" : null,
   };
 }
 
@@ -223,10 +229,12 @@ export function dayStrip(startKey: string, endKey: string, slots: string[]) {
 }
 
 // ─── Erros do servidor → texto para a pessoa ─────────
-export type ConsultaErro = "vaga" | "demasiados" | "sem_ligacao" | "indisponivel" | "passou" | "ligacao" | "nao_alteravel" | "outro";
+export type ConsultaErro = "so_medico" | "sem_medico" | "vaga" | "demasiados" | "sem_ligacao" | "indisponivel" | "passou" | "ligacao" | "nao_alteravel" | "outro";
 
 export function classifyError(message: string | null | undefined): ConsultaErro {
   const m = (message ?? "").toLowerCase();
+  if (m.includes("só pode marcar com o seu médico") || m.includes("so pode marcar com o seu medico")) return "so_medico";
+  if (m.includes("primeira consulta") && m.includes("clínica")) return "sem_medico";
   if (m.includes("vaga já não está disponível") || m.includes("vaga ja nao esta disponivel")) return "vaga";
   if (m.includes("demasiados pedidos")) return "demasiados";
   if (m.includes("não está ligada a esta clínica") || m.includes("nao esta ligada a esta clinica")) return "sem_ligacao";
@@ -238,6 +246,8 @@ export function classifyError(message: string | null | undefined): ConsultaErro 
 }
 
 export const ERRO_TEXT: Record<ConsultaErro, { pt: string; en: string }> = {
+  so_medico: { pt: "Nesta clínica só pode marcar com o seu médico. Volte atrás e escolha-o.", en: "At this clinic you can only book with your own doctor. Go back and choose them." },
+  sem_medico: { pt: "Para a primeira consulta, contacte a clínica.", en: "For your first appointment, please contact the clinic." },
   vaga: { pt: "Esta vaga já não está disponível. Escolha outra.", en: "This slot is no longer available. Please choose another." },
   demasiados: { pt: "Demasiados pedidos. Contacte diretamente a clínica.", en: "Too many requests. Please contact the clinic directly." },
   sem_ligacao: { pt: "A sua conta não está ligada a esta clínica.", en: "Your account isn't linked to this clinic." },

@@ -443,6 +443,10 @@ test("pedidos, clínicas e página de marcação: leitura defensiva", () => {
   const pg = cons.asPaginaMarcacao({ espaco: "A", mensagem: " ", auto: true, dias: 9999, servicos: [{ id: "s", nome: "Consulta", duracao: 45, preco: 60 }, { id: "x" }], profissionais: [{ id: "m", nome: "Dra. A", profissao: "Médica" }] });
   assert.equal(pg.dias, 365); assert.equal(pg.mensagem, null); assert.equal(pg.servicos.length, 1); assert.equal(pg.servicos[0].preco, 60); assert.equal(pg.profissionais.length, 1);
   assert.equal(cons.asPaginaMarcacao(null), null);
+  assert.equal(pg.regra, "qualquer"); assert.equal(pg.bloqueio, null);
+  const reg = cons.asPaginaMarcacao({ regra: "meu_medico", bloqueio: "sem_medico", servicos: [], profissionais: [] });
+  assert.equal(reg.regra, "meu_medico"); assert.equal(reg.bloqueio, "sem_medico");
+  assert.equal(cons.asPaginaMarcacao({ regra: "outra", bloqueio: "x", servicos: [], profissionais: [] }).regra, "qualquer");
   assert.equal(cons.asPaginaMarcacao({ servicos: [{ id: "s", nome: "Sem preço", duracao: 30, preco: null }], profissionais: [] }).servicos[0].preco, null);
 });
 test("marcar_app: só 'marcada' e 'pendente' são respostas válidas", () => {
@@ -487,6 +491,12 @@ test("detalhe: referência Multibanco e modo de teste", () => {
   assert.equal(pag.asDetalhePagamento({ mb_referencia: null }).mbReferencia, null);
   assert.equal(pag.asDetalhePagamento(null), null);
   assert.equal(pag.fmtEuro(45.5).replace(/\s/g, " "), "45,50 €");
+});
+
+test("erros de marcação por regra do médico", () => {
+  assert.equal(cons.classifyError("Só pode marcar com o seu médico"), "so_medico");
+  assert.equal(cons.classifyError("Para a primeira consulta, contacte a clínica."), "sem_medico");
+  assert.equal(cons.classifyError("Esta vaga já não está disponível. Escolha outra."), "vaga");
 });
 
 console.log("Subscrição");
