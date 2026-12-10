@@ -10,7 +10,7 @@ import {
   type ConsentState,
 } from "@/components/auth/ConsentFields";
 import { gravarAceitacao } from "@/lib/consent-client";
-import { URL_APP_UTENTE } from "@/lib/legal-docs";
+import { URL_APP_UTENTE_ENTRAR } from "@/lib/legal-docs";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -592,7 +592,7 @@ function AuthPage() {
           <p className="mt-3 text-center text-xs text-muted-foreground">
             {t.conta.eUtente}{" "}
             <a
-              href={URL_APP_UTENTE}
+              href={URL_APP_UTENTE_ENTRAR}
               className="font-medium text-foreground underline-offset-2 hover:underline"
             >
               {t.conta.irApp}
