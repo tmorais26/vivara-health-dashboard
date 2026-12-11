@@ -127,5 +127,31 @@ begin
   values (ind, ut_ind, m_ind, s_ind, ((hoje - 2) + time '15:00') at time zone 'Europe/Lisbon', 45, 50, 'realizada', m_ind),
          (ind, ut_ind, m_ind, s_ind, ((hoje + 7) + time '15:00') at time zone 'Europe/Lisbon', 45, 50, 'agendada', m_ind);
 
+  -- Análises de exemplo da Filipa Gomes (consultório): 5 colheitas em 18 meses, 10 marcadores,
+  -- com 2 valores fora da referência na última (para ver os indicadores e a evolução).
+  declare
+    v_an uuid;
+    datas date[] := array[hoje - 540, hoje - 430, hoje - 300, hoje - 190, hoje - 20];
+    marc text[] := array['Glicose','HbA1c','Colesterol LDL','Colesterol HDL','Triglicéridos','Ferritina','Vitamina D','TSH','PCR ultrassensível','Hemoglobina'];
+    uni text[] := array['mg/dL','%','mg/dL','mg/dL','mg/dL','ng/mL','ng/mL','µUI/mL','mg/L','g/dL'];
+    rmin numeric[] := array[70,4.0,null,50,null,15,30,0.4,null,12];
+    rmax numeric[] := array[100,5.6,116,null,150,150,100,4.0,3,15.5];
+    v numeric[] := array[
+      92,96,101,104,99, 5.3,5.4,5.6,5.8,5.6, 128,134,121,112,124, 58,55,57,61,63, 140,162,171,138,118,
+      22,18,14,12,19, 18,22,31,38,26, 2.1,2.4,2.2,2.6,2.3, 1.2,2.8,3.6,1.9,1.1, 13.1,12.8,12.2,11.8,12.6];
+    k int; j int;
+  begin
+    for k in 1..5 loop
+      insert into public.analises (espaco_id, utente_id, autor_id, data_colheita, laboratorio, titulo)
+      values (ind, ut_ind, m_ind, datas[k], case when k % 2 = 0 then 'Laboratório B' else 'Laboratório A' end,
+              'Análises de rotina')
+      returning id into v_an;
+      for j in 1..10 loop
+        insert into public.resultados (analise_id, espaco_id, utente_id, autor_id, marcador, valor, unidade, ref_min, ref_max)
+        values (v_an, ind, ut_ind, m_ind, marc[j], v[(j - 1) * 5 + k], uni[j], rmin[j], rmax[j]);
+      end loop;
+    end loop;
+  end;
+
   raise notice 'Dados de exemplo criados: clínica %, consultório %', c, ind;
 end $ex$;

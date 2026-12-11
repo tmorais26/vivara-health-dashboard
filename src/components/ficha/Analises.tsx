@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -49,6 +49,13 @@ import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
 import { PedidosExame, type PedidoExameDb } from "@/components/ficha/PedidosExame";
 import { Requisicoes } from "@/components/ficha/Requisicoes";
+import {
+  CartaoMarcador,
+  Eyebrow,
+  ResumoIndicadores,
+  estadoDe,
+  type SerieIndicador,
+} from "@/components/ficha/Indicadores";
 
 type AnaliseDb = Tables<"analises">;
 type ResultadoDb = Tables<"resultados">;
@@ -67,14 +74,7 @@ const COR_ESTADO: Record<EstadoRef, string> = {
   sem_ref: "bg-muted text-muted-foreground",
 };
 
-type Serie = {
-  chave: string;
-  nome: string;
-  unidade: string | null;
-  grupo: string;
-  pontos: (ResultadoDb & { data: string })[];
-  alvo: AlvoDb | null;
-};
+type Serie = SerieIndicador;
 
 export function Analises({
   utente,
@@ -148,11 +148,18 @@ export function Analises({
     return lista.sort((x, y) => x.grupo.localeCompare(y.grupo) || x.nome.localeCompare(y.nome));
   }, [analises, resultados, alvos]);
 
-  const grupos = useMemo(() => {
-    const g = new Map<string, Serie[]>();
-    for (const s of series) (g.get(s.grupo) ?? g.set(s.grupo, []).get(s.grupo)!).push(s);
-    return [...g.entries()];
+  const [filtro, setFiltro] = useState<"todos" | "fora">("todos");
+  const validas = useMemo(() => analises.filter((a) => a.estado !== "erro"), [analises]);
+  // Fora da referência primeiro; depois por grupo e nome.
+  const ordenadas = useMemo(() => {
+    const peso = (s: Serie) => (["alto", "baixo"].includes(estadoDe(s)) ? 0 : 1);
+    return [...series].sort((a, b) => peso(a) - peso(b));
   }, [series]);
+  const nFora = ordenadas.filter((s) => ["alto", "baixo"].includes(estadoDe(s))).length;
+  const visiveis =
+    filtro === "fora"
+      ? ordenadas.filter((s) => ["alto", "baixo"].includes(estadoDe(s)))
+      : ordenadas;
 
   const nResultados = (id: string) => resultados.filter((r) => r.analise_id === id).length;
 
@@ -198,6 +205,90 @@ export function Analises({
         </button>
       </div>
 
+      {series.length === 0 ? (
+        <section className="rounded-2xl border border-border bg-surface-raised p-5">
+          <Eyebrow className="mb-3">{ta.marcadores}</Eyebrow>
+          <p className="text-sm text-muted-foreground">{ta.semMarcadores}</p>
+        </section>
+      ) : (
+        <>
+          <ResumoIndicadores
+            series={series}
+            nAnalises={validas.length}
+            primeira={validas.length ? { data: validas[validas.length - 1].data_colheita } : null}
+            ultima={
+              validas[0]
+                ? { data: validas[0].data_colheita, laboratorio: validas[0].laboratorio }
+                : null
+            }
+            idioma={idioma}
+          />
+          <section>
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <Eyebrow>{ta.marcadores}</Eyebrow>
+                <h3 className="mt-1 text-lg font-medium text-foreground">{ta.indicadoresTitulo}</h3>
+              </div>
+              <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
+                {(["todos", "fora"] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFiltro(f)}
+                    className={`rounded-full px-3 py-1 text-xs ${filtro === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {f === "todos" ? ta.filtroTodos(series.length) : ta.filtroFora(nFora)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {visiveis.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+                {ta.kpiForaNenhum}
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {visiveis.map((s) => (
+                  <Fragment key={s.chave}>
+                    <CartaoMarcador
+                      serie={s}
+                      ativo={aberto === s.chave}
+                      onAbrir={() => setAberto((x) => (x === s.chave ? null : s.chave))}
+                      idioma={idioma}
+                    />
+                    {aberto === s.chave && (
+                      <div className="col-span-full overflow-hidden rounded-2xl border border-border bg-surface-raised">
+                        <div className="flex items-center justify-between gap-2 px-4 pt-4">
+                          <div>
+                            <Eyebrow>{s.grupo}</Eyebrow>
+                            <div className="mt-1 text-base font-medium text-foreground">
+                              {s.nome}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className={botaoPequeno}
+                            onClick={() => setAberto(null)}
+                          >
+                            {ta.fechar}
+                          </button>
+                        </div>
+                        <DetalheMarcador
+                          serie={s}
+                          utente={utente}
+                          onMudou={carregar}
+                          idioma={idioma}
+                        />
+                      </div>
+                    )}
+                  </Fragment>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
       <PedidosExame utente={utente} pedidos={pedidos} onMudou={carregar} />
 
       <Requisicoes
@@ -207,36 +298,6 @@ export function Analises({
         setAberto={setRequisitar}
         onEmitida={carregar}
       />
-
-      <section className="rounded-2xl border border-border bg-surface-raised p-5">
-        <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
-          {ta.marcadores}
-        </h2>
-        {series.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{ta.semMarcadores}</p>
-        ) : (
-          <div className="space-y-4">
-            {grupos.map(([grupo, lista]) => (
-              <div key={grupo}>
-                <div className="mb-1 text-[11px] font-medium text-muted-foreground">{grupo}</div>
-                <ul className="divide-y divide-border rounded-xl border border-border">
-                  {lista.map((s) => (
-                    <LinhaMarcador
-                      key={s.chave}
-                      serie={s}
-                      aberto={aberto === s.chave}
-                      onAlternar={() => setAberto((x) => (x === s.chave ? null : s.chave))}
-                      utente={utente}
-                      onMudou={carregar}
-                      idioma={idioma}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
 
       <section className="rounded-2xl border border-border bg-surface-raised p-5">
         <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -455,9 +516,9 @@ function DetalheMarcador({
   }
 
   return (
-    <div className="space-y-3 border-t border-border bg-background/50 px-3 py-3">
+    <div className="space-y-3 px-4 pb-4 pt-2">
       {dados.length >= 2 && eixo && (
-        <div className="h-56 w-full">
+        <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={dados} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
@@ -465,19 +526,20 @@ function DetalheMarcador({
                 <ReferenceArea
                   y1={ultimo.ref_min ?? eixo.dominio[0]}
                   y2={ultimo.ref_max ?? eixo.dominio[1]}
-                  fill="var(--muted)"
-                  fillOpacity={0.5}
+                  fill="var(--state-ok)"
+                  fillOpacity={0.07}
+                  stroke="var(--state-ok)"
+                  strokeOpacity={0.25}
                 />
               )}
               {serie.alvo && (
                 <ReferenceArea
                   y1={serie.alvo.alvo_min ?? eixo.dominio[0]}
                   y2={serie.alvo.alvo_max ?? eixo.dominio[1]}
-                  fill="var(--state-ok)"
-                  fillOpacity={0.08}
+                  fill="none"
                   stroke="var(--state-ok)"
-                  strokeOpacity={0.3}
-                  strokeDasharray="3 3"
+                  strokeOpacity={0.8}
+                  strokeDasharray="4 4"
                 />
               )}
               <XAxis
@@ -518,9 +580,29 @@ function DetalheMarcador({
                 type="monotone"
                 dataKey="valor"
                 stroke="var(--foreground)"
-                strokeWidth={1.75}
-                dot={{ r: 3 }}
+                strokeWidth={2}
                 isAnimationActive={false}
+                activeDot={{ r: 5 }}
+                dot={(props: { cx?: number; cy?: number; index?: number }) => {
+                  const p = numericos[props.index ?? 0];
+                  const e = estadoReferencia(
+                    p?.valor ?? null,
+                    p?.ref_min ?? null,
+                    p?.ref_max ?? null,
+                  );
+                  const fora = e === "alto" || e === "baixo";
+                  return (
+                    <circle
+                      key={`d-${props.index}`}
+                      cx={props.cx}
+                      cy={props.cy}
+                      r={4}
+                      fill={fora ? "var(--state-alert)" : "var(--surface-raised)"}
+                      stroke={fora ? "var(--state-alert)" : "var(--foreground)"}
+                      strokeWidth={1.75}
+                    />
+                  );
+                }}
               />
             </LineChart>
           </ResponsiveContainer>
