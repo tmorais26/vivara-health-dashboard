@@ -1795,7 +1795,7 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
           </div>
         )}
 
-        {tone === "alert" && (
+        {tone === "alert" && !real && (
           <div className="rv-info-note">
             <strong>{L("Reanálise pedida pela equipa clínica", "Re-test requested by your clinical team")}</strong>
             <span>{L("Repetir colheita até 10 mai 2026. A marcação é feita diretamente no laboratório.", "Repeat the sample by 10 May 2026. Booking is done directly with the lab.")}</span>
