@@ -30,6 +30,7 @@ import { Route as DefinicoesRecomendarRouteImport } from './routes/definicoes_.r
 import { Route as MarcarSlugRouteImport } from './routes/marcar.$slug'
 import { Route as PagarTokenRouteImport } from './routes/pagar.$token'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
+import { Route as VerificarCodigoRouteImport } from './routes/verificar.$codigo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +137,11 @@ const UtentesUtenteIdRoute = UtentesUtenteIdRouteImport.update({
   path: '/utentes/$utenteId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VerificarCodigoRoute = VerificarCodigoRouteImport.update({
+  id: '/verificar/$codigo',
+  path: '/verificar/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/marcar/$slug': typeof MarcarSlugRoute
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/verificar/$codigo': typeof VerificarCodigoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/marcar/$slug': typeof MarcarSlugRoute
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/verificar/$codigo': typeof VerificarCodigoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/marcar/$slug': typeof MarcarSlugRoute
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/verificar/$codigo': typeof VerificarCodigoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/marcar/$slug'
     | '/pagar/$token'
     | '/utentes/$utenteId'
+    | '/verificar/$codigo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/marcar/$slug'
     | '/pagar/$token'
     | '/utentes/$utenteId'
+    | '/verificar/$codigo'
   id:
     | '__root__'
     | '/'
@@ -277,6 +288,7 @@ export interface FileRouteTypes {
     | '/marcar/$slug'
     | '/pagar/$token'
     | '/utentes/$utenteId'
+    | '/verificar/$codigo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -301,6 +313,7 @@ export interface RootRouteChildren {
   MarcarSlugRoute: typeof MarcarSlugRoute
   PagarTokenRoute: typeof PagarTokenRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
+  VerificarCodigoRoute: typeof VerificarCodigoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -452,6 +465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UtentesUtenteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/verificar/$codigo': {
+      id: '/verificar/$codigo'
+      path: '/verificar/$codigo'
+      fullPath: '/verificar/$codigo'
+      preLoaderRoute: typeof VerificarCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,6 +497,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarcarSlugRoute: MarcarSlugRoute,
   PagarTokenRoute: PagarTokenRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,
+  VerificarCodigoRoute: VerificarCodigoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

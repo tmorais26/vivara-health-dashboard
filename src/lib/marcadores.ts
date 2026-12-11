@@ -74,9 +74,29 @@ export const CATALOGO_MARCADORES: MarcadorCatalogo[] = [
 export const normalizarMarcador = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
+// Nomes alternativos comuns nos relatórios (já normalizados) → nome do catálogo.
+const SINONIMOS: Record<string, string> = {
+  trigliceridos: "Triglicerídeos",
+  glicemia: "Glicose em jejum",
+  "hemoglobina a1c": "HbA1c",
+  "hemoglobina glicada": "HbA1c",
+  "25-oh vitamina d": "Vitamina D (25-OH)",
+  "pcr-us": "PCR ultrassensível",
+  "hs-pcr": "PCR ultrassensível",
+};
+
 export function grupoDe(nome: string) {
   const n = normalizarMarcador(nome);
-  return CATALOGO_MARCADORES.find((m) => normalizarMarcador(m.nome) === n)?.grupo ?? "Outros";
+  const exato = CATALOGO_MARCADORES.find((m) => normalizarMarcador(m.nome) === n);
+  if (exato) return exato.grupo;
+  const sin = SINONIMOS[n];
+  if (sin) return CATALOGO_MARCADORES.find((m) => m.nome === sin)?.grupo ?? "Outros";
+  // "Glicose" → "Glicose em jejum"; "Vitamina D" → "Vitamina D (25-OH)".
+  const prefixo = CATALOGO_MARCADORES.find((m) => {
+    const c = normalizarMarcador(m.nome);
+    return c.startsWith(n + " ") || c.startsWith(n + "(");
+  });
+  return prefixo?.grupo ?? "Outros";
 }
 
 // Aceita "5,4", "5.4", "1 234,5". Devolve null se não for número.

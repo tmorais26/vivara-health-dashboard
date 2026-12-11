@@ -63,6 +63,10 @@ begin
     format('insert into public.resultados (analise_id, espaco_id, utente_id, autor_id, marcador, valor) values (%L,%L,%L,%L,%L,1)', an, c, ut2, m_medico, 'X')));
   out := out || pg_temp.chk('médico define alvo', 'ok', pg_temp.tentar(u_medico,
     format('insert into public.alvos_marcador (espaco_id, utente_id, autor_id, marcador, alvo_max, justificacao) values (%L,%L,%L,%L,100,%L) returning id', c, ut, m_medico, 'Colesterol LDL', 'prevenção primária')));
+  out := out || pg_temp.chk('médico altera o alvo', 'ok', pg_temp.tentar(u_medico,
+    format('update public.alvos_marcador set alvo_max = 90 where utente_id = %L', ut)));
+  out := out || pg_temp.chk('médico corrige um resultado', 'ok', pg_temp.tentar(u_medico,
+    format('update public.resultados set valor = 150 where analise_id = %L and marcador = %L', an, 'Colesterol LDL')));
   out := out || pg_temp.chk('alvo com mínimo > máximo é recusado', 'bloqueado', pg_temp.tentar(u_medico,
     format('insert into public.alvos_marcador (espaco_id, utente_id, autor_id, marcador, alvo_min, alvo_max) values (%L,%L,%L,%L,10,5)', c, ut, m_medico, 'HDL')));
 
