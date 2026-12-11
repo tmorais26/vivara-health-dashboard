@@ -10,6 +10,8 @@
 // obrigatoriamente pelo ecrã de revisão, onde os valores podem ser corrigidos
 // à mão com a imagem à vista.
 
+import { setLinePages } from "./line-pages";
+
 const LANG = "por";
 
 export type OcrProgress = (pct: number) => void;
@@ -127,11 +129,15 @@ async function getWorker(onProgress?: OcrProgress) {
 export async function ocrCanvases(canvases: HTMLCanvasElement[], onProgress?: OcrProgress): Promise<string[]> {
   const worker = await getWorker(onProgress);
   const lines: string[] = [];
+  const pageOfLine: number[] = [];
   for (let i = 0; i < canvases.length; i++) {
     const { data } = await worker.recognize(canvases[i]);
-    lines.push(...data.text.split("\n").map((l) => l.trim()).filter(Boolean));
+    const got = data.text.split("\n").map((l) => l.trim()).filter(Boolean);
+    lines.push(...got);
+    got.forEach(() => pageOfLine.push(i + 1));
     onProgress?.(Math.round(((i + 1) / canvases.length) * 100));
   }
+  setLinePages(lines, pageOfLine);
   return lines;
 }
 

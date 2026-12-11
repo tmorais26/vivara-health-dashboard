@@ -46,7 +46,7 @@ export function winAnsiSafe(s: string): string {
     .replace(/[^\n\x20-\x7E -ÿ€‚„…†‡‰‘’“”•–—]/g, "?");
 }
 
-function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
+export function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const out: string[] = [];
   for (const para of winAnsiSafe(text).split("\n")) {
     if (!para.trim()) { out.push(""); continue; }

@@ -9,6 +9,9 @@
 // isso precisaria de OCR de imagem, que é outra ordem de grandeza e fica de
 // fora deliberadamente: mais vale dizer que não dá do que inventar valores.
 
+import { linePage, setLinePages } from "./line-pages";
+export { setLinePages } from "./line-pages";
+
 export interface ParsedValue {
   marker: string | null; // nome canónico do marcador, quando reconhecido
   label: string;         // como apareceu no documento
@@ -24,6 +27,8 @@ export interface ParsedValue {
   origRef?: string;
   /** O documento não indica a unidade: assumiu-se a unidade de referência. */
   unitAssumed?: boolean;
+  /** Página do documento onde o valor foi lido (1 = primeira), quando se sabe. */
+  page?: number;
 }
 
 export interface ExtractedDoc {
@@ -309,17 +314,20 @@ export function parseValues(lines: string[]): ParsedValue[] {
   const out: ParsedValue[] = [];
   const seen = new Set<string>();
 
+  let at = 0;
   const take = (v: ParsedValue | null) => {
     if (!v || !v.marker) return false;
     // Uma folha repete o nome do parâmetro no cabeçalho e no rodapé; fica o
     // primeiro reconhecido, que é o da tabela de resultados.
     if (seen.has(v.marker)) return false;
     seen.add(v.marker);
-    out.push(v);
+    const page = linePage(lines, at);
+    out.push(page ? { ...v, page } : v);
     return true;
   };
 
   for (let i = 0; i < lines.length; i++) {
+    at = i;
     if (take(parseLine(lines[i]))) continue;
 
     // Nome reconhecido mas sem valor na própria linha: o resultado está nas
@@ -397,11 +405,15 @@ export async function extractFromPdf(file: File): Promise<ExtractedDoc> {
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
 
   const lines: string[] = [];
+  const pageOfLine: number[] = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
     const content = await page.getTextContent();
-    lines.push(...itemsToLines(content.items as unknown as TextItemLike[]));
+    const got = itemsToLines(content.items as unknown as TextItemLike[]);
+    lines.push(...got);
+    got.forEach(() => pageOfLine.push(i));
   }
+  setLinePages(lines, pageOfLine);
   await doc.destroy();
 
   return { lines, pages: doc.numPages, lab: detectLab(lines), collectedISO: detectDate(lines) };

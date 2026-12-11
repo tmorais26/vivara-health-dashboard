@@ -26,6 +26,7 @@ import {
 import { getMyFreeMonths } from "@/lib/referral.functions";
 import { estadoSubscricao, iniciarSubscricao, confirmarSubscricao, cancelarSubscricao, type EstadoSubscricao } from "@/lib/subscricao.functions";
 import { fmtPreco, DIAS_TOLERANCIA, type Plano } from "@/lib/subscricao";
+import { addItem, hasItem, removeItem, resumir, setNota, NOTA_MAX, MAX_ITEMS, type LevarItem } from "@/lib/levar-consulta";
 import {
   normalizeCode, normalizeInvite, referralParams, doctorSignupLink, asReferralResult, type ReferralResult, type FreeMonth,
 } from "@/lib/referral";
@@ -78,7 +79,7 @@ type RouteId =
   | "diary" | "consultas" | "profile" | "marker" | "summary" | "schedule" | "devices" | "assistente"
   | "recomendar" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
   | "sintomas" | "nutricao" | "registos" | "documento" | "guardadas" | "calendario" | "condicoes"
-  | "exames" | "documentos" | "meusdados" | "pagamentos" | "planos";
+  | "exames" | "documentos" | "meusdados" | "pagamentos" | "planos" | "levar";
 
 type NavRoute =
   | RouteId
@@ -121,6 +122,9 @@ interface MarkerPoint {
   origUnit?: string;
   /** Outro valor do mesmo marcador no mesmo dia, noutro documento. */
   sameDay?: { value: number; unit: string; lab: string | null }[];
+  /** De onde veio: página do documento e como foi lido. */
+  page?: number;
+  kind?: UploadKind;
 }
 
 // ─── Contexts ────────────────────────────────────────
@@ -1143,7 +1147,7 @@ function mergeUploads(base: BioMarker[], uploads: StoredUpload[], onlyUploaded =
       if (!series.has(v.marker)) series.set(v.marker, []);
       const list = series.get(v.marker)!;
       const day = u.collectedISO.slice(0, 10);
-      const pt: MarkerPoint & { ref: string; docSize: number } = { iso: u.collectedISO, value: num, unit: v.unit, ref: v.ref, lab: u.lab, origValue: v.origValue, origUnit: v.origUnit, docSize: u.values.length };
+      const pt: MarkerPoint & { ref: string; docSize: number } = { iso: u.collectedISO, value: num, unit: v.unit, ref: v.ref, lab: u.lab, origValue: v.origValue, origUnit: v.origUnit, page: v.page, kind: u.kind, docSize: u.values.length };
       const same = list.find((p) => p.iso.slice(0, 10) === day);
       if (!same) { list.push(pt); continue; }
       if (same.value === num && same.unit === v.unit) continue;   // o mesmo valor repetido
@@ -1178,7 +1182,7 @@ function mergeUploads(base: BioMarker[], uploads: StoredUpload[], onlyUploaded =
       state,
       panel: prev?.panel ?? "carregados",
       fromUpload: true,
-      points: pts.map(({ iso, value, unit, lab, origValue, origUnit, sameDay }) => ({ iso, value, unit, lab, origValue, origUnit, sameDay })),
+      points: pts.map(({ iso, value, unit, lab, origValue, origUnit, sameDay, page, kind }) => ({ iso, value, unit, lab, origValue, origUnit, sameDay, page, kind })),
     };
   };
 
@@ -1342,6 +1346,7 @@ function DadosScreen() {
   // demonstração — é aqui que "ir para o histórico" acontece. Numa conta real
   // só aparecem os marcadores carregados.
   const markers = useMarkers();
+  const levarN = useLevar().items.length;
   // "Das suas análises" agrupa por proveniência, não por painel temático: um
   // marcador carregado continua a pertencer ao painel dele (a glicose é
   // cardiometabólica venha de onde vier), e o que muda é a origem do valor.
@@ -1390,6 +1395,16 @@ function DadosScreen() {
         )}
 
         <div className="rv-list">
+          {levarN > 0 && (
+            <a className="rv-list-row" style={{cursor: "pointer"}} onClick={() => go("levar")}>
+              <div className="rv-list-icon">{Icon.doc}</div>
+              <div className="rv-list-text">
+                <span className="rv-list-name">{L("Para levar à consulta","To bring to my appointment")}</span>
+                <span className="rv-list-sub">{levarN === 1 ? L("1 marcador na lista","1 marker on the list") : L(`${levarN} marcadores na lista`, `${levarN} markers on the list`)}</span>
+              </div>
+              <span className="rv-chev">{Icon.chev}</span>
+            </a>
+          )}
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={() => go("registos")}>
             <div className="rv-list-icon">{Icon.doc}</div>
             <div className="rv-list-text">
@@ -1459,6 +1474,165 @@ function DadosScreen() {
 }
 
 // ─── Marker Detail ───────────────────────────────────
+// ─── Para levar à consulta ───────────────────────────
+// A pessoa marca marcadores e leva à consulta a série de valores dos seus
+// documentos (só descreve, não interpreta). Fica no telemóvel; o PDF cria-se aqui.
+function useLevar() {
+  const [items, setItems] = useState<LevarItem[]>([]);
+  const { mode, uid } = useAccount();
+  useEffect(() => {
+    let alive = true;
+    let store: typeof import("@/lib/levar.store") | null = null;
+    const load = () => { if (alive && store) setItems(store.loadLevar()); };
+    import("@/lib/levar.store").then((m) => { store = m; load(); });
+    window.addEventListener("rv-levar-changed", load);
+    window.addEventListener("rv-uploads-changed", load);
+    return () => { alive = false; window.removeEventListener("rv-levar-changed", load); window.removeEventListener("rv-uploads-changed", load); };
+  }, [mode, uid]);
+  const commit = async (next: LevarItem[]) => { const m = await import("@/lib/levar.store"); m.saveLevar(next); setItems(next); };
+  return {
+    items,
+    has: (marker: string) => hasItem(items, marker),
+    add: (marker: string) => commit(addItem(items, marker, new Date())),
+    remove: (marker: string) => commit(removeItem(items, marker)),
+    nota: (marker: string, v: string) => commit(setNota(items, marker, v)),
+  };
+}
+
+function LevarButton({ marker }: { marker: BioMarker }) {
+  const { L } = useLang();
+  const { go, showToast } = useNav();
+  const levar = useLevar();
+  if (!marker.points || marker.points.length === 0) return null;
+  const on = levar.has(marker.name);
+  return (
+    <div style={{margin: "0 20px 14px", display: "flex", gap: 8, flexWrap: "wrap"}}>
+      <button type="button" className="rv-device-btn" data-tone={on ? "ghost" : "primary"} aria-pressed={on}
+        onClick={async () => {
+          if (on) { await levar.remove(marker.name); showToast(L("Retirado da lista", "Removed from the list")); return; }
+          if (levar.items.length >= MAX_ITEMS) { showToast(L("A lista está cheia", "The list is full")); return; }
+          await levar.add(marker.name); showToast(L("Na lista «Para levar à consulta»", "Added to “To bring to my appointment”"));
+        }}>
+        {on ? L("✓ Na lista para a consulta", "✓ On the appointment list") : L("Levar à consulta", "Bring to appointment")}
+      </button>
+      {on && <button type="button" className="rv-device-btn" data-tone="ghost" onClick={() => go("levar")}>{L("Ver a lista", "See the list")}</button>}
+    </div>
+  );
+}
+
+function LevarConsultaScreen() {
+  const { go, showToast } = useNav();
+  const { L, lang } = useLang();
+  const { firstName } = useAccount();
+  const markers = useMarkers();
+  const levar = useLevar();
+  const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+
+  const rows = levar.items.map((it) => {
+    const m = markers.find((x) => x.name === it.marker);
+    const pts = (m?.points ?? []).map((p) => ({ iso: p.iso, value: p.value, unit: p.unit, lab: p.lab }));
+    const refTxt = m?.fromUpload && m.target !== "—" ? m.target : null;
+    return { it, resumo: resumir(it.marker, pts, refTxt, lang) };
+  });
+  const comDados = rows.filter((r) => r.resumo);
+  // Qualquer mudança invalida o PDF já preparado.
+  const sig = JSON.stringify(rows.map((r) => [r.it.marker, r.it.nota, r.resumo?.seq]));
+  useEffect(() => { setFile(null); }, [sig, lang]);
+
+  const prepare = async (): Promise<File | null> => {
+    if (file) return file;
+    if (comDados.length === 0) return null;
+    const { buildLevarPdf, levarPdfName } = await import("@/lib/levar-consulta.pdf");
+    const quando = new Date();
+    const bytes = await buildLevarPdf(comDados.map((r) => ({ resumo: r.resumo!, nota: r.it.nota })), { nome: firstName || null, quando, lang });
+    const f = new File([bytes as BlobPart], levarPdfName(quando), { type: "application/pdf" });
+    setFile(f);
+    return f;
+  };
+  const download = async () => {
+    setBusy(true);
+    try { const f = await prepare(); if (f) savePdfBytes(new Uint8Array(await f.arrayBuffer()), f.name); }
+    catch { showToast(L("Não foi possível criar o PDF. Tente de novo.", "Couldn't create the PDF. Please try again.")); }
+    finally { setBusy(false); }
+  };
+  const share = async () => {
+    setBusy(true);
+    try {
+      const f = await prepare();
+      if (!f) return;
+      const r = await shareFile(f);
+      if (r === "tocar_outra_vez") showToast(L("Toque outra vez em Partilhar.", "Tap Share again."));
+    } catch { showToast(L("Não foi possível partilhar.", "Couldn't share.")); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <SubScreen title={L("Para levar à consulta", "To bring to my appointment")} onBack={() => go("data")}>
+      {rows.length === 0 ? (
+        <div className="rv-empty-card">
+          <div className="rv-empty-title">{L("Ainda não escolheu nada", "You haven't picked anything yet")}</div>
+          <div className="rv-empty-text">{L("Abra um marcador em Dados e toque em «Levar à consulta». Aqui fica a lista, que pode partilhar ou imprimir.",
+            "Open a marker in Data and tap “Bring to appointment”. The list is kept here, ready to share or print.")}</div>
+          <button className="rv-cta-ghost" style={{margin: "12px 0 0", width: "100%"}} onClick={() => go("data")}>{L("Ver os meus dados", "See my data")}</button>
+        </div>
+      ) : (
+        <>
+          <div className="rv-src-note" style={{margin: "0 20px 12px"}}>
+            {L("A folha mostra só os valores dos seus documentos, com datas e laboratórios. Não interpreta nada: quem explica o que significam é o seu médico.",
+               "The sheet shows only the values from your documents, with dates and labs. It doesn't interpret anything: your doctor explains what they mean.")}
+          </div>
+          <div className="rv-levar-list">
+            {rows.map(({ it, resumo }) => (
+              <div key={it.marker} className="rv-levar-item">
+                <div className="rv-levar-head">
+                  <span className="rv-levar-name">{it.marker}</span>
+                  <button type="button" className="rv-device-btn" data-tone="ghost" onClick={() => levar.remove(it.marker)}>{L("Retirar", "Remove")}</button>
+                </div>
+                {resumo ? (
+                  <>
+                    <div className="rv-levar-seq">{resumo.seq}</div>
+                    <div className="rv-levar-sub">
+                      {resumo.n} {resumo.n === 1 ? L("análise", "result") : L("análises", "results")} · {fmtDay(resumo.from, lang, true)}{resumo.from !== resumo.to ? ` – ${fmtDay(resumo.to, lang, true)}` : ""}
+                      {resumo.ref ? ` · ${L("ref. do laboratório", "lab reference")} ${resumo.ref}` : ""}
+                    </div>
+                  </>
+                ) : <div className="rv-levar-sub">{L("Sem valores (a análise foi apagada).", "No values (the lab result was deleted).")}</div>}
+                <label className="rv-field-label" htmlFor={`levar-${it.marker}`} style={{marginTop: 10}}>{L("A minha nota (opcional)", "My note (optional)")}</label>
+                <textarea id={`levar-${it.marker}`} className="rv-field-input" rows={2} maxLength={NOTA_MAX} defaultValue={it.nota}
+                  placeholder={L("Ex.: o que quero perguntar", "E.g. what I want to ask")}
+                  onBlur={(e) => { if (e.target.value !== it.nota) void levar.nota(it.marker, e.target.value); }}
+                  style={{resize: "vertical", fontFamily: "inherit"}} />
+              </div>
+            ))}
+          </div>
+          <div style={{padding: "4px 20px 0", display: "flex", gap: 8}}>
+            <button type="button" className="rv-device-btn" data-tone="primary" style={{flex: 1, minHeight: 44}} disabled={busy || comDados.length === 0} onClick={share}>
+              {ShareIcon} {L("Partilhar PDF", "Share PDF")}
+            </button>
+            <button type="button" className="rv-device-btn" data-tone="ghost" style={{flex: 1, minHeight: 44}} disabled={busy || comDados.length === 0} onClick={download}>
+              {L("Descarregar", "Download")}
+            </button>
+          </div>
+          <div className="rv-doc-foot" style={{textAlign: "left", margin: "10px 20px 0"}}>
+            {L("A lista fica só neste telemóvel.", "The list stays on this phone only.")}
+          </div>
+        </>
+      )}
+    </SubScreen>
+  );
+}
+
+/** De onde veio o valor: «PDF · p. 2 · confirmado por si». Só factos que a app sabe. */
+function pointSource(p: MarkerPoint, L: (pt: string, en: string) => string): string {
+  const from = p.kind === "image" ? L("Fotografia", "Photo")
+    : p.kind === "pdf-ocr" ? L("PDF digitalizado", "Scanned PDF")
+    : p.kind === "pdf-text" ? "PDF" : L("Documento", "Document");
+  const page = p.page && p.kind !== "image" ? ` · p. ${p.page}` : "";
+  const read = p.kind === "image" || p.kind === "pdf-ocr" ? L(" · lido por reconhecimento de texto", " · read by text recognition") : "";
+  return `${from}${page}${read} · ${L("confirmado por si", "confirmed by you")}`;
+}
+
 function MarkerDetail({ marker }: { marker?: BioMarker }) {
   const { go } = useNav();
   const { t, L, lang } = useLang();
@@ -1563,6 +1737,8 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
           </div>
         </div>}
 
+        <LevarButton marker={m} />
+
         {hasSeries && (
           <div className="rv-marker-history">
             <div className="rv-section-head" style={{margin: "0 0 8px"}}>
@@ -1590,6 +1766,7 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
                           {changed && <span className="rv-marker-row-badge">{L("outro laboratório", "different lab")}</span>}
                         </span>
                         <span className="rv-marker-row-val" style={i === 0 ? {color: col} : undefined}>{fmtNum(p.value, lang)} <small>{p.unit}</small></span>
+                        <span className="rv-marker-row-note">{pointSource(p, L)}</span>
                         {p.origUnit && (
                           <span className="rv-marker-row-note">
                             {L(`No documento: ${fmtNum(p.origValue ?? "", "pt")} ${p.origUnit} (convertido para ${p.unit} para comparar)`,
@@ -6885,6 +7062,7 @@ function renderScreen(route: NavRoute): ReactNode {
     case "recomendar":   return <RecomendarMedicoScreen />;
     case "subscricao":   return <SubscricaoScreen />;
     case "planos":       return <PlanosRoute />;
+    case "levar":        return <LevarConsultaScreen />;
     case "orientacao":   return <OrientacaoNutricionalScreen />;
     case "exames":       return <ExamesScreen />;
     case "documentos":   return <DocumentosClinicaScreen />;

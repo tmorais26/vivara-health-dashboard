@@ -14,7 +14,7 @@ const bundle = async (entry, name) => {
   await build({ entryPoints: [entry], bundle: true, format: "esm", platform: "node", external: ["pdfjs-dist"], outfile: out, logLevel: "silent" });
   return import(out);
 };
-const { parseLine, parseValues, reconvert } = await bundle("src/lib/lab-parse.ts", "lab-parse.mjs");
+const { parseLine, parseValues, reconvert, setLinePages } = await bundle("src/lib/lab-parse.ts", "lab-parse.mjs");
 const { toCanonical, convertRef, MARKER_UNITS } = await bundle("src/lib/lab-units.ts", "lab-units.mjs");
 const { phenoAge } = await bundle("src/lib/bioage.ts", "bioage.mjs");
 const { answer } = await bundle("src/lib/assistant-rules.ts", "assistant.mjs");
@@ -31,6 +31,7 @@ const clinicPdf = await bundle("src/lib/clinic.pdf.ts", "clinic-pdf.mjs");
 const cons = await bundle("src/lib/consultas.ts", "consultas.mjs");
 const pag = await bundle("src/lib/pagamentos.ts", "pagamentos.mjs");
 const sub = await bundle("src/lib/subscricao.ts", "subscricao.mjs");
+const levar = await bundle("src/lib/levar-consulta.ts", "levar.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -497,6 +498,43 @@ test("erros de marcação por regra do médico", () => {
   assert.equal(cons.classifyError("Só pode marcar com o seu médico"), "so_medico");
   assert.equal(cons.classifyError("Para a primeira consulta, contacte a clínica."), "sem_medico");
   assert.equal(cons.classifyError("Esta vaga já não está disponível. Escolha outra."), "vaga");
+});
+
+test("cada valor guarda a página de onde foi lido", () => {
+  const lines = ["Glicose em jejum 98 mg/dL 70 - 99", "Hemoglobina 13,4 g/dL 12.0 - 15.5", "TSH 2,10 mU/L 0.55 - 4.78"];
+  setLinePages(lines, [1, 1, 2]);
+  const v = parseValues(lines);
+  assert.equal(v.find((x) => x.marker === "Glicose").page, 1);
+  assert.equal(v.find((x) => x.marker === "TSH").page, 2);
+  assert.equal(parseValues(["TSH 2,10 mU/L 0.55 - 4.78"])[0].page, undefined);
+});
+
+console.log("Para levar à consulta");
+test("resumo: série por ordem de data, unidade e período", () => {
+  const r = levar.resumir("Ferritina", [
+    { iso: "2026-03-01", value: 23, unit: "ng/mL", lab: "C" },
+    { iso: "2022-03-01", value: 62, unit: "ng/mL", lab: "A" },
+    { iso: "2024-03-01", value: 41.5, unit: "ng/mL", lab: "B" },
+  ], "30 - 400", "pt");
+  assert.equal(r.seq, "62 → 41,5 → 23 ng/mL"); assert.equal(r.n, 3); assert.equal(r.from, "2022-03-01"); assert.equal(r.to, "2026-03-01");
+  assert.equal(r.linhas[0].lab, "A"); assert.equal(r.ref, "30 - 400");
+  assert.equal(levar.resumir("X", [{ iso: "2026-01-01", value: 5.5, unit: "g/dL", lab: null }], "—", "en").seq, "5.5 g/dL");
+  assert.equal(levar.resumir("X", [{ iso: "2026-01-01", value: 5.5, unit: "g/dL", lab: null }], "—", "en").ref, null);
+  assert.equal(levar.resumir("X", [], null, "pt"), null);
+  assert.equal(levar.resumir("X", [{ iso: "lixo", value: 1, unit: "", lab: null }], null, "pt"), null);
+});
+test("lista: juntar, não duplicar, retirar, nota limitada, lixo ignorado", () => {
+  const now = new Date("2026-12-11T10:00:00Z");
+  let l = levar.addItem([], "Ferritina", now);
+  l = levar.addItem(l, "Ferritina", now);
+  assert.equal(l.length, 1);
+  l = levar.setNota(l, "Ferritina", "x".repeat(999)); assert.equal(l[0].nota.length, levar.NOTA_MAX);
+  assert.equal(levar.hasItem(l, "Ferritina"), true);
+  assert.equal(levar.removeItem(l, "Ferritina").length, 0);
+  assert.deepEqual(levar.parseItems("não é json"), []);
+  assert.deepEqual(levar.parseItems(JSON.stringify([{ marker: "A", nota: 5 }, { marker: "A" }, 7, { nope: 1 }])).map((i) => i.marker), ["A"]);
+  let big = []; for (let i = 0; i < 40; i++) big = levar.addItem(big, "M" + i, now);
+  assert.equal(big.length, levar.MAX_ITEMS);
 });
 
 console.log("Subscrição");

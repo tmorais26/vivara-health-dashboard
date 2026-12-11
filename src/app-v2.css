@@ -2156,3 +2156,11 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-plan-terms{font-size:12px;line-height:1.5;color:var(--fg-50);margin-top:10px;text-align:center;}
 .rv-easypay{margin:0 12px;border-radius:16px;overflow:hidden;background:#fff;min-height:420px;}
 .rv-easypay[hidden]{display:none;}
+
+/* ─── Para levar à consulta ─── */
+.rv-levar-list{display:flex;flex-direction:column;gap:12px;padding:0 20px 14px;}
+.rv-levar-item{padding:14px;border-radius:14px;border:1px solid var(--line-strong);background:var(--bg-elev);}
+.rv-levar-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.rv-levar-name{font-size:15px;font-weight:600;color:var(--fg);}
+.rv-levar-seq{margin-top:8px;font-size:18px;font-weight:600;letter-spacing:-0.01em;color:var(--fg);}
+.rv-levar-sub{margin-top:4px;font-size:12.5px;line-height:1.45;color:var(--fg-70);}
