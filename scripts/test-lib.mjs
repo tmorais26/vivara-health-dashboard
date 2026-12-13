@@ -32,6 +32,7 @@ const cons = await bundle("src/lib/consultas.ts", "consultas.mjs");
 const pag = await bundle("src/lib/pagamentos.ts", "pagamentos.mjs");
 const sub = await bundle("src/lib/subscricao.ts", "subscricao.mjs");
 const levar = await bundle("src/lib/levar-consulta.ts", "levar.mjs");
+const store = await bundle("src/lib/patient.store.ts", "patient-store.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -507,6 +508,29 @@ test("cada valor guarda a página de onde foi lido", () => {
   assert.equal(v.find((x) => x.marker === "Glicose").page, 1);
   assert.equal(v.find((x) => x.marker === "TSH").page, 2);
   assert.equal(parseValues(["TSH 2,10 mU/L 0.55 - 4.78"])[0].page, undefined);
+});
+
+console.log("Diário e sintomas");
+test("diário: lê só entradas válidas, mais recentes primeiro, valores nos limites", () => {
+  const l = store.parseDiary([
+    { id: "a", at: "2026-12-01T10:00:00Z", mood: 3, energy: 9, sleep: "good", symptoms: ["x", 5], note: "n" },
+    { id: "b", at: "2026-12-05T10:00:00Z", mood: 1, energy: 2, sleep: "xx", symptoms: "no", note: 7 },
+    { id: "c", at: "lixo" }, 5, null, { at: "2026-12-06T00:00:00Z" },
+  ]);
+  assert.deepEqual(l.map((e) => e.id), ["b", "a"]);
+  assert.equal(l[1].energy, 0); assert.deepEqual(l[1].symptoms, ["x"]);
+  assert.equal(l[0].sleep, "so-so"); assert.deepEqual(l[0].symptoms, []); assert.equal(l[0].note, "");
+  assert.deepEqual(store.parseDiary("não é lista"), []);
+});
+test("sintomas: intensidade 1 a 5, data válida, ordem por data", () => {
+  const base = { id: "cefaleia", namePt: "Cefaleia", nameEn: "Headache" };
+  const l = store.parseSymptoms([
+    { ...base, intensity: 3, at: "2026-12-01T10:00:00Z" },
+    { ...base, intensity: 0, at: "2026-12-02T10:00:00Z" },
+    { ...base, intensity: 5.4, at: "2026-12-03T10:00:00Z", note: "forte" },
+    { ...base, intensity: 2, at: "nada" },
+  ]);
+  assert.deepEqual(l.map((x) => x.intensity), [5, 3]); assert.equal(l[0].note, "forte");
 });
 
 console.log("Para levar à consulta");

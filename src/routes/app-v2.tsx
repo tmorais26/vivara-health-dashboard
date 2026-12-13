@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, useContext, createContext, useRef, useCallback, useEffect, useMemo, Fragment, type ReactNode } from "react";
+import { useState, useContext, createContext, useRef, useCallback, useEffect, useId, useMemo, Fragment, type ReactNode } from "react";
 import { whoopAuthUrl, whoopExchange, whoopStatus, whoopDisconnect, type WhoopStatus } from "@/lib/whoop.server";
 import { translate, LANG_STORAGE_KEY, type Lang } from "@/lib/app-v2-i18n";
 import type { ExtractedDoc, ParsedValue } from "@/lib/lab-parse";
@@ -12,7 +12,8 @@ import { CONDITION_LIST, searchConditions } from "@/lib/conditions";
 import { dayKey, dayOf, monthGrid, monthName, shiftMonth } from "@/lib/calendar";
 import {
   loadReminders, addReminder, removeReminder, loadConditions, saveCondition, removeCondition, loadRead, markRead,
-  type Reminder, type PatientCondition, type ConditionStatus,
+  loadDiary, addDiary, loadSymptoms, addSymptom,
+  type Reminder, type PatientCondition, type ConditionStatus, type DiaryEntry,
 } from "@/lib/patient.store";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -735,6 +736,188 @@ function PlanoHoje() {
   );
 }
 
+// ─── Ecrã inicial: anéis, monitores e «o meu dia» ──────
+// Só mostra o que a app sabe: contagens e datas dos documentos e das consultas
+// da própria pessoa. Nada aqui é uma pontuação nem uma interpretação.
+function Ring({ pct, size = 92, stroke = 8, c1, c2, children }: { pct: number; size?: number; stroke?: number; c1: string; c2: string; children: ReactNode }) {
+  const gid = useId().replace(/:/g, "");
+  const r = (size - stroke) / 2;
+  const C = 2 * Math.PI * r;
+  const target = Math.max(0, Math.min(1, pct));
+  const [p, setP] = useState(0);
+  useEffect(() => { const raf = requestAnimationFrame(() => setP(target)); return () => cancelAnimationFrame(raf); }, [target]);
+  return (
+    <div className="rv-ring" style={{width: size, height: size}}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <defs>
+          <linearGradient id={`rg-${gid}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c1}/><stop offset="1" stopColor={c2}/></linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--fg-10)" strokeWidth={stroke}/>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#rg-${gid})`} strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform={`rotate(-90 ${size / 2} ${size / 2})`} className="rv-ring-arc"/>
+      </svg>
+      <div className="rv-ring-in"><span className="rv-ring-val">{children}</span></div>
+    </div>
+  );
+}
+
+const daysBetweenKeys = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
+
+function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
+  const { go } = useNav();
+  const { L } = useLang();
+  const { mode } = useAccount();
+  const markers = useMarkers();
+  const api = useConsultasApi();
+  const now = useNow(60_000);
+  const [consultas, setConsultas] = useState<ConsultaApp[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.minhasConsultas().then((c) => { if (alive) setConsultas(c); }).catch(() => { if (alive) setConsultas([]); });
+    return () => { alive = false; };
+  }, [api]);
+  const today = useAppToday();
+  const [diary, setDiary] = useState<DiaryEntry[]>([]);
+  useStoreReload(() => setDiary(loadDiary()));
+
+  // 1) Análises: quantos valores estão dentro do intervalo do laboratório.
+  const withState = markers.filter((m) => m.state !== "nodata");
+  const inRange = withState.filter((m) => m.state === "optimal" || m.state === "good").length;
+  // 2) Próxima consulta: dias que faltam (o anel enche à medida que se aproxima, numa janela de 30 dias).
+  const next = consultas ? splitConsultasApp(consultas, now).upcoming[0] : null;
+  const days = next ? daysBetweenKeys(lisbonDayKey(now), lisbonDayKey(next.inicio)) : null;
+  // 3) Recuperação (número da própria Whoop, se ligada) ou dias com registo na última semana.
+  const recovery = whoop?.connected ? whoop.metrics?.recovery ?? null : null;
+  const keys = new Set(diary.map((e) => dayKey(new Date(e.at))));
+  let logged = 0;
+  for (let i = 0; i < 7; i++) { const d = new Date(today); d.setDate(d.getDate() - i); if (keys.has(dayKey(d))) logged++; }
+  if (mode !== "real" && diary.length === 0) logged = 4; // demonstração
+
+  return (
+    <div className="rv-rings" role="group" aria-label={L("Resumo de hoje", "Today's summary")}>
+      <button type="button" className="rv-ring-btn" onClick={() => go(withState.length ? "data" : "upload")}>
+        <Ring pct={withState.length ? inRange / withState.length : 0} c1="#7cc4ff" c2="#3b82f6">
+          {withState.length ? <><span className="rv-ring-num">{inRange}</span><span className="rv-ring-of">/{withState.length}</span></> : <span className="rv-ring-num rv-ring-none">—</span>}
+        </Ring>
+        <span className="rv-ring-label">{L("No intervalo", "In range")} {Icon.chev}</span>
+      </button>
+      <button type="button" className="rv-ring-btn" onClick={() => go("consultas")}>
+        <Ring pct={days == null ? 0 : Math.max(0.08, 1 - Math.min(days, 30) / 30)} c1="#e4ff7a" c2="#7ed321">
+          {days == null ? <span className="rv-ring-num rv-ring-none">—</span>
+            : days === 0 ? <span className="rv-ring-num rv-ring-sm">{L("Hoje", "Today")}</span>
+            : <><span className="rv-ring-num">{days}</span><span className="rv-ring-of">{days === 1 ? L("dia", "day") : L("dias", "days")}</span></>}
+        </Ring>
+        <span className="rv-ring-label">{L("Consulta", "Appointment")} {Icon.chev}</span>
+      </button>
+      {recovery != null ? (
+        <button type="button" className="rv-ring-btn" onClick={() => go("devices")}>
+          <Ring pct={recovery / 100} c1="#c4b5fd" c2="#7c5cff">
+            <span className="rv-ring-num">{Math.round(recovery)}</span><span className="rv-ring-of">%</span>
+          </Ring>
+          <span className="rv-ring-label">{L("Recuperação Whoop", "Whoop recovery")} {Icon.chev}</span>
+        </button>
+      ) : (
+        <button type="button" className="rv-ring-btn" onClick={() => go("diary")}>
+          <Ring pct={logged / 7} c1="#c4b5fd" c2="#7c5cff">
+            <span className="rv-ring-num">{logged}</span><span className="rv-ring-of">/7</span>
+          </Ring>
+          <span className="rv-ring-label">{L("Registos", "Entries")} {Icon.chev}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function HomeTop() {
+  const { go } = useNav();
+  const { L, lang } = useLang();
+  const { firstName } = useAccount();
+  const unread = useNotifications().unread.length;
+  const now = useNow(60_000);
+  const MES_PT = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+  const MES_EN = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const date = `${now.getDate()} ${(lang === "en" ? MES_EN : MES_PT)[now.getMonth()]}`;
+  return (
+    <div className="rv-w-top">
+      <button type="button" className="rv-w-avatar" onClick={() => go("profile")} aria-label={L("Perfil", "Profile")}>
+        {(firstName || "?").slice(0, 1).toUpperCase()}
+      </button>
+      <button type="button" className="rv-w-date" onClick={() => go({ route: "registos", view: "calendario" })} aria-label={L("Calendário dos seus registos", "Calendar of your records")}>
+        {L("HOJE", "TODAY")} · {date}
+      </button>
+      <button type="button" className="rv-w-icon" onClick={() => go("alerts")} aria-label={L("Avisos", "Notifications")}>
+        {Icon.bell}{unread > 0 && <span className="rv-home-bell-dot"/>}
+      </button>
+    </div>
+  );
+}
+
+function HomeMonitors() {
+  const { go } = useNav();
+  const { L, lang } = useLang();
+  const markers = useMarkers();
+  const uploads = useUploads();
+  const [diary, setDiary] = useState<DiaryEntry[]>([]);
+  useStoreReload(() => setDiary(loadDiary()));
+  const today = useAppToday();
+  const withState = markers.filter((m) => m.state !== "nodata");
+  const attention = withState.filter((m) => m.state === "attention").length;
+  const lastLab = uploads.map((u) => u.collectedISO).sort().pop();
+  const todays = diary.find((e) => dayKey(new Date(e.at)) === dayKey(today));
+  const faces = ["😔", "😐", "🙂", "😊", "🤩"];
+  return (
+    <div className="rv-w-tiles">
+      <button type="button" className="rv-w-tile" onClick={() => go("data")}>
+        <span className="rv-w-tile-head">{L("ANÁLISES", "LAB RESULTS")} {Icon.chev}</span>
+        {withState.length ? (
+          <>
+            <span className="rv-w-tile-main">{attention === 0 ? L("Tudo no intervalo", "All in range") : L(`${attention} fora do intervalo`, `${attention} out of range`)}</span>
+            <span className="rv-w-tile-sub">{lastLab ? `${L("Última", "Latest")} ${fmtDay(lastLab, lang, true)}` : L("Do laboratório", "From the lab")}</span>
+          </>
+        ) : <span className="rv-w-tile-sub">{L("Ainda sem análises", "No lab results yet")}</span>}
+      </button>
+      <button type="button" className="rv-w-tile" onClick={() => go("diary")}>
+        <span className="rv-w-tile-head">{L("DIÁRIO", "DIARY")} {Icon.chev}</span>
+        {todays ? (
+          <>
+            <span className="rv-w-tile-main">{faces[todays.mood]} {L("Registado hoje", "Logged today")}</span>
+            <span className="rv-w-tile-sub">{L("Fica só no telemóvel", "Stays on your phone")}</span>
+          </>
+        ) : <span className="rv-w-tile-sub">{L("Como se sente hoje?", "How do you feel today?")}</span>}
+      </button>
+    </div>
+  );
+}
+
+function HomeAsk() {
+  const { go } = useNav();
+  const { L } = useLang();
+  return (
+    <button type="button" className="rv-w-ask" onClick={() => go("assistente")}>
+      <span className="rv-w-ask-ico">{Icon.sparkle}</span>
+      <span className="rv-w-ask-text">{L("Pergunte, ex.: quando é a minha próxima consulta?", "Ask, e.g. when is my next appointment?")}</span>
+      {Icon.chev}
+    </button>
+  );
+}
+
+/** Primeiros passos: só numa conta real sem análises. */
+function HomeStart() {
+  const { go } = useNav();
+  const { L } = useLang();
+  const { mode } = useAccount();
+  const uploads = useUploads();
+  if (mode !== "real" || uploads.length > 0) return null;
+  return (
+    <div className="rv-w-start">
+      <div className="rv-w-start-eyebrow">{L("COMECE AQUI", "START HERE")}</div>
+      <div className="rv-w-start-title">{L("Carregue a sua primeira análise", "Upload your first lab result")}</div>
+      <div className="rv-w-start-text">{L("PDF ou fotografia. É lida no seu telemóvel e os valores ficam organizados em gráficos.", "PDF or photo. It's read on your phone and the values are organised into charts.")}</div>
+      <button type="button" className="rv-w-start-btn" onClick={() => go("upload")}>{L("Carregar análise", "Upload lab result")}</button>
+    </div>
+  );
+}
+
 // Sinais dos últimos 7 dias numa conta real: só valores que vêm de um
 // dispositivo ligado. Sem dados, convida a ligar um wearable.
 function RealSignals(p: {
@@ -814,26 +997,34 @@ function HomeScreenV2() {
     <div className="rv-screen">
       <StatusBar />
 
-      <div className="rv-home-greet">
-        <div className="rv-home-greet-text">
-          <div className="rv-home-greet-hi">{t("home.hi")}, {firstName}</div>
-          <div className="rv-home-greet-name">{t("home.title")}</div>
-        </div>
-        <div className="rv-home-greet-actions">
-        <button className="rv-home-bell" onClick={() => go({ route: "registos", view: "calendario" })} aria-label={L("Calendário dos seus registos", "Calendar of your records")}>
-          {CalIcon}
-        </button>
-        <button className="rv-home-bell" onClick={() => go("alerts")} aria-label={t("home.bell")}>
-          {Icon.bell}
-          {unreadCount > 0 && <span className="rv-home-bell-dot"/>}
-        </button>
-        <button className="rv-home-avatar" onClick={() => go("profile")} aria-label={t("home.profile")}>
-          <svg width="18" height="18" viewBox="0 0 22 22"><circle cx="11" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.6" fill="none"/><path d="M3 19 a8 8 0 0 1 16 0" stroke="currentColor" strokeWidth="1.6" fill="none"/></svg>
-        </button>
-        </div>
-      </div>
+      <HomeTop />
 
       <div className="rv-body">
+        <div className="rv-w-hello">{t("home.hi")}, {firstName}</div>
+        <VitalRings whoop={whoop} />
+        <HomeStart />
+        <HomeMonitors />
+
+        <div className="rv-w-section">{L("O meu dia", "My day")}</div>
+        <HomeAsk />
+        <HomeSubAviso />
+        <HomePagamentosAviso />
+        <HomeNextConsulta />
+
+        <section className="rv-section">
+          <div className="rv-diary-prompt" onClick={() => go("diary")}>
+            <div className="rv-diary-prompt-text">
+              <div className="rv-diary-prompt-title">{t("home.diaryTitle")}</div>
+              <div className="rv-diary-prompt-sub">{t("home.diarySub")}</div>
+            </div>
+            <div className="rv-diary-prompt-faces">
+              <span>😔</span><span>😐</span><span>🙂</span><span style={{opacity: 1}}>😊</span><span>🤩</span>
+            </div>
+          </div>
+        </section>
+
+
+        <div className="rv-w-section">{L("Indicadores", "Indicators")}</div>
         <BioAgeCard whoop={whoop} />
         {/* O score ainda é uma estimativa de demonstração: não aparece em contas reais. */}
         {!isReal && <ScoreLongevidadeCard />}
@@ -939,22 +1130,6 @@ function HomeScreenV2() {
 
         {/* Plano de demonstração (medicação e suplementos fictícios): só na conta de demonstração. */}
         {!isReal && <PlanoHoje />}
-
-        <HomeSubAviso />
-        <HomePagamentosAviso />
-        <HomeNextConsulta />
-
-        <section className="rv-section">
-          <div className="rv-diary-prompt" onClick={() => go("diary")}>
-            <div className="rv-diary-prompt-text">
-              <div className="rv-diary-prompt-title">{t("home.diaryTitle")}</div>
-              <div className="rv-diary-prompt-sub">{isReal ? L("Registe humor, energia e sintomas.","Log mood, energy and symptoms.") : t("home.diarySub")}</div>
-            </div>
-            <div className="rv-diary-prompt-faces">
-              <span>😔</span><span>😐</span><span>🙂</span><span style={{opacity: 1}}>😊</span><span>🤩</span>
-            </div>
-          </div>
-        </section>
 
         <div style={{height: 20}}/>
       </div>
@@ -1301,6 +1476,35 @@ function BioStateSummary({ markers }: { markers: BioMarker[] }) {
   );
 }
 
+/** Intervalo do laboratório em texto curto, e de que lado do intervalo está o valor. */
+function rangeChip(b: BioMarker, lang: Lang): { text: string; tone: "in" | "out" | "none"; dir?: "up" | "down" } {
+  const v = Number(b.value);
+  const { min, max } = b.targetRange;
+  const f = (n: number) => fmtNum(n, lang);
+  const L = (pt: string, en: string) => (lang === "en" ? en : pt);
+  if (b.state === "nodata" || !Number.isFinite(v)) return { text: L("sem valor", "no value"), tone: "none" };
+  if (min == null && max == null) return { text: L("sem intervalo", "no range"), tone: "none" };
+  if (min != null && v < min) return { text: L(`abaixo de ${f(min)}`, `below ${f(min)}`), tone: "out", dir: "down" };
+  if (max != null && v > max) return { text: L(`acima de ${f(max)}`, `above ${f(max)}`), tone: "out", dir: "up" };
+  const txt = min != null && max != null ? `${f(min)}–${f(max)}` : min != null ? `≥ ${f(min)}` : `≤ ${f(max!)}`;
+  return { text: L(`no intervalo ${txt}`, `in range ${txt}`), tone: "in" };
+}
+
+/** Cartão de um marcador na grelha de Dados: valor, unidade e intervalo do laboratório. */
+function MarkerTile({ b }: { b: BioMarker }) {
+  const { go } = useNav();
+  const { lang } = useLang();
+  const chip = rangeChip(b, lang);
+  const icon = BIO_PANELS.find((p) => p.id === b.panel)?.icon;
+  return (
+    <button type="button" className="rv-mon-tile" onClick={() => go({ route: "marker", marker: b })}>
+      <span className="rv-mon-head">{icon && <span className="rv-mon-ico" aria-hidden="true">{icon}</span>}<span className="rv-mon-name">{b.name}</span></span>
+      <span className="rv-mon-val">{b.state === "nodata" ? "—" : fmtNum(b.value, lang)}<small>{b.unit}</small></span>
+      <span className="rv-mon-chip" data-tone={chip.tone}>{chip.tone === "in" ? "✓ " : chip.dir === "down" ? "↓ " : chip.dir === "up" ? "↑ " : ""}{chip.text}</span>
+    </button>
+  );
+}
+
 function BioRow({ b }: { b: BioMarker }) {
   const { go } = useNav();
   const { L } = useLang();
@@ -1347,6 +1551,13 @@ function DadosScreen() {
   // só aparecem os marcadores carregados.
   const markers = useMarkers();
   const levarN = useLevar().items.length;
+  // Grelha (tipo monitor) ou lista com gráfico; fica lembrado neste telemóvel.
+  const [vista, setVista] = useState<"grelha" | "lista">("grelha");
+  useEffect(() => { try { if (localStorage.getItem("rv-dados-vista") === "lista") setVista("lista"); } catch { /* privado */ } }, []);
+  const mudarVista = (v: "grelha" | "lista") => { setVista(v); try { localStorage.setItem("rv-dados-vista", v); } catch { /* privado */ } };
+  const lista = (l: BioMarker[]) => vista === "grelha"
+    ? <div className="rv-mon-grid">{l.map((b, i) => <MarkerTile key={i} b={b}/>)}</div>
+    : <div className="rv-bio-list">{l.map((b, i) => <BioRow key={i} b={b}/>)}</div>;
   // "Das suas análises" agrupa por proveniência, não por painel temático: um
   // marcador carregado continua a pertencer ao painel dele (a glicose é
   // cardiometabólica venha de onde vier), e o que muda é a origem do valor.
@@ -1431,14 +1642,19 @@ function DadosScreen() {
           </a>
         </div>
 
+        {markers.length > 0 && (
+          <div className="rv-view-toggle" role="group" aria-label={L("Vista","View")}>
+            <button type="button" data-active={vista === "grelha" || undefined} onClick={() => mudarVista("grelha")}>{L("Grelha","Grid")}</button>
+            <button type="button" data-active={vista === "lista" || undefined} onClick={() => mudarVista("lista")}>{L("Lista","List")}</button>
+          </div>
+        )}
+
         {alertList.length > 0 && (
           <>
             <div className="rv-bio-section-head" data-tone="alert">
               <span className="rv-dot"/>{L("Fora do alvo","Off target")} · {alertList.length}
             </div>
-            <div className="rv-bio-list">
-              {alertList.map((b, i) => <BioRow key={i} b={b}/>)}
-            </div>
+            {lista(alertList)}
           </>
         )}
 
@@ -1447,9 +1663,7 @@ function DadosScreen() {
             <div className="rv-bio-section-head">
               <span className="rv-dot"/>{L("Dentro do alvo","On target")} · {okList.length}
             </div>
-            <div className="rv-bio-list">
-              {okList.map((b, i) => <BioRow key={i} b={b}/>)}
-            </div>
+            {lista(okList)}
           </>
         )}
 
@@ -1458,10 +1672,19 @@ function DadosScreen() {
             <div className="rv-bio-section-head" style={{color: "var(--fg-30)"}}>
               <span className="rv-dot"/>{L("Sem dados","No data")} · {noDataList.length}
             </div>
-            <div className="rv-bio-list">
-              {noDataList.map((b, i) => <BioRow key={i} b={b}/>)}
-            </div>
+            {lista(noDataList)}
           </>
+        )}
+
+        {markers.some((b) => b.points?.length) && (
+          <button type="button" className="rv-report-btn" onClick={() => go("levar")}>
+            <span className="rv-report-ico" aria-hidden="true">{ShareIcon}</span>
+            <span className="rv-report-text">
+              <strong>{L("Relatório para a consulta", "Report for your appointment")}</strong>
+              <span>{L("Escolha marcadores e partilhe um PDF com o seu médico.", "Pick markers and share a PDF with your doctor.")}</span>
+            </span>
+            {Icon.chev}
+          </button>
         )}
 
         <div style={{height: 100}}/>
@@ -1919,9 +2142,12 @@ function SintomasScreen() {
   const { go } = useNav();
   const { L, lang } = useLang();
   const appToday = useAppToday();
-  // Conta real: começa vazio (o histórico de sintomas de demonstração é da Maria).
+  // O que a pessoa regista fica no telemóvel. Na demonstração junta-se o
+  // histórico fictício da Maria; numa conta real só há o que ela registou.
   const isReal = useAccount().mode === "real";
-  const [entries, setEntries] = useState<SymptomEntry[]>(isReal ? [] : SYMPTOM_LOG);
+  const [stored, setStored] = useState<SymptomEntry[]>([]);
+  useStoreReload(() => setStored(loadSymptoms().map((r) => ({ id: r.id, namePt: r.namePt, nameEn: r.nameEn, intensity: r.intensity, at: r.at, notePt: r.note, noteEn: r.note }))));
+  const entries = useMemo(() => [...stored, ...(isReal ? [] : SYMPTOM_LOG)], [stored, isReal]);
   const [showForm, setShowForm] = useState(false);
   const [formSymptom, setFormSymptom] = useState(SYMPTOM_PRESETS[2].id);
   const [formIntensity, setFormIntensity] = useState(3);
@@ -1966,7 +2192,7 @@ function SintomasScreen() {
       intensity: formIntensity, at: appToday.toISOString(),
       notePt: formNote || undefined, noteEn: formNote || undefined,
     };
-    setEntries((prev) => [next, ...prev]);
+    addSymptom({ id: next.id, namePt: next.namePt, nameEn: next.nameEn, intensity: next.intensity, at: next.at, note: formNote.trim() || undefined });
     setShowForm(false);
     setFormNote("");
     setFormIntensity(3);
@@ -2215,7 +2441,7 @@ function uploadTitle(u: StoredUpload, lang: Lang): string {
 
 // A timeline é montada a partir das mesmas fontes que alimentam os outros
 // ecrãs — não há aqui uma segunda cópia dos dados a divergir com o tempo.
-function buildTimeline(uploads: StoredUpload[] = [], withDemo = true): RecordEntry[] {
+function buildTimeline(uploads: StoredUpload[] = [], withDemo = true, symptoms: SymptomEntry[] = []): RecordEntry[] {
   const carregadas: RecordEntry[] = uploads.map((u) => ({
     id: u.id,
     type: "analise" as const,
@@ -2227,23 +2453,28 @@ function buildTimeline(uploads: StoredUpload[] = [], withDemo = true): RecordEnt
     subPt: `${u.values.length} valores lidos · PDF ${u.pages} pág.`,
     subEn: `${u.values.length} values read · ${u.pages}-page PDF`,
   }));
-  return [...carregadas, ...(withDemo ? buildMockTimeline() : [])].sort(
+  return [...carregadas, ...(withDemo ? buildMockTimeline(symptoms) : symptomEntries(symptoms))].sort(
     (a, b) => new Date(b.iso).getTime() - new Date(a.iso).getTime(),
   );
 }
 
-function buildMockTimeline(): RecordEntry[] {
-  const sintomas: RecordEntry[] = SYMPTOM_LOG.map((s, i) => ({
-    id: `s-${i}`,
-    type: "sintoma",
-    origin: "manual",
+/** Sintomas registados pela pessoa, como entradas da linha do tempo. */
+function symptomEntries(list: SymptomEntry[]): RecordEntry[] {
+  return list.map((s, i) => ({
+    id: `s-${s.at}-${i}`,
+    type: "sintoma" as const,
+    origin: "manual" as const,
     iso: s.at,
-    go: "sintomas",
+    go: "sintomas" as NavRoute,
     sourcePt: "Registo manual", sourceEn: "Manual entry",
     titlePt: s.namePt, titleEn: s.nameEn,
     subPt: `Intensidade ${s.intensity}/5${s.notePt ? ` · ${s.notePt}` : ""}`,
     subEn: `Intensity ${s.intensity}/5${s.noteEn ? ` · ${s.noteEn}` : ""}`,
   }));
+}
+
+function buildMockTimeline(own: SymptomEntry[] = []): RecordEntry[] {
+  const sintomas: RecordEntry[] = symptomEntries([...own, ...SYMPTOM_LOG]);
 
   const medicacao: RecordEntry[] = SUPPLEMENTS.flatMap((sup) =>
     sup.history.map((h, i) => ({
@@ -2289,9 +2520,11 @@ function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "ca
   const [selDay, setSelDay] = useState(todayKey);
   const uploads = useUploads();
   const { mode: accMode } = useAccount();
+  const [ownSymptoms, setOwnSymptoms] = useState<SymptomEntry[]>([]);
+  useStoreReload(() => setOwnSymptoms(loadSymptoms().map((r) => ({ id: r.id, namePt: r.namePt, nameEn: r.nameEn, intensity: r.intensity, at: r.at, notePt: r.note, noteEn: r.note }))));
 
-  // Conta real: só o que a pessoa carregou (sem sintomas, consultas e medicação de demonstração).
-  const all = buildTimeline(uploads, accMode !== "real");
+  // Conta real: o que a pessoa carregou e registou (sem consultas e medicação de demonstração).
+  const all = buildTimeline(uploads, accMode !== "real", ownSymptoms);
   const term = q.trim().toLowerCase();
 
   // O intervalo conta para trás a partir da data de referência da app, não do
@@ -3743,15 +3976,26 @@ const APP_NOTIFS: AppNotif[] = [
     bodyPt: "Synlab · 22 abr 2026", bodyEn: "Synlab · 22 Apr 2026", to: { route: "documento", docId: "a-2026-04-22" }, readByDefault: true },
 ];
 
+/** Relê o que está guardado no telemóvel quando muda a conta ou algo é gravado noutro ecrã. */
+function useStoreReload(reload: () => void) {
+  useEffect(() => {
+    reload();
+    window.addEventListener("rv-uploads-changed", reload);   // muda a conta
+    window.addEventListener("rv-patient-changed", reload);   // algo foi gravado
+    return () => { window.removeEventListener("rv-uploads-changed", reload); window.removeEventListener("rv-patient-changed", reload); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 function useReminders() {
   const [list, setList] = useState<Reminder[]>([]);
-  useEffect(() => { setList(loadReminders()); }, []);
+  useStoreReload(() => setList(loadReminders()));
   return { list, add: (r: { day: string; time: string | null; text: string }) => setList(addReminder(r)), remove: (id: string) => setList(removeReminder(id)) };
 }
 
 function useConditions() {
   const [list, setList] = useState<PatientCondition[]>([]);
-  useEffect(() => { setList(loadConditions()); }, []);
+  useStoreReload(() => setList(loadConditions()));
   return {
     list,
     save: (c: Parameters<typeof saveCondition>[0]) => setList(saveCondition(c)),
@@ -3777,7 +4021,7 @@ function paymentNotifs(list: PagamentoApp[] | null): AppNotif[] {
 
 function useNotifications() {
   const [read, setRead] = useState<string[]>([]);
-  useEffect(() => { setRead(loadRead()); }, []);
+  useStoreReload(() => setRead(loadRead()));
   const { list: pagamentos } = usePagamentos();
   const { mode } = useAccount();
   const isRead = (n: AppNotif) => !!n.readByDefault || read.includes(n.id);
@@ -4194,12 +4438,14 @@ function AssistenteScreen() {
 // ─── Diário ──────────────────────────────────────────
 function DiarioScreen() {
   const { go } = useNav();
-  const { L } = useLang();
+  const { L, lang } = useLang();
+  const appToday = useAppToday();
   const [mood, setMood] = useState(3);
   const [energy, setEnergy] = useState(2);
   const [sleep, setSleep] = useState("so-so");
   const isReal = useAccount().mode === "real";
   const [symptoms, setSymptoms] = useState(new Set<string>(isReal ? [] : ["afrontamentos"]));
+  const todayTxt = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "pt-PT", { day: "numeric", month: "long" }).format(appToday);
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(false);
 
@@ -4238,9 +4484,9 @@ function DiarioScreen() {
               <svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="var(--lime)"/><path d="M9 16 L14 21 L23 11" stroke="#0b0d0f" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </div>
             <div className="rv-import-title">{L("Registo guardado", "Entry saved")}</div>
-            <div className="rv-import-sub">{L("A sua equipa clínica verá esta entrada antes da próxima consulta.", "Your clinical team will see this entry before the next appointment.")}</div>
+            <div className="rv-import-sub">{L("Fica guardado neste telemóvel, só para si. A clínica não vê o diário.", "Kept on this phone, just for you. The clinic doesn't see the diary.")}</div>
             <div className="rv-schedule-tickets">
-              <div className="rv-schedule-ticket"><span>{L("Humor", "Mood")} · {moodFaces[mood]}</span><span className="rv-mono" style={{color: "var(--fg-50)"}}>{L("27 abr", "27 Apr")}</span></div>
+              <div className="rv-schedule-ticket"><span>{L("Humor", "Mood")} · {moodFaces[mood]}</span><span className="rv-mono" style={{color: "var(--fg-50)"}}>{todayTxt}</span></div>
               <div className="rv-schedule-ticket"><span>{L("Energia", "Energy")}</span><span className="rv-mono">{energy + 1}/5</span></div>
               <div className="rv-schedule-ticket"><span>{L("Sintomas", "Symptoms")}</span><span className="rv-mono">{symptoms.size}</span></div>
             </div>
@@ -4261,7 +4507,7 @@ function DiarioScreen() {
       </header>
 
       <div className="rv-body">
-        <div className="rv-diary-eyebrow">{L("Hoje · 27 abril", "Today · 27 April")}</div>
+        <div className="rv-diary-eyebrow">{L("Hoje", "Today")} · {todayTxt}</div>
         <div className="rv-diary-title">{L("Como se sente?", "How do you feel?")}</div>
 
         <div className="rv-diary-section">
@@ -4308,11 +4554,14 @@ function DiarioScreen() {
 
         <div className="rv-diary-section">
           <div className="rv-diary-label">{L("Nota · opcional", "Note · optional")}</div>
-          <textarea className="rv-diary-textarea" placeholder={L("Algo que queira que a equipa clínica saiba?", "Anything you'd like your clinical team to know?")}
+          <textarea className="rv-diary-textarea" placeholder={L("Algo que queira apontar? Fica só no seu telemóvel.", "Anything you want to note down? It stays on your phone only.")}
             value={note} onChange={(e) => setNote(e.target.value)} rows={3}/>
         </div>
 
-        <button className="rv-cta-primary" onClick={() => setSaved(true)}>{L("Guardar registo", "Save entry")}</button>
+        <button className="rv-cta-primary" onClick={() => {
+          addDiary({ at: appToday.toISOString(), mood, energy, sleep, symptoms: [...symptoms], note: note.trim() });
+          setSaved(true);
+        }}>{L("Guardar registo", "Save entry")}</button>
         <div style={{height: 24}}/>
       </div>
     </div>

@@ -110,7 +110,7 @@ const PT: Dict = {
   "home.nextName": "Consulta de acompanhamento",
   "home.nextSub": "14:30 · Discussão sobre TRH personalizada",
   "home.diaryTitle": "Como se sente hoje?",
-  "home.diarySub": "Registe humor, energia e sintomas. Visto pela sua equipa clínica.",
+  "home.diarySub": "Registe humor, energia e sintomas. Fica só no seu telemóvel.",
 
   // Dados
   "data.title": "Dados",
@@ -279,7 +279,7 @@ const EN: Dict = {
   "home.nextName": "Follow-up appointment",
   "home.nextSub": "2:30 pm · Personalised HRT discussion",
   "home.diaryTitle": "How do you feel today?",
-  "home.diarySub": "Log mood, energy and symptoms. Seen by your clinical team.",
+  "home.diarySub": "Log mood, energy and symptoms. Stays on your phone only.",
 
   // Dados
   "data.title": "Data",

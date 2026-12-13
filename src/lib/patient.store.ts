@@ -1,6 +1,8 @@
-// Dados do próprio utente guardados no dispositivo: lembretes, condições e o
-// que já leu nas notificações. Ficam em localStorage, como as análises
-// carregadas — nada daqui é enviado para a rede.
+// Dados do próprio utente guardados no dispositivo: lembretes, condições,
+// diário, sintomas e o que já leu nas notificações. Ficam em localStorage,
+// como as análises carregadas — nada daqui é enviado para a rede.
+// Cada conta real tem o seu espaço (chave com o id da conta); a demonstração
+// usa o espaço sem id. Assim nunca se misturam dados entre contas.
 //
 // Os lembretes são PRIVADOS e nunca chegam à clínica: não são consultas,
 // são notas do utente para si.
@@ -25,22 +27,35 @@ export interface PatientCondition {
   createdISO: string;
 }
 
-const K_REMINDERS = "rv-reminders-v1";
-const K_CONDITIONS = "rv-conditions-v1";
-const K_NOTIF_READ = "rv-notif-read-v1";
+import { uploadsOwner } from "./uploads.store";
 
-function read<T>(key: string, fallback: T): T {
+const B_REMINDERS = "rv-reminders-v1";
+const B_CONDITIONS = "rv-conditions-v1";
+const B_NOTIF_READ = "rv-notif-read-v1";
+const B_DIARY = "rv-diary-v1";
+const B_SYMPTOMS = "rv-symptoms-v1";
+const scoped = (base: string) => { const o = uploadsOwner(); return o ? `${base}:${o}` : base; };
+const K_REMINDERS = { toString: () => scoped(B_REMINDERS) };
+const K_CONDITIONS = { toString: () => scoped(B_CONDITIONS) };
+const K_NOTIF_READ = { toString: () => scoped(B_NOTIF_READ) };
+const K_DIARY = { toString: () => scoped(B_DIARY) };
+const K_SYMPTOMS = { toString: () => scoped(B_SYMPTOMS) };
+
+export const PATIENT_EVENT = "rv-patient-changed";
+
+function read<T>(key: { toString(): string }, fallback: T): T {
   if (typeof window === "undefined") return fallback;
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = window.localStorage.getItem(String(key));
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
   }
 }
 
-function write(key: string, value: unknown) {
-  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* modo privado */ }
+function write(key: { toString(): string }, value: unknown) {
+  try { window.localStorage.setItem(String(key), JSON.stringify(value)); } catch { /* modo privado */ }
+  try { window.dispatchEvent(new Event(PATIENT_EVENT)); } catch { /* sem janela */ }
 }
 
 const newId = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -96,5 +111,80 @@ export function markRead(ids: string[]): string[] {
   const set = new Set([...loadRead(), ...ids]);
   const list = [...set];
   write(K_NOTIF_READ, list);
+  return list;
+}
+
+// ── Diário ──
+export interface DiaryEntry {
+  id: string;
+  at: string;            // ISO
+  mood: number;          // 0..4
+  energy: number;        // 0..4
+  sleep: string;         // bad | so-so | good | great
+  symptoms: string[];    // ids dos sintomas escolhidos
+  note: string;
+}
+
+const DIARY_MAX = 400;
+const SLEEP_OK = new Set(["bad", "so-so", "good", "great"]);
+const int04 = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 4 ? v : 0);
+
+export function parseDiary(v: unknown): DiaryEntry[] {
+  if (!Array.isArray(v)) return [];
+  const out: DiaryEntry[] = [];
+  for (const r of v) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    if (typeof o.id !== "string" || typeof o.at !== "string" || Number.isNaN(new Date(o.at).getTime())) continue;
+    out.push({
+      id: o.id, at: o.at, mood: int04(o.mood), energy: int04(o.energy),
+      sleep: typeof o.sleep === "string" && SLEEP_OK.has(o.sleep) ? o.sleep : "so-so",
+      symptoms: Array.isArray(o.symptoms) ? o.symptoms.filter((x): x is string => typeof x === "string").slice(0, 20) : [],
+      note: typeof o.note === "string" ? o.note.slice(0, 1000) : "",
+    });
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, DIARY_MAX);
+}
+
+export const loadDiary = (): DiaryEntry[] => parseDiary(read<unknown>(K_DIARY, []));
+
+export function addDiary(e: Omit<DiaryEntry, "id">): DiaryEntry[] {
+  const list = parseDiary([{ ...e, id: newId("d") }, ...loadDiary()]);
+  write(K_DIARY, list);
+  return list;
+}
+
+// ── Sintomas ──
+export interface SymptomRecord {
+  id: string;            // id do sintoma (afrontamentos, insonia…)
+  namePt: string;
+  nameEn: string;
+  intensity: number;     // 1..5
+  at: string;            // ISO
+  note?: string;
+}
+
+const SYMPTOMS_MAX = 1000;
+
+export function parseSymptoms(v: unknown): SymptomRecord[] {
+  if (!Array.isArray(v)) return [];
+  const out: SymptomRecord[] = [];
+  for (const r of v) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    if (typeof o.id !== "string" || typeof o.namePt !== "string" || typeof o.nameEn !== "string" || typeof o.at !== "string") continue;
+    if (Number.isNaN(new Date(o.at).getTime())) continue;
+    const intensity = typeof o.intensity === "number" ? Math.round(o.intensity) : NaN;
+    if (!(intensity >= 1 && intensity <= 5)) continue;
+    out.push({ id: o.id, namePt: o.namePt, nameEn: o.nameEn, intensity, at: o.at, note: typeof o.note === "string" && o.note ? o.note.slice(0, 500) : undefined });
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, SYMPTOMS_MAX);
+}
+
+export const loadSymptoms = (): SymptomRecord[] => parseSymptoms(read<unknown>(K_SYMPTOMS, []));
+
+export function addSymptom(s: SymptomRecord): SymptomRecord[] {
+  const list = parseSymptoms([s, ...loadSymptoms()]);
+  write(K_SYMPTOMS, list);
   return list;
 }
