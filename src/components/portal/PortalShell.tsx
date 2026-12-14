@@ -57,7 +57,6 @@ function useNavItems(): NavItem[] {
     ...(clinica
       ? [{ label: t.mensagens.nav, to: "/mensagens" as const, icon: MessagesSquare }]
       : []),
-    { label: t.notifDb.titulo, to: "/notificacoes", icon: Bell, badge: naoLidas },
     ...(podeFaturar(sessao?.atual)
       ? [
           {
@@ -77,6 +76,7 @@ function useNavItems(): NavItem[] {
             },
           ]
         : []),
+    { label: t.notifDb.titulo, to: "/notificacoes", icon: Bell, badge: naoLidas },
     ...(clinica
       ? [{ label: t.equipa.nav, to: "/equipa" as const, icon: UsersRound, soDesktop: true }]
       : []),
