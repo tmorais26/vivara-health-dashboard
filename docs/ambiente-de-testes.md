@@ -33,6 +33,14 @@ A clínica tem 2 serviços, horários de segunda a sexta, 5 utentes fictícios, 
 realizadas e marcadas, 2 pagamentos e o seguro Médis com tabela de preços. No primeiro acesso,
 cada conta aceita os documentos legais (como em produção).
 
+`supabase/dados-exemplo-consultorio.sql` (correr depois) acrescenta ao consultório individual mais 8
+utentes com casos metabólicos e hormonais (diabetes tipo 2, dislipidemia, SOP, obesidade com GLP-1,
+hipotiroidismo, anemia, pré-diabetes com hipertensão, check-up) e tudo o que a ficha mostra:
+consultas de hoje, amanhã, futuras, faltas, canceladas e por fechar, videoconsultas, pagamentos e
+valores por cobrar, análises com evolução e alvos, medicação e alergias, diário e observações,
+pedidos de exame, requisições, documentos, mensagens e lista de espera. As datas são relativas ao
+dia em que corre. Idempotente. A Filipa Gomes (do ficheiro anterior) tem 5 análises.
+
 ## Verificações automáticas (GitHub Actions, `.github/workflows/ci.yml`)
 
 Em cada pull request e em cada alteração ao `main`:
