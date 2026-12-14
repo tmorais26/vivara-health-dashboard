@@ -95,6 +95,8 @@ type NavRoute =
 
 interface NavCtxValue {
   go: (r: NavRoute) => void;
+  /** Volta ao ecrã de onde se veio (ou a `fallback`, se não houver). */
+  back: (fallback?: NavRoute) => void;
   current: NavRoute;
   showToast: (msg: string) => void;
   logout: () => void;
@@ -134,7 +136,7 @@ interface MarkerPoint {
 }
 
 // ─── Contexts ────────────────────────────────────────
-const NavCtx = createContext<NavCtxValue>({ go: () => {}, current: "home", showToast: () => {}, logout: () => {} });
+const NavCtx = createContext<NavCtxValue>({ go: () => {}, back: () => {}, current: "home", showToast: () => {}, logout: () => {} });
 const useNav = () => useContext(NavCtx);
 
 // Aspeto: segue o telemóvel, ou fica sempre claro / sempre escuro. Preferência deste aparelho.
@@ -3750,7 +3752,7 @@ function ShareUploadScreen() {
 // mostra a bolinha de mensagens por ler e o assistente responde a «o que há de
 // novo?» sem enviar nada.
 function AvisosScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L, lang } = useLang();
   const notifs = useNotifications();
 
@@ -3766,7 +3768,7 @@ function AvisosScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <div style={{width: 36}}/>
+        <button className="rv-header-btn" onClick={() => back("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Notificações", "Notifications")}</div>
         <button className="rv-header-btn" onClick={() => go("notificacoes")} aria-label={L("Preferências de notificações", "Notification preferences")}>{Icon.settings}</button>
       </header>
@@ -7335,12 +7337,12 @@ function ToggleRow({ label, sub, defaultOn = false }: { label: string; sub?: str
 
 // ─── Notificações ────────────────────────────────────
 function NotificacoesScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L } = useLang();
   const { mode } = useAccount();
   // Numa conta real, só o que existe de facto (os interruptores abaixo são da demonstração).
   if (mode === "real") return (
-    <SubScreen title={L("Notificações","Notifications")} onBack={() => go("profile")}>
+    <SubScreen title={L("Notificações","Notifications")} onBack={() => back("profile")}>
       <div className="rv-list">
         <div className="rv-list-row">
           <div className="rv-list-icon">{Icon.bell}</div>
@@ -7374,7 +7376,7 @@ function NotificacoesScreen() {
     </SubScreen>
   );
   return (
-    <SubScreen title={L("Notificações","Notifications")} onBack={() => go("profile")}>
+    <SubScreen title={L("Notificações","Notifications")} onBack={() => back("profile")}>
       <div className="rv-sub-section-head">{L("Clínicas","Clinical")}</div>
       <div className="rv-toggle-list">
         <ToggleRow label={L("Pedidos da médica","Doctor requests")} sub={L("Reanálises, ajustes ao plano","Re-tests, plan adjustments")} defaultOn />
@@ -7714,7 +7716,7 @@ function AssistantFAB() {
   const currentRoute = typeof current === "string" ? current : current.route;
   // Ecrãs com o seu próprio FAB local (mesma posição) escondem o FAB global,
   // caso contrário o assistente fica por cima e bloqueia o botão do ecrã.
-  if (currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas" || currentRoute === "ciclo" || currentRoute === "levar") return null;
+  if (currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas" || currentRoute === "ciclo" || currentRoute === "levar" || currentRoute === "bloqueio") return null;
   return (
     <button className="rv-fab-global" onClick={() => go("assistente")} aria-label={L("Assistente Vivara", "Vivara Assistant")}>
       {Icon.sparkle}
@@ -9335,16 +9337,21 @@ function BloqueioOferta({ onAtivar, onNao }: { onAtivar: () => void; onNao: () =
 }
 
 type PassoBloqueio = "geral" | "novo" | "confirmar" | "bio" | { atual: "mudar" | "desligar" };
+// «Ativar» na sugestão abre logo a criação do código.
+let abrirBloqueioNoCodigo = false;
 
 /** Perfil › Privacidade › Bloqueio da app: ativar, mudar o código, Face ID, tempo. */
 function BloqueioScreen() {
-  const { go, showToast } = useNav();
+  const { back, showToast } = useNav();
   const { L } = useLang();
   const { uid, firstName, mode } = useAccount();
   const nomeBio = useNomeBio();
   const [cfg, setCfg] = useState<LockCfg | null>(null);
   const [bioOk, setBioOk] = useState(false);
-  const [passo, setPasso] = useState<PassoBloqueio>("geral");
+  const [passo, setPasso] = useState<PassoBloqueio>(() => {
+    const novo = abrirBloqueioNoCodigo; abrirBloqueioNoCodigo = false;
+    return novo ? "novo" : "geral";
+  });
   const [pin, setPin] = useState("");
   const [primeiro, setPrimeiro] = useState("");
   const [erro, setErro] = useState("");
@@ -9355,7 +9362,7 @@ function BloqueioScreen() {
   const voltar = () => { setPasso("geral"); setPin(""); setPrimeiro(""); setErro(""); };
 
   if (mode !== "real" || !uid) return (
-    <SubScreen title={L("Bloqueio da app", "App lock")} onBack={() => go("privacidade")}>
+    <SubScreen title={L("Bloqueio da app", "App lock")} onBack={() => back("privacidade")}>
       <div className="rv-src-note" style={{margin: "16px 20px"}}>{L("Disponível na sua conta. Na demonstração não há nada a proteger.", "Available on your account. There's nothing to protect on the demo.")}</div>
     </SubScreen>
   );
@@ -9437,7 +9444,7 @@ function BloqueioScreen() {
   ];
 
   return (
-    <SubScreen title={L("Bloqueio da app", "App lock")} onBack={() => go("privacidade")}>
+    <SubScreen title={L("Bloqueio da app", "App lock")} onBack={() => back("privacidade")}>
       <div className="rv-src-note" style={{margin: "14px 20px 0"}}>
         {L("Pede um código de 6 dígitos (ou Face ID) para abrir a Vivara neste telemóvel. Não substitui a palavra-passe: num telemóvel novo, ou depois de sair, entra com email e palavra-passe.",
            "Asks for a 6-digit code (or Face ID) to open Vivara on this phone. It doesn't replace your password: on a new phone, or after signing out, you sign in with email and password.")}
@@ -9507,7 +9514,21 @@ function AppV2Page() {
     if (!import.meta.env.DEV) return;
     (window as unknown as { __rvGo?: (r: NavRoute) => void }).__rvGo = (r) => setRoute(r);
   });
-  const [route, setRoute] = useState<NavRoute>("home");
+  const [route, setRouteS] = useState<NavRoute>("home");
+  // Caminho percorrido, para a seta de voltar levar ao ecrã de onde se veio.
+  const historico = useRef<NavRoute[]>([]);
+  const routeRef = useRef<NavRoute>("home");
+  const setRoute = useCallback((r: NavRoute) => {
+    const atual = routeRef.current;
+    if (r !== atual) historico.current = [...historico.current.slice(-29), atual];
+    routeRef.current = r;
+    setRouteS(r);
+  }, []);
+  const back = useCallback((fallback: NavRoute = "home") => {
+    const prev = historico.current.pop() ?? fallback;
+    routeRef.current = prev;
+    setRouteS(prev);
+  }, []);
   // "none": ainda não entrou; "demo": conta de demonstração; "real": Supabase.
   const [mode, setMode] = useState<"none" | AccountMode>("none");
   const [authView, setAuthView] = useState<"login" | "signup" | "signup-done">("login");
@@ -9724,6 +9745,7 @@ function AppV2Page() {
     setOferta(false);
     setAuthView("login");
     setRoute("home");
+    historico.current = [];
   }, [mode]);
 
   const firstName = mode === "real" ? (account?.name?.trim().split(/\s+/)[0] || "") : PATIENT_FIRST_NAME;
@@ -9798,7 +9820,7 @@ function AppV2Page() {
     <div className="rv-root" data-theme={themeAttr}>
       <TemaCtx.Provider value={{ tema, setTema, escuro: themeAttr === "dark" }}>
       <LangCtx.Provider value={{ lang, setLang, t, L }}>
-        <NavCtx.Provider value={{ go: setRoute, current: route, showToast, logout }}>
+        <NavCtx.Provider value={{ go: setRoute, back, current: route, showToast, logout }}>
         <DevicesCtx.Provider value={{ devices: mode === "real" ? DEVICES_OFF : devices, setDevices }}>
         <AccountCtx.Provider value={accountValue}>
           <div className="rv-phone-shell">
@@ -9810,7 +9832,7 @@ function AppV2Page() {
                 {oferta && !referralNotice && uploadsUid && (
                   <BloqueioOferta
                     onNao={() => { marcarOferta(uploadsUid); setOferta(false); }}
-                    onAtivar={() => { marcarOferta(uploadsUid); setOferta(false); setRoute("bloqueio"); }}/>
+                    onAtivar={() => { marcarOferta(uploadsUid); setOferta(false); abrirBloqueioNoCodigo = true; setRoute("bloqueio"); }}/>
                 )}
                 {referralNotice && (
                   <NoticeDialog title={L("Código de convite", "Invite code")} onClose={() => setReferralNotice(null)}>
