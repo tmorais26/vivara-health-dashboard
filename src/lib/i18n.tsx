@@ -1028,6 +1028,8 @@ const pt = {
     } as Record<string, string>,
     consultasN: (n: number) => `${n} consulta${n === 1 ? "" : "s"}`,
     porMesAno: "Faturado nos últimos 12 meses",
+    mediaMensal: (v: string) => `Média mensal: ${v}`,
+    emCurso: "em curso",
     escolherMes: "Escolher mês",
     meses: [
       "jan.",
@@ -3202,6 +3204,8 @@ const en: Dicionario = {
     } as Record<string, string>,
     consultasN: (n: number) => `${n} appointment${n === 1 ? "" : "s"}`,
     porMesAno: "Billed in the last 12 months",
+    mediaMensal: (v: string) => `Monthly average: ${v}`,
+    emCurso: "in progress",
     escolherMes: "Pick a month",
     meses: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     objetivo: {
