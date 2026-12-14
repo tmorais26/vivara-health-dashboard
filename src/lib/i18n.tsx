@@ -716,6 +716,11 @@ const pt = {
     // Serviços
     servicosVazio: "Ainda não há serviços. Crie os tipos de consulta e os preços.",
     novoServico: "Novo serviço",
+    editarServico: "Editar",
+    servicosAjuda:
+      "Cada tipo de consulta tem o seu preço e duração. Ao marcar uma consulta, escolhe o serviço e o preço fica guardado nessa consulta. Os Insights usam estes valores.",
+    precoFuturo:
+      "O novo preço aplica-se às próximas marcações; as consultas já marcadas mantêm o valor que tinham.",
     nome: "Nome",
     nomePlaceholder: "Ex.: Primeira consulta, Consulta de seguimento",
     preco: "Preço (€)",
@@ -1051,6 +1056,27 @@ const pt = {
         "Defina uma meta mensal e veja quantas consultas precisa, se o horário chega e sugestões automáticas.",
       ativar: "Definir objetivo",
       esconder: "Esconder",
+      pergunta: "Quanto quer faturar por mês?",
+      outroValor: "Outro valor:",
+      resposta1: (meta: string) => `Para faturar ${meta} por mês, precisa de cerca de`,
+      resposta2: (n: string) => `${n} consultas por dia de trabalho.`,
+      respostaSub: (n: number, preco: string) => `São ${n} consultas por mês a ${preco} cada`,
+      valorMedioReal: "(o valor médio das suas consultas).",
+      valorSimulado: "(valor simulado).",
+      simularPreco: "Simular outro valor",
+      ok: "OK",
+      agora: "Onde está agora",
+      agoraTxt: (n: string, v: string) => `Em média, ${n} consultas por mês (${v}).`,
+      horario: "O seu horário chega?",
+      chega: (p: number) => `Sim. A meta ocupa ${p}% do horário que definiu.`,
+      naoChega: (h: string, p: string) =>
+        `Ainda não. Precisaria de mais ${h} h de consulta por semana, ou de cobrar cerca de ${p} por consulta.`,
+      ideias: "Ideias para lá chegar",
+      iPreco: (p: string, n: number) => `Subir o valor para ${p} poupa-lhe ${n} consultas por mês.`,
+      iDia: (v: string) => `Mais uma consulta por dia de trabalho são mais ${v} por mês.`,
+      iFaltas: (v: string) =>
+        `Cortar as faltas para metade (confirmação na véspera e lista de espera) vale cerca de ${v} por mês.`,
+      irServicos: "Os preços de cada consulta definem-se em «Serviços e preços».",
       notaBruto:
         "Valor bruto, antes da Segurança Social e do IRS. Confirme com o seu contabilista as taxas que se aplicam a si.",
       sub: "Quantas consultas precisa por mês para chegar à sua meta, se o horário chega e o que mais mexe no resultado. Calculado com os seus dados dos últimos 12 meses.",
@@ -1082,8 +1108,7 @@ const pt = {
         `Tem em média ${n} faltas por mês. Recuperar metade vale cerca de ${v} por mês.`,
       aFaltasZero: "Sem faltas nos últimos 12 meses. Mantenha a confirmação na véspera.",
       leitura: "Leitura automática",
-      leituraNota:
-        "Sugestões geradas por regras a partir dos seus números. Nenhum dado sai da Vivara.",
+      leituraNota: "Calculado a partir dos seus números; nenhum dado sai da Vivara.",
       sFaltas: (p: number, v: string) =>
         `A taxa de faltas é de ${p}%. Ative a confirmação na véspera e a lista de espera: recuperar metade vale cerca de ${v} por mês.`,
       sSemCapacidade: (p: string, h: string) =>
@@ -2895,6 +2920,11 @@ const en: Dicionario = {
     total: "Total",
     servicosVazio: "No services yet. Create your appointment types and prices.",
     novoServico: "New service",
+    editarServico: "Edit",
+    servicosAjuda:
+      "Each appointment type has its own price and duration. When booking, you pick the service and its price is stored on that appointment. Insights use these values.",
+    precoFuturo:
+      "The new price applies to future bookings; appointments already booked keep their value.",
     nome: "Name",
     nomePlaceholder: "E.g. First appointment, Follow-up",
     preco: "Price (€)",
@@ -3214,6 +3244,29 @@ const en: Dicionario = {
         "Set a monthly goal and see how many appointments you need, whether your schedule fits and automatic suggestions.",
       ativar: "Set a goal",
       esconder: "Hide",
+      pergunta: "How much do you want to bill per month?",
+      outroValor: "Other amount:",
+      resposta1: (meta: string) => `To bill ${meta} per month, you need about`,
+      resposta2: (n: string) => `${n} appointments per working day.`,
+      respostaSub: (n: number, preco: string) =>
+        `That's ${n} appointments per month at ${preco} each`,
+      valorMedioReal: "(your average appointment value).",
+      valorSimulado: "(simulated value).",
+      simularPreco: "Try another value",
+      ok: "OK",
+      agora: "Where you are now",
+      agoraTxt: (n: string, v: string) => `On average, ${n} appointments per month (${v}).`,
+      horario: "Is your schedule enough?",
+      chega: (p: number) => `Yes. The goal uses ${p}% of the hours you set.`,
+      naoChega: (h: string, p: string) =>
+        `Not yet. You'd need ${h} more hours of appointments per week, or to charge about ${p} per appointment.`,
+      ideias: "Ideas to get there",
+      iPreco: (p: string, n: number) =>
+        `Raising the value to ${p} saves you ${n} appointments per month.`,
+      iDia: (v: string) => `One more appointment per working day is ${v} more per month.`,
+      iFaltas: (v: string) =>
+        `Halving no-shows (day-before confirmation and waiting list) is worth about ${v} per month.`,
+      irServicos: "Appointment prices are set in “Services and prices”.",
       notaBruto:
         "Gross amount, before Social Security and income tax. Check the rates that apply to you with your accountant.",
       sub: "How many appointments you need per month to reach your goal, whether your schedule allows it and what moves the result most. Calculated from your last 12 months.",
@@ -3245,7 +3298,7 @@ const en: Dicionario = {
         `You average ${n} no-shows per month. Recovering half is worth about ${v} per month.`,
       aFaltasZero: "No no-shows in the last 12 months. Keep the day-before confirmation on.",
       leitura: "Automatic reading",
-      leituraNota: "Suggestions generated by rules from your numbers. No data leaves Vivara.",
+      leituraNota: "Calculated from your numbers; no data leaves Vivara.",
       sFaltas: (p: number, v: string) =>
         `Your no-show rate is ${p}%. Turn on day-before confirmation and the waiting list: recovering half is worth about ${v} per month.`,
       sSemCapacidade: (p: string, h: string) =>

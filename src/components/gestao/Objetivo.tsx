@@ -38,9 +38,11 @@ function chaveMeta(espaco: string) {
 export function ObjetivoFaturacao({
   ano,
   onEsconder,
+  onIrServicos,
 }: {
   ano: ResumoAno;
   onEsconder?: () => void;
+  onIrServicos?: () => void;
 }) {
   const ti = useT().insights;
   const to = ti.objetivo;
@@ -98,6 +100,7 @@ export function ObjetivoFaturacao({
 
   const [meta, setMeta] = useState(10000);
   const [preco, setPreco] = useState<number | null>(null);
+  const [aEditarPreco, setAEditarPreco] = useState(false);
   useEffect(() => {
     if (!espaco) return;
     try {
@@ -120,10 +123,8 @@ export function ObjetivoFaturacao({
   if (!precoUsado) return null;
 
   const necessarias = Math.ceil(meta / precoUsado);
-  const porSemana = necessarias / SEMANAS_MES;
   const diasMes = horario && horario.dias ? horario.dias * SEMANAS_MES : 21;
   const porDia = necessarias / diasMes;
-  const faltam = Math.max(0, necessarias - base.consultasMes);
   const progresso = Math.min(1, base.esteMes / meta);
   const capacidade =
     horario && horario.minSemana
@@ -142,8 +143,6 @@ export function ObjetivoFaturacao({
 
   // Leitura automática: regras simples sobre os dados do espaço.
   const sugestoes: string[] = [];
-  if (base.taxaFaltas >= 0.08)
-    sugestoes.push(to.sFaltas(Math.round(base.taxaFaltas * 100), euros(recuperavel)));
   if (ocupacao !== null && ocupacao > 1)
     sugestoes.push(to.sSemCapacidade(euros(precoMinimo ?? 0), fmt(horasExtraSemana, 1)));
   else if (ocupacao !== null && ocupacao < 0.7)
@@ -163,167 +162,173 @@ export function ObjetivoFaturacao({
   if (n(ano.atual.sem_valor) > 0) sugestoes.push(to.sSemPreco(n(ano.atual.sem_valor)));
   if (preco === null && base.ticket && base.ticket < meta / 200) sugestoes.push(to.sPreco);
 
+  const metas = [5000, 7500, 10000, 15000];
+  const horarioChega = ocupacao !== null && ocupacao <= 1;
+  const redondo = (v: number) => euros(Math.round(v)).replace(",00", "");
+  const ideias: string[] = [
+    to.iPreco(redondo(precoUsado * 1.1), necessarias - com10),
+    to.iDia(redondo(umaPorDia)),
+    ...(base.faltasMes > 0 && recuperavel >= 1 ? [to.iFaltas(redondo(recuperavel))] : []),
+    ...sugestoes,
+  ].slice(0, 5);
+
   return (
     <section className="rounded-2xl border border-border bg-surface-raised p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
-            <Target className="h-3.5 w-3.5" />
-            {to.titulo}
-          </h2>
-          <p className="mt-1 max-w-xl text-xs text-muted-foreground">{to.sub}</p>
-          {onEsconder && (
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <Target className="h-4 w-4 text-chart-1" />
+          {to.titulo}
+        </h2>
+        {onEsconder && (
+          <button
+            type="button"
+            onClick={onEsconder}
+            className="text-[11px] text-muted-foreground underline hover:text-foreground"
+          >
+            {to.esconder}
+          </button>
+        )}
+      </div>
+
+      {/* 1. A meta */}
+      <div className="mt-4">
+        <div className="text-sm text-foreground">{to.pergunta}</div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {metas.map((v) => (
             <button
+              key={v}
               type="button"
-              onClick={onEsconder}
-              className="mt-1 text-[11px] text-muted-foreground underline hover:text-foreground"
+              aria-pressed={meta === v}
+              onClick={() => mudarMeta(v)}
+              className={`tabular rounded-full px-3.5 py-1.5 text-sm ${meta === v ? "bg-chart-1 text-white" : "border border-border text-foreground hover:bg-accent"}`}
             >
-              {to.esconder}
+              {euros(v).replace(",00", "")}
             </button>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <label className="text-[11px] text-muted-foreground">
-            {to.meta}
-            <div className="mt-1 flex items-center gap-1">
-              <input
-                type="number"
-                min={500}
-                step={500}
-                value={meta}
-                onChange={(e) => mudarMeta(Math.max(0, Number(e.target.value) || 0))}
-                className="tabular w-28 rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-foreground"
-              />
-              <span>€</span>
-            </div>
+          ))}
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+            {to.outroValor}
+            <input
+              type="number"
+              min={500}
+              step={500}
+              value={metas.includes(meta) ? "" : meta}
+              placeholder="—"
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (v > 0) mudarMeta(v);
+              }}
+              className="tabular w-24 rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+            />
+            €
           </label>
-          <label className="text-[11px] text-muted-foreground">
-            {to.preco}
-            <div className="mt-1 flex items-center gap-1">
+        </div>
+        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <Info className="mt-0.5 h-3 w-3 shrink-0" />
+          {to.notaBruto}
+        </p>
+      </div>
+
+      {/* 2. A resposta */}
+      <div className="mt-4 rounded-xl bg-chart-1/10 p-4">
+        <p className="text-base text-foreground">
+          {to.resposta1(euros(meta).replace(",00", ""))}{" "}
+          <strong className="tabular text-chart-1">{to.resposta2(fmt(porDia, 0))}</strong>
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {to.respostaSub(necessarias, euros(precoUsado).replace(",00", ""))}{" "}
+          {preco === null ? to.valorMedioReal : to.valorSimulado}{" "}
+          {aEditarPreco ? (
+            <span className="inline-flex items-center gap-1">
               <input
                 type="number"
                 min={1}
+                autoFocus
                 value={precoUsado}
                 onChange={(e) => setPreco(Math.max(1, Number(e.target.value) || 1))}
-                className="tabular w-20 rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+                className="tabular w-16 rounded border border-border bg-background px-1.5 py-0.5 text-xs text-foreground"
               />
-              <span>€</span>
-              {preco !== null && (
-                <button
-                  type="button"
-                  onClick={() => setPreco(null)}
-                  className="ml-1 text-[11px] underline"
-                >
-                  {to.repor}
-                </button>
-              )}
-            </div>
-          </label>
-        </div>
-      </div>
-      <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
-        <Info className="mt-0.5 h-3 w-3 shrink-0" />
-        {to.notaBruto}
-      </p>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-border bg-background p-4">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {to.precisa}
-          </div>
-          <div className="tabular mt-1 text-3xl text-foreground">{necessarias}</div>
-          <div className="text-[11px] text-muted-foreground">
-            {to.consultasMes} · {to.porSemana(fmt(porSemana, 1))} · {to.porDia(fmt(porDia, 1))}
-          </div>
-        </div>
-        <div className="rounded-xl border border-border bg-background p-4">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {to.ritmo}
-          </div>
-          <div className="tabular mt-1 text-3xl text-foreground">{fmt(base.consultasMes)}</div>
-          <div className="text-[11px] text-muted-foreground">
-            {to.ritmoSub(euros(base.faturadoMes), base.meses)}
-          </div>
-          <div className={`mt-1 text-xs ${faltam > 0 ? "text-state-alert" : "text-state-ok"}`}>
-            {faltam > 0 ? to.faltam(Math.ceil(faltam), euros(faltam * precoUsado)) : to.acima}
-          </div>
-        </div>
-        <div className="rounded-xl border border-border bg-background p-4">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {to.agenda}
-          </div>
-          {capacidade !== null && ocupacao !== null ? (
-            <>
-              <div
-                className={`tabular mt-1 text-3xl ${ocupacao > 1 ? "text-state-alert" : "text-foreground"}`}
-              >
-                {Math.round(ocupacao * 100)}%
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                {to.agendaSub(capacidade, fmt(base.duracao))}
-              </div>
-            </>
+              €
+              <button type="button" className="underline" onClick={() => setAEditarPreco(false)}>
+                {to.ok}
+              </button>
+            </span>
           ) : (
-            <p className="mt-2 text-xs text-muted-foreground">{to.semHorario}</p>
+            <button type="button" className="underline" onClick={() => setAEditarPreco(true)}>
+              {to.simularPreco}
+            </button>
+          )}
+          {preco !== null && !aEditarPreco && (
+            <>
+              {" · "}
+              <button type="button" className="underline" onClick={() => setPreco(null)}>
+                {to.repor}
+              </button>
+            </>
+          )}
+        </p>
+      </div>
+
+      {/* 3. Onde está e se o horário chega */}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-border bg-background p-4">
+          <div className="text-xs text-muted-foreground">{to.agora}</div>
+          <div className="mt-1 text-sm text-foreground">
+            {to.agoraTxt(fmt(base.consultasMes), redondo(base.faturadoMes))}
+          </div>
+          <div className="mt-3 flex justify-between text-[11px] text-muted-foreground">
+            <span>{to.esteMes}</span>
+            <span className="tabular">
+              {euros(base.esteMes)} · {Math.round(progresso * 100)}%
+            </span>
+          </div>
+          <div className="mt-1 h-2 rounded-full bg-accent">
+            <div className="h-2 rounded-full bg-chart-1" style={{ width: `${progresso * 100}%` }} />
+          </div>
+        </div>
+        <div className="rounded-xl border border-border bg-background p-4">
+          <div className="text-xs text-muted-foreground">{to.horario}</div>
+          {ocupacao === null ? (
+            <p className="mt-1 text-sm text-muted-foreground">{to.semHorario}</p>
+          ) : horarioChega ? (
+            <p className="mt-1 text-sm text-foreground">
+              <span className="text-state-ok">✓ </span>
+              {to.chega(Math.round(ocupacao * 100))}
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-foreground">
+              <span className="text-state-alert">! </span>
+              {to.naoChega(fmt(horasExtraSemana, 0), euros(precoMinimo ?? 0).replace(",00", ""))}
+            </p>
           )}
         </div>
       </div>
 
+      {/* 4. Ideias */}
       <div className="mt-4">
-        <div className="flex justify-between text-[11px] text-muted-foreground">
-          <span>{to.esteMes}</span>
-          <span className="tabular">
-            {euros(base.esteMes)} / {euros(meta)} · {Math.round(progresso * 100)}%
-          </span>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Lightbulb className="h-3.5 w-3.5 text-chart-5" />
+          {to.ideias}
         </div>
-        <div className="mt-1 h-2 rounded-full bg-accent">
-          <div className="h-2 rounded-full bg-chart-1" style={{ width: `${progresso * 100}%` }} />
-        </div>
+        <ul className="mt-2 space-y-1.5">
+          {ideias.map((t) => (
+            <li key={t} className="flex gap-2 text-sm text-foreground">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-chart-5" />
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          {to.leituraNota}
+          {onIrServicos && (
+            <>
+              {" "}
+              <button type="button" className="underline" onClick={onIrServicos}>
+                {to.irServicos}
+              </button>
+            </>
+          )}
+        </p>
       </div>
-
-      <h3 className="mt-6 text-[11px] uppercase tracking-wider text-muted-foreground">
-        {to.alavancas}
-      </h3>
-      <ul className="mt-2 grid gap-2 sm:grid-cols-3">
-        <li className="rounded-xl border border-border bg-background p-3 text-xs text-foreground">
-          <div className="font-medium">{to.aPreco}</div>
-          <div className="mt-1 text-muted-foreground">
-            {to.aPrecoTxt(euros(precoUsado * 1.1), com10, necessarias - com10)}
-          </div>
-        </li>
-        <li className="rounded-xl border border-border bg-background p-3 text-xs text-foreground">
-          <div className="font-medium">{to.aDia}</div>
-          <div className="mt-1 text-muted-foreground">{to.aDiaTxt(euros(umaPorDia))}</div>
-        </li>
-        <li className="rounded-xl border border-border bg-background p-3 text-xs text-foreground">
-          <div className="font-medium">{to.aFaltas}</div>
-          <div className="mt-1 text-muted-foreground">
-            {base.faltasMes > 0
-              ? to.aFaltasTxt(fmt(base.faltasMes, 1), euros(recuperavel))
-              : to.aFaltasZero}
-          </div>
-        </li>
-      </ul>
-
-      {sugestoes.length > 0 && (
-        <>
-          <h3 className="mt-6 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
-            <Lightbulb className="h-3.5 w-3.5" />
-            {to.leitura}
-          </h3>
-          <ul className="mt-2 space-y-1.5">
-            {sugestoes.map((s) => (
-              <li
-                key={s}
-                className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
-              >
-                {s}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[11px] text-muted-foreground">{to.leituraNota}</p>
-        </>
-      )}
     </section>
   );
 }

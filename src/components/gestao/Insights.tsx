@@ -75,7 +75,14 @@ const CORES = [
 ];
 
 // Insights financeiros (médico individual): a partir das consultas realizadas e dos preços.
-export function Insights({ periodo }: { periodo: PeriodoInsights }) {
+export function Insights({
+  periodo,
+  onIrServicos,
+}: {
+  periodo: PeriodoInsights;
+  /** Abre o separador «Serviços e preços» (onde se definem os preços das consultas). */
+  onIrServicos?: () => void;
+}) {
   const ti = useT().insights;
   const idioma = useIdioma();
   const { atual } = useSessao();
@@ -307,18 +314,22 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
           </h2>
           <ul className="space-y-2 text-sm">
             {d.por_servico.map((x, i) => (
-              <li key={x.nome} className="flex justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2 truncate text-foreground">
+              <li key={x.nome} className="flex items-start justify-between gap-3">
+                <span className="flex min-w-0 items-start gap-2">
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full"
+                    className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
                     style={{ background: CORES[i % CORES.length] }}
                   />
-                  {x.nome === "—" ? ti.semServico : x.nome}{" "}
-                  <span className="text-[11px] text-muted-foreground">
-                    · {ti.consultasN(x.consultas)}
+                  <span className="min-w-0">
+                    <span className="block text-foreground">
+                      {x.nome === "—" ? ti.semServico : x.nome}
+                    </span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      {ti.consultasN(x.consultas)}
+                    </span>
                   </span>
                 </span>
-                <span className="tabular text-foreground">{euros(n(x.valor ?? 0))}</span>
+                <span className="tabular shrink-0 text-foreground">{euros(n(x.valor ?? 0))}</span>
               </li>
             ))}
           </ul>
@@ -368,7 +379,11 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
 
       {ano &&
         (objetivo ? (
-          <ObjetivoFaturacao ano={ano} onEsconder={() => mudarObjetivo(false)} />
+          <ObjetivoFaturacao
+            ano={ano}
+            onEsconder={() => mudarObjetivo(false)}
+            onIrServicos={onIrServicos}
+          />
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-surface-raised px-5 py-4">
             <div className="flex items-start gap-2">
