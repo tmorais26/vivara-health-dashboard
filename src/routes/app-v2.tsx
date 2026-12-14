@@ -1825,7 +1825,7 @@ const FLUXO_TXT: Record<Fluxo, { pt: string; en: string }> = {
 };
 
 function CicloScreen() {
-  const { go, showToast } = useNav();
+  const { showToast, back } = useNav();
   const { L, lang } = useLang();
   const today = useNow(60_000);
   const todayKey = dayKey(today);
@@ -1850,7 +1850,7 @@ function CicloScreen() {
 
   if (!on) {
     return (
-      <SubScreen title={L("Ciclo menstrual", "Menstrual cycle")} onBack={() => go("profile")}>
+      <SubScreen title={L("Ciclo menstrual", "Menstrual cycle")} onBack={() => back("profile")}>
         <div className="rv-w-start" style={{marginTop: 4}}>
           <div className="rv-w-start-eyebrow">{L("CALENDÁRIO DO CICLO", "CYCLE CALENDAR")}</div>
           <div className="rv-w-start-title">{L("Acompanhar o ciclo", "Track your cycle")}</div>
@@ -1875,7 +1875,7 @@ function CicloScreen() {
   const toggleSint = (id: string) => setSint((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   return (
-    <SubScreen title={L("Ciclo menstrual", "Menstrual cycle")} onBack={() => go("profile")}>
+    <SubScreen title={L("Ciclo menstrual", "Menstrual cycle")} onBack={() => back("profile")}>
       <div className="rv-cyc-hero">
         <Ring pct={dia ? Math.min(1, dia / (r.media ?? 28)) : 0} size={112} stroke={9} c1="#ffb3c8" c2="#e0457b">
           {dia ? <span className="rv-cyc-day"><small>{L("Dia", "Day")}</small>{dia}</span> : <span className="rv-ring-num rv-ring-none">—</span>}
@@ -2045,7 +2045,7 @@ function LevarButton({ marker }: { marker: BioMarker }) {
 }
 
 function LevarConsultaScreen() {
-  const { go, showToast } = useNav();
+  const { go, showToast, back } = useNav();
   const { L, lang } = useLang();
   const { firstName } = useAccount();
   const markers = useMarkers();
@@ -2096,7 +2096,7 @@ function LevarConsultaScreen() {
   };
 
   return (
-    <SubScreen title={L("Para levar à consulta", "To bring to my appointment")} onBack={() => go("data")}>
+    <SubScreen title={L("Para levar à consulta", "To bring to my appointment")} onBack={() => back("data")}>
       {rows.length === 0 ? (
         <div className="rv-empty-card">
           <div className="rv-empty-title">{L("Ainda não escolheu nada", "You haven't picked anything yet")}</div>
@@ -2162,7 +2162,7 @@ function pointSource(p: MarkerPoint, L: (pt: string, en: string) => string): str
 }
 
 function MarkerDetail({ marker }: { marker?: BioMarker }) {
-  const { go } = useNav();
+  const { back } = useNav();
   const { t, L, lang } = useLang();
   const m: BioMarker = marker ?? BIOMARKERS[0];
   // Nas hormonas que variam com o ciclo, o dia do ciclo da colheita (se a pessoa acompanha o ciclo).
@@ -2195,7 +2195,7 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("data")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("data")}>{Icon.back}</button>
         <div className="rv-header-title">{m.name}</div>
         <div style={{width: 36}} />
       </header>
@@ -2452,7 +2452,7 @@ function SymptomTrendCard({ entries }: { entries: SymptomEntry[] }) {
 }
 
 function SintomasScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L, lang } = useLang();
   const appToday = useAppToday();
   // O que a pessoa regista fica no telemóvel. Na demonstração junta-se o
@@ -2515,7 +2515,7 @@ function SintomasScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("data")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("data")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Sintomas", "Symptoms")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -2819,7 +2819,7 @@ const MONTHS_LONG_PT = ["janeiro","fevereiro","março","abril","maio","junho","j
 const MONTHS_LONG_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
 function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "calendario" }) {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L, lang } = useLang();
   const appToday = useAppToday();
   const [q, setQ] = useState("");
@@ -2928,7 +2928,7 @@ function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "ca
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Registos","Records")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -3159,7 +3159,7 @@ function DocPages({ docId, lab }: { docId: string; lab: string }) {
 }
 
 function DocumentoScreen({ docId }: { docId?: string }) {
-  const { go, showToast } = useNav();
+  const { go, showToast, back } = useNav();
   const { L, lang } = useLang();
   const uploads = useUploads();
   const [selected, setSelected] = useState<number | null>(null);
@@ -3210,7 +3210,7 @@ function DocumentoScreen({ docId }: { docId?: string }) {
       <div className="rv-screen">
         <StatusBar />
         <header className="rv-header">
-          <button className="rv-header-btn" onClick={() => go("registos")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+          <button className="rv-header-btn" onClick={() => back("registos")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
           <div className="rv-header-title">{L("Documento","Document")}</div>
           <div style={{width: 36}}/>
         </header>
@@ -3225,7 +3225,7 @@ function DocumentoScreen({ docId }: { docId?: string }) {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("registos")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("registos")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
         <div className="rv-header-title">{doc.title}</div>
         <div style={{width: 36}}/>
       </header>
@@ -3340,7 +3340,7 @@ type UploadStep = "pick" | "reading" | "review" | "saved" | "error";
 type UploadErr = "notext" | "novalues" | "failed";
 
 function ShareUploadScreen() {
-  const { go, showToast } = useNav();
+  const { go, showToast, back } = useNav();
   const { L, lang } = useLang();
   const copia = useCopiaAnalises();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -3477,7 +3477,7 @@ function ShareUploadScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Carregar análise","Upload lab result")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -3858,7 +3858,7 @@ function MensagensScreen() {
 }
 
 function ChatReal() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L } = useLang();
   const [conversas, setConversas] = useState<Conversa[] | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -3881,7 +3881,7 @@ function ChatReal() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Mensagens", "Messages")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -4066,7 +4066,7 @@ function ConversaReal({ c, onBack }: { c: Conversa; onBack: () => void }) {
 }
 
 function MensagensDemo() {
-  const { go, showToast } = useNav();
+  const { go, showToast, back } = useNav();
   const { L } = useLang();
   const [input, setInput] = useState("");
   const [sent, setSent] = useState<{ text: string; time: string }[]>([]);
@@ -4078,7 +4078,7 @@ function MensagensDemo() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header rv-msg-header">
-        <button className="rv-header-btn" onClick={() => go("home")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("home")}>{Icon.back}</button>
         <div className="rv-msg-header-meta">
           <div className="rv-msg-header-avatar">SC</div>
           <div>
@@ -4354,7 +4354,7 @@ const CalIcon = (
 );
 
 function CalendarioScreen() {
-  const { go } = useNav();
+  const { back } = useNav();
   const { L, lang } = useLang();
   const reminders = useReminders();
   const today = useAppToday();
@@ -4387,7 +4387,7 @@ function CalendarioScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("consultas")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("consultas")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Calendário", "Calendar")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -4664,7 +4664,7 @@ function useAssistantFacts(): AsstFacts {
 }
 
 function AssistenteScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L, lang } = useLang();
   const facts = useAssistantFacts();
   const [messages, setMessages] = useState<AsstMsg[]>([]);
@@ -4697,7 +4697,7 @@ function AssistenteScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header rv-msg-header">
-        <button className="rv-header-btn" onClick={() => go("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-msg-header-meta">
           <div className="rv-msg-header-avatar" aria-hidden="true">{Icon.sparkle}</div>
           <div>
@@ -4750,7 +4750,7 @@ function AssistenteScreen() {
 
 // ─── Diário ──────────────────────────────────────────
 function DiarioScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L, lang } = useLang();
   const appToday = useAppToday();
   const [mood, setMood] = useState(3);
@@ -4787,7 +4787,7 @@ function DiarioScreen() {
       <div className="rv-screen">
         <StatusBar />
         <header className="rv-header">
-          <button className="rv-header-btn" onClick={() => go("home")}>{Icon.back}</button>
+          <button className="rv-header-btn" onClick={() => back("home")}>{Icon.back}</button>
           <div className="rv-header-title">{L("Diário", "Diary")}</div>
           <div style={{width: 36}}/>
         </header>
@@ -4814,7 +4814,7 @@ function DiarioScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("home")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("home")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Diário", "Diary")}</div>
         <button className="rv-header-btn" onClick={() => go("consultas")} aria-label={L("Consultas", "Appointments")}>{Icon.cal}</button>
       </header>
@@ -5377,7 +5377,7 @@ function useConsultasData() {
 }
 
 function ConsultasScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L } = useLang();
   const { mode } = useAccount();
   const { consultas, pedidos, clinicas, status, reload, retry } = useConsultasData();
@@ -5394,7 +5394,7 @@ function ConsultasScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Consultas", "Appointments")}</div>
         <button className="rv-header-btn" onClick={() => go("calendario")} aria-label={L("Abrir calendário", "Open calendar")}>{CalIcon}</button>
       </header>
@@ -5586,14 +5586,14 @@ function PagamentoPendente({ p }: { p: PagamentoApp }) {
 }
 
 function PagamentosScreen() {
-  const { go } = useNav();
+  const { back } = useNav();
   const { L, lang } = useLang();
   const { mode } = useAccount();
   const { list, status, retry } = usePagamentos();
   const [tab, setTab] = useState<"porPagar" | "historico">("porPagar");
   const { porPagar, historico } = list ? splitPagamentos(list) : { porPagar: [], historico: [] };
   return (
-    <SubScreen title={L("Pagamentos", "Payments")} onBack={() => go("profile")}>
+    <SubScreen title={L("Pagamentos", "Payments")} onBack={() => back("profile")}>
       <div className="rv-rec-views" role="tablist" aria-label={L("Pagamentos", "Payments")} style={{margin: "4px 20px 14px"}}>
         {([["porPagar", L("Por pagar", "To pay"), porPagar.length], ["historico", L("Histórico", "History"), 0]] as const).map(([k, label, n]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className="rv-rec-view" data-active={tab === k || undefined} onClick={() => setTab(k)}>
@@ -5756,7 +5756,7 @@ function useDownloadClinicDoc() {
 }
 
 function ExamesScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L, lang } = useLang();
   const { mode } = useAccount();
   const { data, status, retry } = useMinhaClinica();
@@ -5773,7 +5773,7 @@ function ExamesScreen() {
   };
 
   return (
-    <SubScreen title={L("Exames pedidos", "Requested tests")} onBack={() => go("consultas")}>
+    <SubScreen title={L("Exames pedidos", "Requested tests")} onBack={() => back("consultas")}>
       {status !== "ready" && <ClinicState status={status} retry={retry} what={L("os seus exames", "your tests")} />}
       {status === "ready" && data && !data.ligado && <NotLinkedNote />}
       {status === "ready" && data?.ligado && (
@@ -5839,7 +5839,7 @@ function ExamesScreen() {
 }
 
 function DocumentosClinicaScreen() {
-  const { go } = useNav();
+  const { back } = useNav();
   const { L, lang } = useLang();
   const { mode } = useAccount();
   const { data, status, retry } = useMinhaClinica();
@@ -5852,7 +5852,7 @@ function DocumentosClinicaScreen() {
   };
 
   return (
-    <SubScreen title={L("Documentos", "Documents")} onBack={() => go("consultas")}>
+    <SubScreen title={L("Documentos", "Documents")} onBack={() => back("consultas")}>
       {status !== "ready" && <ClinicState status={status} retry={retry} what={L("os seus documentos", "your documents")} />}
       {status === "ready" && data && !data.ligado && <NotLinkedNote />}
       {status === "ready" && data?.ligado && (
@@ -5892,7 +5892,7 @@ function DocumentosClinicaScreen() {
 }
 
 function MeusDadosScreen() {
-  const { go, showToast } = useNav();
+  const { go, showToast, back } = useNav();
   const { L } = useLang();
   const { mode } = useAccount();
   const { data, status, retry, setData } = useMinhaClinica();
@@ -5942,7 +5942,7 @@ function MeusDadosScreen() {
   };
 
   return (
-    <SubScreen title={L("Os meus dados", "My details")} onBack={() => go("profile")}>
+    <SubScreen title={L("Os meus dados", "My details")} onBack={() => back("profile")}>
       {status !== "ready" && <ClinicState status={status} retry={retry} what={L("os seus dados", "your details")} />}
       {status === "ready" && data && !data.ligado && <NotLinkedNote />}
       {status === "ready" && data?.ligado && form && (
@@ -5969,13 +5969,13 @@ function MeusDadosScreen() {
 
 // ─── Consultation Summary ────────────────────────────
 function ConsultationSummary() {
-  const { go, showToast } = useNav();
+  const { go, showToast, back } = useNav();
   const { L } = useLang();
   return (
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("alerts")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("alerts")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Consulta · 22 abr", "Appointment · 22 Apr")}</div>
         <button className="rv-header-btn" onClick={() => shareNative({ title: L("Consulta · 22 abr", "Appointment · 22 Apr"), text: L("Resumo da consulta de 22 abr (Vivara)", "Summary of 22 Apr appointment (Vivara)"), toast: showToast })} aria-label={L("Partilhar", "Share")}>{Icon.share}</button>
       </header>
@@ -6036,7 +6036,7 @@ function ConsultationSummary() {
 
 // ─── Schedule Analysis ───────────────────────────────
 function ScheduleAnalysis() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L } = useLang();
   const [step, setStep] = useState<"pick" | "done">("pick");
   const [lab, setLab] = useState("synlab");
@@ -6045,7 +6045,7 @@ function ScheduleAnalysis() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("alerts")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("alerts")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Marcar reanálise", "Book re-test")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -6389,7 +6389,7 @@ function CopiaContaToggle() {
 }
 
 function AnalisesGuardadasScreen() {
-  const { go, showToast } = useNav();
+  const { showToast, back } = useNav();
   const { L, lang } = useLang();
   const [uploads, setUploads] = useState<StoredUpload[]>([]);
   const [status, setStatus] = useState<{ persisted: boolean; supported: boolean; usedBytes: number; quotaMb: number } | null>(null);
@@ -6438,7 +6438,7 @@ function AnalisesGuardadasScreen() {
   const totalValues = uploads.reduce((n, u) => n + u.values.length, 0);
 
   return (
-    <SubScreen title={L("Análises carregadas","Uploaded labs")} onBack={() => go("profile")}>
+    <SubScreen title={L("Análises carregadas","Uploaded labs")} onBack={() => back("profile")}>
       <CopiaContaToggle />
       {status && (
         <div className="rv-store-card" data-ok={status.persisted || undefined}>
@@ -6572,12 +6572,12 @@ const SUPPLEMENTS: Supplement[] = [
 ];
 
 function NutricaoScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L } = useLang();
   // Os suplementos desta lista são de demonstração; numa conta real só fica a orientação.
   const supps = useAccount().mode === "real" ? [] : SUPPLEMENTS;
   return (
-    <SubScreen title={supps.length ? L("Nutrição & Suplementos", "Nutrition & Supplements") : L("Nutrição", "Nutrition")} onBack={() => go("profile")}>
+    <SubScreen title={supps.length ? L("Nutrição & Suplementos", "Nutrition & Supplements") : L("Nutrição", "Nutrition")} onBack={() => back("profile")}>
       <button type="button" className="rv-nutri-cta" onClick={() => go("orientacao")}>
         <span className="rv-nutri-cta-icon" aria-hidden="true">{Icon.sparkle}</span>
         <span className="rv-nutri-cta-text">
@@ -6892,7 +6892,7 @@ function formatRelative(ts: number | null): string {
 
 function DispositivosScreen() {
   const isRealAcc = useAccount().mode === "real";
-  const { go, showToast } = useNav();
+  const { showToast, back } = useNav();
   const { L } = useLang();
   const { devices, setDevices } = useDevices();
   const { status: whoopStatusNow } = useWhoopStatus();
@@ -6983,7 +6983,7 @@ function DispositivosScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("profile")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("profile")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Dispositivos","Devices")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -7167,7 +7167,7 @@ function runQuery(raw: string, markers: BioMarker[] = BIOMARKERS): QueryResult {
 }
 
 function PesquisaScreen() {
-  const { go } = useNav();
+  const { go, back } = useNav();
   const { L, lang } = useLang();
   const [q, setQ] = useState("");
   const isReal = useAccount().mode === "real";
@@ -7186,7 +7186,7 @@ function PesquisaScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => go("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Pesquisar nos seus dados","Search your data")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -7399,7 +7399,7 @@ function NotificacoesScreen() {
 
 // ─── Privacidade ─────────────────────────────────────
 function PrivacidadeScreen() {
-  const { go, showToast, logout } = useNav();
+  const { go, showToast, logout, back } = useNav();
   const { L, lang } = useLang();
   const { mode, status, refresh } = useAccount();
   const record = useRecordConsent();
@@ -7445,7 +7445,7 @@ function PrivacidadeScreen() {
   };
 
   return (
-    <SubScreen title={L("Privacidade e dados","Privacy & data")} onBack={() => go("profile")}>
+    <SubScreen title={L("Privacidade e dados","Privacy & data")} onBack={() => back("profile")}>
       <div className="rv-sub-section-head">{L("Consentimentos","Consents")}</div>
       <div className="rv-list">
         <div className="rv-list-row">
@@ -7529,7 +7529,7 @@ function PrivacidadeScreen() {
 
 // ─── Equipa clínica ──────────────────────────────────
 function EquipaScreen() {
-  const { go, showToast } = useNav();
+  const { showToast, back } = useNav();
   const { L } = useLang();
   const team = [
     { initials: "MR", name: L("Médica responsável","Responsible doctor"), role: L("Medicina Interna","Internal Medicine"), access: L("Total","Full") },
@@ -7537,7 +7537,7 @@ function EquipaScreen() {
     { initials: "RM", name: "Rui Marques", role: L("Fisiologista do exercício","Exercise physiologist"), access: L("Sono + actividade","Sleep + activity") },
   ];
   return (
-    <SubScreen title={L("Equipa clínica","Clinical team")} onBack={() => go("profile")}>
+    <SubScreen title={L("Equipa clínica","Clinical team")} onBack={() => back("profile")}>
       <div className="rv-team-list">
         {team.map((t, i) => (
           <div key={i} className="rv-team-row">
@@ -7560,7 +7560,7 @@ function EquipaScreen() {
 
 // ─── Laboratórios ────────────────────────────────────
 function LaboratoriosScreen() {
-  const { go, showToast } = useNav();
+  const { showToast, back } = useNav();
   const { L } = useLang();
   const labs = [
     { name: "Synlab", status: "Ligado", sub: L("12 análises · última a 22 abr 2026","12 labs · last on 22 Apr 2026"), connected: true },
@@ -7569,7 +7569,7 @@ function LaboratoriosScreen() {
     { name: "CUF Diagnóstico", status: "Não ligado", sub: L("Importação por PDF disponível","PDF import available"), connected: false },
   ];
   return (
-    <SubScreen title={L("Laboratórios","Laboratories")} onBack={() => go("profile")}>
+    <SubScreen title={L("Laboratórios","Laboratories")} onBack={() => back("profile")}>
       <div className="rv-device-list">
         {labs.map((l, i) => (
           <div key={i} className="rv-device-row" data-connected={l.connected}>
@@ -7592,7 +7592,7 @@ function LaboratoriosScreen() {
 
 // ─── Farmácia ────────────────────────────────────────
 function FarmaciaScreen() {
-  const { go, showToast } = useNav();
+  const { showToast, back } = useNav();
   const { L } = useLang();
   const meds = [
     { name: "Metformina 500 mg", dose: L("1× pequeno-almoço","1× breakfast"), remaining: L("18 dias","18 days"), auto: true },
@@ -7601,7 +7601,7 @@ function FarmaciaScreen() {
     { name: L("Vitamina D 4000 UI","Vitamin D 4000 IU"), dose: L("1× pequeno-almoço","1× breakfast"), remaining: L("48 dias","48 days"), auto: true },
   ];
   return (
-    <SubScreen title={L("Farmácia","Pharmacy")} onBack={() => go("profile")}>
+    <SubScreen title={L("Farmácia","Pharmacy")} onBack={() => back("profile")}>
       <div className="rv-info-note" style={{margin: "0 20px 12px"}}>
         <strong>Farmácia das Avenidas</strong>
         <span>{L("Entrega ao domicílio · renovação automática quando restam 7 dias.","Home delivery · automatic renewal when 7 days remain.")}</span>
@@ -7629,7 +7629,7 @@ function FarmaciaScreen() {
 
 // ─── Exportar ────────────────────────────────────────
 function ExportarScreen() {
-  const { go, showToast } = useNav();
+  const { showToast, back } = useNav();
   const { L } = useLang();
   const { mode } = useAccount();
   const getServer = useServerFn(exportServerData);
@@ -7646,7 +7646,7 @@ function ExportarScreen() {
     }
   };
   return (
-    <SubScreen title={L("Exportar dados","Export data")} onBack={() => go("privacidade")}>
+    <SubScreen title={L("Exportar dados","Export data")} onBack={() => back("privacidade")}>
       <div style={{padding: "0 20px", color: "var(--fg-60)", fontSize: 13, lineHeight: 1.5, marginBottom: 16}}>
         {L("Transfere um ficheiro JSON (formato aberto) com tudo o que a app guarda: valores das análises, lembretes, condições, diário, preferências e o registo dos seus consentimentos. Os documentos originais abrem-se um a um a partir de cada análise.",
            "Downloads a JSON file (open format) with everything the app stores: lab values, reminders, conditions, diary, preferences and your consent record. Original documents open one by one from each result.")}
@@ -8202,7 +8202,7 @@ function ReferralQR({ link }: { link: string }) {
 const DEMO_CODE = "VIV-K7M2-9QXA";
 
 function RecomendarMedicoScreen() {
-  const { go, showToast } = useNav();
+  const { showToast, back } = useNav();
   const { L, lang } = useLang();
   const { mode } = useAccount();
   const [code, setCode] = useState<string | null>(null);
@@ -8238,7 +8238,7 @@ function RecomendarMedicoScreen() {
   };
 
   return (
-    <SubScreen title={L("Recomendar o meu médico", "Recommend my doctor")} onBack={() => go("profile")}>
+    <SubScreen title={L("Recomendar o meu médico", "Recommend my doctor")} onBack={() => back("profile")}>
       {status === "loading" && <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A carregar…", "Loading…")}</span></div>}
       {status === "error" && (
         <div className="rv-ref-state" role="alert">
@@ -8434,11 +8434,11 @@ function PlanosScreen({ estado, onChange, onLogout, onBack }: {
 
 /** Mudar de plano / voltar a subscrever a partir do Perfil. */
 function PlanosRoute() {
-  const { go, showToast } = useNav();
+  const { go, showToast, back } = useNav();
   const { L } = useLang();
   const { sub, setSub } = useAccount();
-  if (!sub || !setSub) return <SubScreen title={L("Subscrição","Subscription")} onBack={() => go("subscricao")}><div className="rv-src-note" style={{margin: "0 20px"}}>{L("Indisponível.","Unavailable.")}</div></SubScreen>;
-  return <PlanosScreen estado={sub} onBack={() => go("subscricao")} onChange={(e) => { setSub(e); showToast(L("Subscrição ativa","Subscription active")); go("subscricao"); }}/>;
+  if (!sub || !setSub) return <SubScreen title={L("Subscrição","Subscription")} onBack={() => back("subscricao")}><div className="rv-src-note" style={{margin: "0 20px"}}>{L("Indisponível.","Unavailable.")}</div></SubScreen>;
+  return <PlanosScreen estado={sub} onBack={() => back("subscricao")} onChange={(e) => { setSub(e); showToast(L("Subscrição ativa","Subscription active")); go("subscricao"); }}/>;
 }
 
 function SubscricaoPlanoCard() {
@@ -8529,7 +8529,7 @@ function HomeSubAviso() {
 }
 
 function SubscricaoScreen() {
-  const { go } = useNav();
+  const { back } = useNav();
   const { L, lang } = useLang();
   const { mode } = useAccount();
   const getMonths = useServerFn(getMyFreeMonths);
@@ -8556,7 +8556,7 @@ function SubscricaoScreen() {
   const day = (iso: string) => fmtDay(iso.slice(0, 10), lang, true);
 
   return (
-    <SubScreen title={L("Subscrição", "Subscription")} onBack={() => go("profile")}>
+    <SubScreen title={L("Subscrição", "Subscription")} onBack={() => back("profile")}>
       {mode === "real" && <SubscricaoPlanoCard />}
       <div className="rv-sub-section-head" style={{marginTop: 4}}>{L("Meses grátis", "Free months")}</div>
       {status === "loading" && <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A carregar…", "Loading…")}</span></div>}
@@ -8756,7 +8756,7 @@ function NutriGuidance({ v, onShowOriginal }: { v: OrientacaoView; onShowOrigina
 }
 
 function OrientacaoNutricionalScreen() {
-  const { go, showToast } = useNav();
+  const { go, showToast, back } = useNav();
   const { L, lang } = useLang();
   const { mode, status: account, refresh } = useAccount();
   const record = useRecordConsent();
@@ -8893,7 +8893,7 @@ function OrientacaoNutricionalScreen() {
   );
 
   return (
-    <SubScreen title={L("Orientação nutricional", "Dietary guidance")} onBack={() => go("nutricao")}>
+    <SubScreen title={L("Orientação nutricional", "Dietary guidance")} onBack={() => back("nutricao")}>
       {!state && !loadErr && <div className="rv-ref-state" role="status"><div className="rv-modal-spinner" aria-hidden="true"/><span>{L("A carregar…", "Loading…")}</span></div>}
       {loadErr && <div className="rv-ref-state" role="alert">{L("Não foi possível carregar a sua orientação.", "We couldn't load your guidance.")}</div>}
 
@@ -9493,6 +9493,14 @@ function BloqueioScreen() {
   );
 }
 
+const TAB_ROOTS = new Set(["home", "data", "messages", "profile"]);
+function routeKey(r: NavRoute): string {
+  if (typeof r === "string") return r;
+  if (r.route === "marker") return `marker:${r.marker.name}`;
+  if (r.route === "documento") return `documento:${r.docId}`;
+  return `${r.route}:${r.view}`;
+}
+
 function AppV2Page() {
   useServiceWorker();
   // Por omissão abre em escuro; a pessoa muda no Início (sol/lua) ou no Perfil.
@@ -9520,7 +9528,14 @@ function AppV2Page() {
   const routeRef = useRef<NavRoute>("home");
   const setRoute = useCallback((r: NavRoute) => {
     const atual = routeRef.current;
-    if (r !== atual) historico.current = [...historico.current.slice(-29), atual];
+    const k = routeKey(r);
+    if (TAB_ROOTS.has(k)) historico.current = [];
+    else if (k !== routeKey(atual)) {
+      // Ir para o ecrã de onde se veio (p. ex. depois de guardar) conta como voltar.
+      const h = historico.current;
+      if (h.length && routeKey(h[h.length - 1]) === k) h.pop();
+      else historico.current = [...h.slice(-29), atual];
+    }
     routeRef.current = r;
     setRouteS(r);
   }, []);
