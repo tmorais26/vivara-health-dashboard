@@ -964,14 +964,14 @@ function HomeAtalhos() {
   const diretos: It[] = [
     { key: "upload", to: "upload", label: L("Carregar análise", "Upload result"), icon: Icon.plus },
     { key: "consultas", to: "consultas", label: L("Consultas", "Appointments"), icon: CalIcon },
-    { key: "pagamentos", to: "pagamentos", label: L("Pagamentos", "Payments"), icon: card },
+    { key: "diary", to: "diary", label: L("Diário", "Diary"), icon: Icon.smile },
   ];
   const todos: It[] = [
     { key: "exames", to: "exames", label: L("Exames", "Tests"), icon: Icon.flask },
     { key: "documentos", to: "documentos", label: L("Documentos", "Documents"), icon: Icon.doc },
     { key: "devices", to: "devices", label: L("Dispositivos", "Devices"), icon: Icon.watch },
     { key: "ciclo", to: "ciclo", label: L("Ciclo", "Cycle"), icon: Icon.moon, show: cicloOn },
-    { key: "diary", to: "diary", label: L("Diário", "Diary"), icon: Icon.smile },
+    { key: "pagamentos", to: "pagamentos", label: L("Pagamentos", "Payments"), icon: card },
     { key: "sintomas", to: "sintomas", label: L("Sintomas", "Symptoms"), icon: Icon.pulse },
     { key: "condicoes", to: "condicoes", label: L("Condições", "Conditions"), icon: Icon.heart },
     { key: "nutricao", to: "nutricao", label: L("Nutrição", "Nutrition"), icon: Icon.pill },
