@@ -9071,6 +9071,11 @@ function AppV2Page() {
   }, []);
   const setTema = useCallback((t: Tema) => { setTemaS(t); try { localStorage.setItem("rv-tema", t); } catch { /* privado */ } }, []);
   const themeAttr = tema === "claro" ? "light" : tema === "escuro" ? "dark" : sysDark ? "dark" : "light";
+  // Só em desenvolvimento: deixa os testes automáticos abrir qualquer ecrã.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __rvGo?: (r: NavRoute) => void }).__rvGo = (r) => setRoute(r);
+  });
   const [route, setRoute] = useState<NavRoute>("home");
   // "none": ainda não entrou; "demo": conta de demonstração; "real": Supabase.
   const [mode, setMode] = useState<"none" | AccountMode>("none");
