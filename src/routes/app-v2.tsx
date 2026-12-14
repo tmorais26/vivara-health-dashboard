@@ -239,7 +239,7 @@ function useCountUp(target: number, duration = 900, decimals = 0) {
 }
 
 // ─── Info drawer ─────────────────────────────────────
-function InfoDrawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function InfoDrawer({ title, onClose, children, closeLabel = "Percebi" }: { title: string; onClose: () => void; children: ReactNode; closeLabel?: string }) {
   useEffect(() => {
     document.body.classList.add("rv-no-fab");
     return () => document.body.classList.remove("rv-no-fab");
@@ -251,7 +251,7 @@ function InfoDrawer({ title, onClose, children }: { title: string; onClose: () =
         <div className="rv-drawer-handle"/>
         <div className="rv-drawer-title">{title}</div>
         <div className="rv-drawer-body">{children}</div>
-        <button type="button" className="rv-drawer-close" onClick={onClose}>Percebi</button>
+        <button type="button" className="rv-drawer-close" onClick={onClose}>{closeLabel}</button>
       </div>
     </div>
   );
@@ -951,36 +951,54 @@ function HomeCicloSugestao() {
   );
 }
 
-/** Atalhos para o que antes só se encontrava no Perfil. */
+/** Botões rápidos (como numa app de banco): três diretos e «Mais» com o resto. */
 function HomeAtalhos() {
   const { go } = useNav();
   const { L } = useLang();
   const [cicloOn, setCicloOnS] = useState(false);
+  const [mais, setMais] = useState(false);
   useStoreReload(() => setCicloOnS(loadCicloOn()));
   const card = <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M2 7.5 H16" stroke="currentColor" strokeWidth="1.5"/></svg>;
-  const items: { id: NavRoute; label: string; icon: ReactNode; show?: boolean }[] = [
-    { id: "consultas", label: L("Consultas", "Appointments"), icon: CalIcon },
-    { id: "exames", label: L("Exames", "Tests"), icon: Icon.flask },
-    { id: "documentos", label: L("Documentos", "Documents"), icon: Icon.doc },
-    { id: "pagamentos", label: L("Pagamentos", "Payments"), icon: card },
-    { id: "devices", label: L("Dispositivos", "Devices"), icon: Icon.watch },
-    { id: "ciclo", label: L("Ciclo", "Cycle"), icon: Icon.moon, show: cicloOn },
-    { id: "condicoes", label: L("Condições", "Conditions"), icon: Icon.pulse },
-    { id: "nutricao", label: L("Nutrição", "Nutrition"), icon: Icon.pill },
-    { id: { route: "registos", view: "calendario" }, label: L("Calendário", "Calendar"), icon: Icon.cal },
+  const dots = <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.8" fill="currentColor"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/><circle cx="15.5" cy="10" r="1.8" fill="currentColor"/></svg>;
+  type It = { key: string; to: NavRoute; label: string; icon: ReactNode; show?: boolean };
+  const diretos: It[] = [
+    { key: "upload", to: "upload", label: L("Carregar análise", "Upload result"), icon: Icon.plus },
+    { key: "consultas", to: "consultas", label: L("Consultas", "Appointments"), icon: CalIcon },
+    { key: "pagamentos", to: "pagamentos", label: L("Pagamentos", "Payments"), icon: card },
   ];
-  const shown = items.filter((i) => i.show !== false).slice(0, 8);
+  const todos: It[] = [
+    { key: "exames", to: "exames", label: L("Exames", "Tests"), icon: Icon.flask },
+    { key: "documentos", to: "documentos", label: L("Documentos", "Documents"), icon: Icon.doc },
+    { key: "devices", to: "devices", label: L("Dispositivos", "Devices"), icon: Icon.watch },
+    { key: "ciclo", to: "ciclo", label: L("Ciclo", "Cycle"), icon: Icon.moon, show: cicloOn },
+    { key: "diary", to: "diary", label: L("Diário", "Diary"), icon: Icon.smile },
+    { key: "sintomas", to: "sintomas", label: L("Sintomas", "Symptoms"), icon: Icon.pulse },
+    { key: "condicoes", to: "condicoes", label: L("Condições", "Conditions"), icon: Icon.heart },
+    { key: "nutricao", to: "nutricao", label: L("Nutrição", "Nutrition"), icon: Icon.pill },
+    { key: "calendario", to: { route: "registos", view: "calendario" }, label: L("Calendário", "Calendar"), icon: Icon.cal },
+    { key: "levar", to: "levar", label: L("Levar à consulta", "For my appointment"), icon: Icon.share },
+    { key: "guardadas", to: "guardadas", label: L("Os meus ficheiros", "My files"), icon: Icon.upload },
+  ];
+  const resto = todos.filter((i) => i.show !== false);
+  const Btn = ({ it, onClick }: { it: { label: string; icon: ReactNode }; onClick: () => void }) => (
+    <button type="button" className="rv-w-shortcut" onClick={onClick}>
+      <span className="rv-w-shortcut-ico">{it.icon}</span>
+      <span className="rv-w-shortcut-label">{it.label}</span>
+    </button>
+  );
   return (
     <>
-      <div className="rv-w-section">{L("Atalhos", "Shortcuts")}</div>
       <div className="rv-w-shortcuts">
-        {shown.map((i) => (
-          <button key={typeof i.id === "string" ? i.id : i.id.route} type="button" className="rv-w-shortcut" onClick={() => go(i.id)}>
-            <span className="rv-w-shortcut-ico">{i.icon}</span>
-            <span className="rv-w-shortcut-label">{i.label}</span>
-          </button>
-        ))}
+        {diretos.map((i) => <Btn key={i.key} it={i} onClick={() => go(i.to)}/>)}
+        <Btn it={{ label: L("Mais", "More"), icon: dots }} onClick={() => setMais(true)}/>
       </div>
+      {mais && (
+        <InfoDrawer title={L("Tudo na Vivara", "Everything in Vivara")} onClose={() => setMais(false)} closeLabel={L("Fechar", "Close")}>
+          <div className="rv-w-shortcuts rv-w-shortcuts-all">
+            {resto.map((i) => <Btn key={i.key} it={i} onClick={() => { setMais(false); go(i.to); }}/>)}
+          </div>
+        </InfoDrawer>
+      )}
     </>
   );
 }
@@ -1098,10 +1116,10 @@ function HomeScreenV2() {
       <div className="rv-body">
         <div className="rv-w-hello">{t("home.hi")}, {firstName}</div>
         <VitalRings whoop={whoop} />
+        <HomeAtalhos />
         <HomeStart />
         <HomeMonitors whoop={whoop} />
         <HomeCicloSugestao />
-        <HomeAtalhos />
 
         <div className="rv-w-section">{L("O meu dia", "My day")}</div>
         <HomeAsk />
@@ -1128,28 +1146,6 @@ function HomeScreenV2() {
         {!isReal && <ScoreLongevidadeCard />}
         <WhoopHomeCard status={whoop} />
 
-        <div className="rv-actions">
-          <button className="rv-action" data-accent="lime" onClick={() => go("upload")}>
-            <span className="rv-action-icon">{Icon.upload}</span>
-            <span>{t("action.upload")}</span>
-          </button>
-          <button className="rv-action" data-accent="blue" onClick={() => go("data")}>
-            <span className="rv-action-icon">{Icon.bars}</span>
-            <span>{t("action.analyses")}</span>
-          </button>
-          {/* O resumo de consulta ainda é de demonstração; na conta real o atalho abre as consultas. */}
-          {isReal ? (
-            <button className="rv-action" data-accent="violet" onClick={() => go("consultas")}>
-              <span className="rv-action-icon">{CalIcon}</span>
-              <span>{L("Consultas","Appointments")}</span>
-            </button>
-          ) : (
-            <button className="rv-action" data-accent="violet" onClick={() => go("summary")}>
-              <span className="rv-action-icon">{Icon.doc}</span>
-              <span>{t("action.summary")}</span>
-            </button>
-          )}
-        </div>
 
         {!isReal && <section className="rv-section">
           <div className="rv-section-head">
