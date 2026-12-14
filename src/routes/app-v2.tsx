@@ -3875,7 +3875,7 @@ function ChatReal() {
     return () => { alive = false; };
   }, [attempt]);
 
-  if (aberta) return <ConversaReal c={aberta} onBack={conversas && conversas.length > 1 ? () => setAberta(null) : () => go("home")} />;
+  if (aberta) return <ConversaReal c={aberta} onBack={conversas && conversas.length > 1 ? () => setAberta(null) : () => back("home")} />;
   const vistos = lerVistos();
   return (
     <div className="rv-screen">
@@ -4493,7 +4493,7 @@ function CalendarioScreen() {
 // Registadas pelo próprio utente, sem precisar de diagnóstico. É um registo
 // seu: a app não as interpreta nem altera nada com base nelas.
 function CondicoesScreen() {
-  const { go } = useNav();
+  const { back } = useNav();
   const { L, lang } = useLang();
   const conds = useConditions();
   const [view, setView] = useState<"list" | "form">("list");
@@ -4532,7 +4532,7 @@ function CondicoesScreen() {
   const statusLabel = (s: ConditionStatus) => (s === "active" ? L("Ativa", "Active") : L("Resolvida", "Resolved"));
 
   return (
-    <SubScreen title={L("Condições", "Conditions")} onBack={() => (view === "form" ? setView("list") : go("profile"))}>
+    <SubScreen title={L("Condições", "Conditions")} onBack={() => (view === "form" ? setView("list") : back("profile"))}>
       {view === "list" ? (
         <>
           <p className="rv-cond-intro">
