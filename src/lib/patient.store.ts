@@ -37,6 +37,7 @@ const B_DIARY = "rv-diary-v1";
 const B_SYMPTOMS = "rv-symptoms-v1";
 const B_CICLO = "rv-ciclo-v1";
 const B_CICLO_ON = "rv-ciclo-on-v1";
+const B_CICLO_NAO = "rv-ciclo-nao-v1";
 const scoped = (base: string) => { const o = uploadsOwner(); return o ? `${base}:${o}` : base; };
 const K_REMINDERS = { toString: () => scoped(B_REMINDERS) };
 const K_CONDITIONS = { toString: () => scoped(B_CONDITIONS) };
@@ -45,6 +46,7 @@ const K_DIARY = { toString: () => scoped(B_DIARY) };
 const K_SYMPTOMS = { toString: () => scoped(B_SYMPTOMS) };
 const K_CICLO = { toString: () => scoped(B_CICLO) };
 const K_CICLO_ON = { toString: () => scoped(B_CICLO_ON) };
+const K_CICLO_NAO = { toString: () => scoped(B_CICLO_NAO) };
 
 export const PATIENT_EVENT = "rv-patient-changed";
 
@@ -198,6 +200,9 @@ export function addSymptom(s: SymptomRecord): SymptomRecord[] {
 // Fica SÓ neste telemóvel (não entra na cópia na conta nem vai para a clínica).
 export const loadCicloOn = (): boolean => read<unknown>(K_CICLO_ON, false) === true;
 export const setCicloOn = (on: boolean) => write(K_CICLO_ON, on);
+/** A pessoa disse que o ciclo não se aplica: o Início deixa de o sugerir. */
+export const loadCicloNao = (): boolean => read<unknown>(K_CICLO_NAO, false) === true;
+export const setCicloNao = (v: boolean) => write(K_CICLO_NAO, v);
 export const loadCiclo = (): DiasCiclo => parseDias(read<unknown>(K_CICLO, {}));
 export function saveCicloDia(k: string, d: DiaCiclo): DiasCiclo {
   const next = comDia(loadCiclo(), k, d);

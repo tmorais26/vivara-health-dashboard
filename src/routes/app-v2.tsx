@@ -12,7 +12,7 @@ import { CONDITION_LIST, searchConditions } from "@/lib/conditions";
 import { dayKey, dayOf, monthGrid, monthName, shiftMonth } from "@/lib/calendar";
 import {
   loadReminders, addReminder, removeReminder, loadConditions, saveCondition, removeCondition, loadRead, markRead,
-  loadDiary, addDiary, loadSymptoms, addSymptom, loadCiclo, loadCicloOn, setCicloOn, saveCicloDia, apagarCiclo,
+  loadDiary, addDiary, loadSymptoms, addSymptom, loadCiclo, loadCicloOn, setCicloOn, saveCicloDia, apagarCiclo, loadCicloNao, setCicloNao,
   type Reminder, type PatientCondition, type ConditionStatus, type DiaryEntry,
 } from "@/lib/patient.store";
 import { supabase } from "@/integrations/supabase/client";
@@ -868,8 +868,10 @@ function HomeTop() {
   );
 }
 
-function HomeMonitors() {
+function HomeMonitors({ whoop }: { whoop: WhoopStatus | null }) {
   const { go } = useNav();
+  const activeW = useActiveWearable();
+  const recovery = whoop?.connected ? whoop.metrics?.recovery ?? null : null;
   const { L, lang } = useLang();
   const markers = useMarkers();
   const uploads = useUploads();
@@ -886,7 +888,7 @@ function HomeMonitors() {
   return (
     <div className="rv-w-tiles">
       {ciclo.on && (
-        <button type="button" className="rv-w-tile rv-w-tile-wide" onClick={() => go("ciclo")}>
+        <button type="button" className="rv-w-tile" onClick={() => go("ciclo")}>
           <span className="rv-w-tile-head">{L("CICLO", "CYCLE")} {Icon.chev}</span>
           <span className="rv-w-tile-main">{diaC ? L(`Dia ${diaC} do ciclo`, `Cycle day ${diaC}`) : L("Registe o início do período", "Log when your period starts")}</span>
           {ciclo.prox && <span className="rv-w-tile-sub">{L(`Próximo período provável: ${fmtDay(ciclo.prox.inicio, lang, true)}`, `Next period likely: ${fmtDay(ciclo.prox.inicio, lang, true)}`)}</span>}
@@ -910,7 +912,76 @@ function HomeMonitors() {
           </>
         ) : <span className="rv-w-tile-sub">{L("Como se sente hoje?", "How do you feel today?")}</span>}
       </button>
+      <button type="button" className="rv-w-tile" onClick={() => go("devices")}>
+        <span className="rv-w-tile-head">{L("DISPOSITIVOS", "DEVICES")} {Icon.chev}</span>
+        {whoop?.connected ? (
+          <>
+            <span className="rv-w-tile-main">{L("Whoop ligada", "Whoop connected")}</span>
+            {recovery != null && <span className="rv-w-tile-sub">{L(`Recuperação ${Math.round(recovery)}%`, `Recovery ${Math.round(recovery)}%`)}</span>}
+          </>
+        ) : activeW ? (
+          <>
+            <span className="rv-w-tile-main">{L(`${wearableName(activeW)} ligado`, `${wearableName(activeW)} connected`)}</span>
+            <span className="rv-w-tile-sub">{L("Sono, ritmo cardíaco, atividade", "Sleep, heart rate, activity")}</span>
+          </>
+        ) : (
+          <>
+            <span className="rv-w-tile-main">{L("Ligar dispositivo", "Connect a device")}</span>
+            <span className="rv-w-tile-sub">{L("Relógio, anel ou medidor de glicose", "Watch, ring or glucose sensor")}</span>
+          </>
+        )}
+      </button>
     </div>
+  );
+}
+
+/** Pergunta discreta para quem ainda não ativou o ciclo (e não disse que não se aplica). */
+function HomeCicloSugestao() {
+  const { go } = useNav();
+  const { L } = useLang();
+  const [state, setState] = useState<{ on: boolean; nao: boolean } | null>(null);
+  useStoreReload(() => setState({ on: loadCicloOn(), nao: loadCicloNao() }));
+  if (!state || state.on || state.nao) return null;
+  return (
+    <div className="rv-w-suggest">
+      <span className="rv-w-suggest-text">{L("Acompanha o ciclo menstrual?", "Do you track a menstrual cycle?")}</span>
+      <button type="button" className="rv-w-suggest-yes" onClick={() => go("ciclo")}>{L("Ativar", "Turn on")}</button>
+      <button type="button" className="rv-w-suggest-no" onClick={() => setCicloNao(true)}>{L("Não se aplica", "Not for me")}</button>
+    </div>
+  );
+}
+
+/** Atalhos para o que antes só se encontrava no Perfil. */
+function HomeAtalhos() {
+  const { go } = useNav();
+  const { L } = useLang();
+  const [cicloOn, setCicloOnS] = useState(false);
+  useStoreReload(() => setCicloOnS(loadCicloOn()));
+  const card = <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M2 7.5 H16" stroke="currentColor" strokeWidth="1.5"/></svg>;
+  const items: { id: NavRoute; label: string; icon: ReactNode; show?: boolean }[] = [
+    { id: "consultas", label: L("Consultas", "Appointments"), icon: CalIcon },
+    { id: "exames", label: L("Exames", "Tests"), icon: Icon.flask },
+    { id: "documentos", label: L("Documentos", "Documents"), icon: Icon.doc },
+    { id: "pagamentos", label: L("Pagamentos", "Payments"), icon: card },
+    { id: "devices", label: L("Dispositivos", "Devices"), icon: Icon.watch },
+    { id: "ciclo", label: L("Ciclo", "Cycle"), icon: Icon.moon, show: cicloOn },
+    { id: "condicoes", label: L("Condições", "Conditions"), icon: Icon.pulse },
+    { id: "nutricao", label: L("Nutrição", "Nutrition"), icon: Icon.pill },
+    { id: { route: "registos", view: "calendario" }, label: L("Calendário", "Calendar"), icon: Icon.cal },
+  ];
+  const shown = items.filter((i) => i.show !== false).slice(0, 8);
+  return (
+    <>
+      <div className="rv-w-section">{L("Atalhos", "Shortcuts")}</div>
+      <div className="rv-w-shortcuts">
+        {shown.map((i) => (
+          <button key={typeof i.id === "string" ? i.id : i.id.route} type="button" className="rv-w-shortcut" onClick={() => go(i.id)}>
+            <span className="rv-w-shortcut-ico">{i.icon}</span>
+            <span className="rv-w-shortcut-label">{i.label}</span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -1028,7 +1099,9 @@ function HomeScreenV2() {
         <div className="rv-w-hello">{t("home.hi")}, {firstName}</div>
         <VitalRings whoop={whoop} />
         <HomeStart />
-        <HomeMonitors />
+        <HomeMonitors whoop={whoop} />
+        <HomeCicloSugestao />
+        <HomeAtalhos />
 
         <div className="rv-w-section">{L("O meu dia", "My day")}</div>
         <HomeAsk />

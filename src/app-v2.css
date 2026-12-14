@@ -2357,7 +2357,7 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 
 /* ── Correções de contraste (verificação automática, dez 2026) ── */
 .rv-root{--fg-30:rgba(244,241,234,0.44);}
-.rv-root[data-theme="light"]{--fg-50:#6D6860; --fg-30:#8F8A82; --watch:#8F5E12; --alert:#B4380A;}
+.rv-root[data-theme="light"]{--fg-50:#6D6860; --fg-30:#7D786F; --watch:#8F5E12; --alert:#B4380A;}
 /* Cartões que tinham texto branco fixo: no claro passam a usar a tinta. */
 .rv-root[data-theme="light"] .rv-score-card,
 .rv-root[data-theme="light"] .rv-score-card-num,
@@ -2371,3 +2371,17 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-root[data-theme="light"] .rv-score-dim-bar{background:var(--fg-10) !important;}
 .rv-root[data-theme="light"] .rv-score-card::before{opacity:.25;}
 .rv-root[data-theme="light"] .rv-info{border-color:var(--fg-30);color:var(--fg-50);}
+
+/* Início: sugestão do ciclo e atalhos */
+.rv-w-suggest{display:flex;align-items:center;gap:8px;margin:-6px 16px 18px;padding:10px 12px;border-radius:14px;border:1px dashed var(--line-strong);}
+.rv-w-suggest-text{flex:1;font-size:13px;color:var(--fg-70);}
+.rv-w-suggest-yes,.rv-w-suggest-no{appearance:none;border:0;border-radius:999px;padding:7px 12px;font:600 12px/1 inherit;cursor:pointer;}
+.rv-w-suggest-yes{background:var(--lime-fill, var(--lime));color:#1B1D1C;}
+.rv-w-suggest-no{background:none;color:var(--fg-50);}
+.rv-w-shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 16px 20px;}
+.rv-w-shortcut{appearance:none;border:0;background:none;color:var(--fg);font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;padding:4px 0;}
+.rv-w-shortcut-ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--card-bg, var(--bg-elev-2));border:1px solid var(--line);color:var(--fg);}
+.rv-w-shortcut-ico svg{width:20px;height:20px;}
+.rv-w-shortcut-label{font-size:11px;font-weight:600;color:var(--fg-70);text-align:center;line-height:1.2;}
+.rv-w-shortcut:focus-visible .rv-w-shortcut-ico{outline:2px solid var(--lime);outline-offset:2px;}
+.rv-root[data-theme="light"] .rv-w-shortcut-ico{background:#fff;box-shadow:0 1px 2px rgba(27,29,28,0.04),0 6px 16px rgba(27,29,28,0.04);}
