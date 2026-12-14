@@ -2077,12 +2077,12 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-cons-confirm > span{flex-basis:100%;font-weight:600;}
 .rv-state-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line-strong);color:var(--fg-70);}
 .rv-state-badge[data-tone="ok"]{border-color:var(--ok);color:var(--ok);}
-.rv-state-badge[data-tone="warn"]{border-color:#e0b341;color:#e0b341;}
+.rv-state-badge[data-tone="warn"]{border-color:var(--watch);color:var(--watch);}
 .rv-state-badge[data-tone="bad"]{border-color:var(--alert);color:var(--alert);}
 .rv-pedido{margin:0 20px 10px;padding:12px 14px;border-radius:var(--radius);background:var(--bg-elev-2);border:1px solid var(--line);}
 .rv-pedido-title{font-size:14px;font-weight:600;}
 .rv-pedido-sub{font-size:12px;color:var(--fg-50);margin-top:2px;}
-.rv-pedido-state{font-size:12.5px;font-weight:600;margin-top:8px;color:#e0b341;}
+.rv-pedido-state{font-size:12.5px;font-weight:600;margin-top:8px;color:var(--watch);}
 .rv-pedido[data-estado="recusada"] .rv-pedido-state{color:var(--alert);}
 .rv-slot-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 20px 10px;}
 .rv-slot-nav .rv-act-btn{min-width:44px;font-size:18px;line-height:1;}
@@ -2109,7 +2109,7 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-pay-desc{font-size:14.5px;font-weight:600;}
 .rv-pay-sub{font-size:12px;color:var(--fg-50);}
 .rv-pay-amount{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;white-space:nowrap;color:var(--lime);}
-.rv-pay-due{font-size:12.5px;color:#e0b341;font-weight:600;margin-top:8px;}
+.rv-pay-due{font-size:12.5px;color:var(--watch);font-weight:600;margin-top:8px;}
 .rv-pay-detail{margin-top:12px;padding-top:12px;border-top:1px dashed var(--fg-10);display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
 .rv-mb-row{display:flex;align-items:center;gap:10px;width:100%;}
 .rv-mb-label{font-size:12px;color:var(--fg-50);min-width:72px;}
@@ -2138,7 +2138,7 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-empty-text{font-size:13px;line-height:1.45;color:var(--fg-70);}
 
 /* ─── Subscrição (planos e checkout Easypay) ─── */
-.rv-plan-sandbox{margin:0 20px 12px;padding:6px 10px;border-radius:8px;background:rgba(224,179,65,0.12);color:#e0b341;font-size:12px;font-weight:600;text-align:center;}
+.rv-plan-sandbox{margin:0 20px 12px;padding:6px 10px;border-radius:8px;background:rgba(224,179,65,0.12);color:var(--watch);font-size:12px;font-weight:600;text-align:center;}
 .rv-plan-intro{padding:4px 20px 14px;}
 .rv-plan-intro h2{font-size:22px;font-weight:600;letter-spacing:-0.01em;margin:0 0 8px;color:var(--fg);}
 .rv-plan-intro p{font-size:14px;line-height:1.5;color:var(--fg-70);margin:0;}
@@ -2354,3 +2354,20 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-profile-avatar{background:#494338 !important;color:#fff !important;}
 .rv-w-top{grid-template-columns:84px 1fr 84px;}
 .rv-w-top-right{justify-self:end;display:flex;gap:8px;}
+
+/* ── Correções de contraste (verificação automática, dez 2026) ── */
+.rv-root{--fg-30:rgba(244,241,234,0.44);}
+.rv-root[data-theme="light"]{--fg-50:#6D6860; --fg-30:#8F8A82; --watch:#8F5E12; --alert:#B4380A;}
+/* Cartões que tinham texto branco fixo: no claro passam a usar a tinta. */
+.rv-root[data-theme="light"] .rv-score-card,
+.rv-root[data-theme="light"] .rv-score-card-num,
+.rv-root[data-theme="light"] .rv-score-dim-val{color:var(--fg) !important;}
+.rv-root[data-theme="light"] .rv-score-card-eyebrow,
+.rv-root[data-theme="light"] .rv-score-card-max,
+.rv-root[data-theme="light"] .rv-score-card-disclaim,
+.rv-root[data-theme="light"] .rv-score-dim-label{color:var(--fg-50) !important;}
+.rv-root[data-theme="light"] .rv-score-dim{background:var(--bg-elev-2) !important;}
+.rv-root[data-theme="light"] .rv-score-dim-tag{background:var(--fg-08) !important;color:var(--fg-70) !important;}
+.rv-root[data-theme="light"] .rv-score-dim-bar{background:var(--fg-10) !important;}
+.rv-root[data-theme="light"] .rv-score-card::before{opacity:.25;}
+.rv-root[data-theme="light"] .rv-info{border-color:var(--fg-30);color:var(--fg-50);}
