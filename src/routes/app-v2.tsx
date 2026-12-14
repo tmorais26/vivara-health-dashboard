@@ -6773,6 +6773,9 @@ const DEFAULT_DEVICES: DevicesMap = {
   "libre-cgm":    { connected: false, lastSync: null },
 };
 
+// Numa conta real nenhum destes está ligado: ainda não são integrações reais (só a Whoop é).
+const DEVICES_OFF = Object.fromEntries(Object.keys(DEFAULT_DEVICES).map((k) => [k, { connected: false, lastSync: null }])) as DevicesMap;
+
 function loadDevices(): DevicesMap {
   if (typeof window === "undefined") return DEFAULT_DEVICES;
   try {
@@ -6887,6 +6890,7 @@ function formatRelative(ts: number | null): string {
 }
 
 function DispositivosScreen() {
+  const isRealAcc = useAccount().mode === "real";
   const { go, showToast } = useNav();
   const { L } = useLang();
   const { devices, setDevices } = useDevices();
@@ -6987,7 +6991,7 @@ function DispositivosScreen() {
         <div className="rv-consent">
           <div className="rv-consent-title">{L("Os seus dados são seus","Your data is yours")}</div>
           <p className="rv-consent-text">
-            {L("Os dispositivos que liga partilham métricas só com a sua equipa clínica Vivara. Pode desligar qualquer um a qualquer momento. ","The devices you connect share metrics only with your Vivara clinical team. You can disconnect any of them at any time. ")}<a onClick={() => shareNative({ title: L("Privacidade Vivara","Vivara Privacy"), text: L("Como tratamos dados de dispositivos","How we handle device data"), toast: showToast })} style={{cursor:"pointer", color:"var(--accent)"}}>{L("Saber mais","Learn more")}</a>
+            {L("Os dados do dispositivo são lidos para os mostrar aqui, só a si. Não são enviados à clínica. Pode desligar a qualquer momento. ","Device data is read to show it here, only to you. It isn't sent to the clinic. You can disconnect at any time. ")}<a onClick={() => shareNative({ title: L("Privacidade Vivara","Vivara Privacy"), text: L("Como tratamos dados de dispositivos","How we handle device data"), toast: showToast })} style={{cursor:"pointer", color:"var(--accent)"}}>{L("Saber mais","Learn more")}</a>
           </p>
         </div>
 
@@ -7039,15 +7043,17 @@ function DispositivosScreen() {
                   <div className="rv-device-name">{d.name}</div>
                   <div className="rv-device-sub">{d.metrics}</div>
                 </div>
-                <button className="rv-device-btn" data-tone="primary" onClick={() => startConnect(d.id)}>{L("Ligar","Connect")}</button>
+                {isRealAcc
+                  ? <span className="rv-device-soon">{L("Em breve","Coming soon")}</span>
+                  : <button className="rv-device-btn" data-tone="primary" onClick={() => startConnect(d.id)}>{L("Ligar","Connect")}</button>}
               </div>
             </div>
           ))}
         </div>
 
-        <div style={{textAlign: "center", fontSize: 10.5, color: "var(--fg-30)", padding: "16px 0 24px"}}>
+        {!isRealAcc && <div style={{textAlign: "center", fontSize: 10.5, color: "var(--fg-50)", padding: "16px 0 24px"}}>
           {L("Não encontra o seu dispositivo? ","Can\u2019t find your device? ")}<a onClick={() => showToast(L("Pedido enviado · suporte@vivara.health","Request sent · support@vivara.health"))} style={{cursor:"pointer", color:"var(--accent)"}}>{L("Pedir suporte","Request support")}</a>
-        </div>
+        </div>}
       </div>
 
       {replacing && (
@@ -7332,6 +7338,42 @@ function ToggleRow({ label, sub, defaultOn = false }: { label: string; sub?: str
 function NotificacoesScreen() {
   const { go } = useNav();
   const { L } = useLang();
+  const { mode } = useAccount();
+  // Numa conta real, só o que existe de facto (os interruptores abaixo são da demonstração).
+  if (mode === "real") return (
+    <SubScreen title={L("Notificações","Notifications")} onBack={() => go("profile")}>
+      <div className="rv-list">
+        <div className="rv-list-row">
+          <div className="rv-list-icon">{Icon.bell}</div>
+          <div className="rv-list-text">
+            <span className="rv-list-name">{L("Avisos dentro da app","In-app notices")}</span>
+            <span className="rv-list-sub">{L("No sino do Início: consultas a confirmar, pagamentos por pagar, mensagens novas.","In the bell on Home: appointments to confirm, payments due, new messages.")}</span>
+          </div>
+        </div>
+        <div className="rv-list-row">
+          <div className="rv-list-icon">{Icon.doc}</div>
+          <div className="rv-list-text">
+            <span className="rv-list-name">{L("Emails da clínica","Emails from the clinic")}</span>
+            <span className="rv-list-sub">{L("Lembretes de consulta e pedidos de pagamento, enviados pela sua clínica.","Appointment reminders and payment requests, sent by your clinic.")}</span>
+          </div>
+        </div>
+        <div className="rv-list-row">
+          <div className="rv-list-icon">{Icon.chat}</div>
+          <div className="rv-list-text">
+            <span className="rv-list-name">{L("Notificações no telemóvel","Phone notifications")}</span>
+            <span className="rv-list-sub">{L("Ainda não existem. Por agora, abra a app para ver o que há de novo.","Not available yet. For now, open the app to see what's new.")}</span>
+          </div>
+        </div>
+      </div>
+      <a className="rv-list-row" style={{cursor: "pointer", margin: "0 20px"}} onClick={(e) => { e.preventDefault(); go("privacidade"); }}>
+        <div className="rv-list-text">
+          <span className="rv-list-name">{L("Novidades da Vivara por email","Vivara news by email")}</span>
+          <span className="rv-list-sub">{L("Liga-se e desliga-se em Privacidade.","Turned on and off in Privacy.")}</span>
+        </div>
+        <span className="rv-chev">{Icon.chev}</span>
+      </a>
+    </SubScreen>
+  );
   return (
     <SubScreen title={L("Notificações","Notifications")} onBack={() => go("profile")}>
       <div className="rv-sub-section-head">{L("Clínicas","Clinical")}</div>
@@ -9407,7 +9449,7 @@ function AppV2Page() {
       <TemaCtx.Provider value={{ tema, setTema, escuro: themeAttr === "dark" }}>
       <LangCtx.Provider value={{ lang, setLang, t, L }}>
         <NavCtx.Provider value={{ go: setRoute, current: route, showToast, logout }}>
-        <DevicesCtx.Provider value={{ devices, setDevices }}>
+        <DevicesCtx.Provider value={{ devices: mode === "real" ? DEVICES_OFF : devices, setDevices }}>
         <AccountCtx.Provider value={accountValue}>
           <div className="rv-phone-shell">
             {gate() ?? (
