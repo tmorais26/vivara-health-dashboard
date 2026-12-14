@@ -136,7 +136,7 @@ const useNav = () => useContext(NavCtx);
 
 // Aspeto: segue o telemóvel, ou fica sempre claro / sempre escuro. Preferência deste aparelho.
 type Tema = "sistema" | "claro" | "escuro";
-const TemaCtx = createContext<{ tema: Tema; setTema: (t: Tema) => void }>({ tema: "sistema", setTema: () => {} });
+const TemaCtx = createContext<{ tema: Tema; setTema: (t: Tema) => void; escuro: boolean }>({ tema: "escuro", setTema: () => {}, escuro: true });
 const useTema = () => useContext(TemaCtx);
 
 interface LangCtxValue {
@@ -837,6 +837,7 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
 
 function HomeTop() {
   const { go } = useNav();
+  const { setTema, escuro } = useTema();
   const { L, lang } = useLang();
   const { firstName } = useAccount();
   const unread = useNotifications().unread.length;
@@ -852,9 +853,17 @@ function HomeTop() {
       <button type="button" className="rv-w-date" onClick={() => go({ route: "registos", view: "calendario" })} aria-label={L("Calendário dos seus registos", "Calendar of your records")}>
         {L("HOJE", "TODAY")} · {date}
       </button>
-      <button type="button" className="rv-w-icon" onClick={() => go("alerts")} aria-label={L("Avisos", "Notifications")}>
-        {Icon.bell}{unread > 0 && <span className="rv-home-bell-dot"/>}
-      </button>
+      <div className="rv-w-top-right">
+        <button type="button" className="rv-w-icon" onClick={() => setTema(escuro ? "claro" : "escuro")}
+          aria-label={escuro ? L("Mudar para modo claro", "Switch to light mode") : L("Mudar para modo escuro", "Switch to dark mode")}>
+          {escuro
+            ? <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="3.4" stroke="currentColor" strokeWidth="1.6" fill="none"/><path d="M9 1.8v1.8M9 14.4v1.8M1.8 9h1.8M14.4 9h1.8M3.9 3.9l1.3 1.3M12.8 12.8l1.3 1.3M3.9 14.1l1.3-1.3M12.8 5.2l1.3-1.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
+            : <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M14.5 11.2A6 6 0 0 1 6.8 3.5a6 6 0 1 0 7.7 7.7z" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinejoin="round"/></svg>}
+        </button>
+        <button type="button" className="rv-w-icon" onClick={() => go("alerts")} aria-label={L("Avisos", "Notifications")}>
+          {Icon.bell}{unread > 0 && <span className="rv-home-bell-dot"/>}
+        </button>
+      </div>
     </div>
   );
 }
@@ -9048,7 +9057,8 @@ function useServiceWorker() {
 
 function AppV2Page() {
   useServiceWorker();
-  const [tema, setTemaS] = useState<Tema>("sistema");
+  // Por omissão abre em escuro; a pessoa muda no Início (sol/lua) ou no Perfil.
+  const [tema, setTemaS] = useState<Tema>("escuro");
   const [sysDark, setSysDark] = useState(true);
   useEffect(() => {
     try { const v = localStorage.getItem("rv-tema"); if (v === "claro" || v === "escuro" || v === "sistema") setTemaS(v); } catch { /* privado */ }
@@ -9316,7 +9326,7 @@ function AppV2Page() {
 
   return (
     <div className="rv-root" data-theme={themeAttr}>
-      <TemaCtx.Provider value={{ tema, setTema }}>
+      <TemaCtx.Provider value={{ tema, setTema, escuro: themeAttr === "dark" }}>
       <LangCtx.Provider value={{ lang, setLang, t, L }}>
         <NavCtx.Provider value={{ go: setRoute, current: route, showToast, logout }}>
         <DevicesCtx.Provider value={{ devices, setDevices }}>

@@ -2352,3 +2352,5 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-root[data-theme="light"] .rv-ring-num{color:#1B1D1C;}
 .rv-root[data-theme="light"] .rv-bioage-card{background:radial-gradient(120% 120% at 100% 0%,rgba(203,221,141,0.6),transparent 60%),#fff !important;}
 .rv-profile-avatar{background:#494338 !important;color:#fff !important;}
+.rv-w-top{grid-template-columns:84px 1fr 84px;}
+.rv-w-top-right{justify-self:end;display:flex;gap:8px;}
