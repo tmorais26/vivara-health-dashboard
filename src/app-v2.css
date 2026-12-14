@@ -2406,3 +2406,32 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-tab[data-active="true"]{background:var(--fg-10);color:var(--fg);font-weight:700;}
 .rv-tab-badge{top:2px;}
 .rv-fab,.rv-fab-global{bottom:100px;}
+
+/* ─── Bloqueio da app ─────────────────────────────── */
+.rv-lock-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px 28px; text-align: center; }
+.rv-lock-body-sub { justify-content: flex-start; padding-top: 28px; }
+.rv-lock-logo { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--fg-10); color: var(--fg); margin-bottom: 18px; }
+.rv-lock-logo span { font-family: "DM Serif Display", serif; font-size: 28px; line-height: 1; }
+.rv-lock-logo-sm { width: 48px; height: 48px; border-radius: 14px; margin: 0 0 12px; }
+.rv-lock-title { font-size: 22px; font-weight: 600; margin: 0 0 6px; color: var(--fg); }
+.rv-lock-sub { font-size: 15px; color: var(--fg-50); margin: 0 0 22px; }
+.rv-lock-note { font-size: 14px; color: var(--fg-50); line-height: 1.45; max-width: 320px; margin: 0 0 22px; }
+.rv-lock-dots { display: flex; gap: 14px; justify-content: center; }
+.rv-lock-dots span { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--fg-50); transition: background .12s, border-color .12s; }
+.rv-lock-dots span[data-on] { background: var(--fg); border-color: var(--fg); }
+.rv-lock-dots[data-erro] span { border-color: var(--alert); }
+.rv-lock-err { min-height: 22px; margin: 12px 0 8px; font-size: 14px; color: var(--alert); }
+.rv-lock-shake { animation: rv-lock-shake .42s; }
+@keyframes rv-lock-shake { 0%,100% { transform: none; } 20%,60% { transform: translateX(-9px); } 40%,80% { transform: translateX(9px); } }
+@media (prefers-reduced-motion: reduce) { .rv-lock-shake { animation: none; } }
+.rv-lock-pad { display: grid; grid-template-columns: repeat(3, 74px); gap: 14px 26px; justify-content: center; margin-top: 6px; }
+.rv-lock-key { width: 74px; height: 74px; border-radius: 50%; border: 0; background: var(--fg-10); color: var(--fg); font: 500 28px/1 "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.rv-lock-key:active:not(:disabled) { background: var(--fg-30); }
+.rv-lock-key:disabled { opacity: .45; cursor: default; }
+.rv-lock-key-ic { background: transparent; }
+.rv-lock-key:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.rv-lock-forgot { margin-top: 22px; font-size: 14px; }
+.rv-lock-tempos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 20px; }
+.rv-lock-tempos button { padding: 10px 0; border-radius: 999px; border: 1px solid var(--fg-10); background: transparent; color: var(--fg); font: 500 14px "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer; }
+.rv-lock-tempos button[data-on] { background: var(--lime-fill, var(--lime)); border-color: transparent; color: var(--on-lime, #1B1D1C); }
+@media (max-height: 640px) { .rv-lock-pad { grid-template-columns: repeat(3, 64px); gap: 10px 22px; } .rv-lock-key { width: 64px; height: 64px; font-size: 24px; } .rv-lock-logo { display: none; } }

@@ -36,6 +36,9 @@ import { gerarOrientacaoNutricional, getOrientacoesNutricionais, pedirValidacaoN
 import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type MarkerReading, type NutritionProfile } from "@/lib/nutrition.rules";
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
 import { clearDeviceHealthData } from "@/lib/device-data";
+import { PIN_LEN, MAX_FALHAS, pinFraco, deveBloquear, novaConfig, confere, type LockCfg } from "@/lib/bloqueio";
+import { loadLock, saveLock, clearLock, ofertaRespondida, marcarOferta } from "@/lib/bloqueio.store";
+import { bioDisponivel, registarBio, verificarBio, bioOcupado } from "@/lib/bloqueio.webauthn";
 import { minhasConversas, lerMensagens, enviarMensagem, carregarAnexo, abrirAnexo, ouvirMensagens } from "@/lib/mensagens.api";
 import {
   mergeMensagem, validarAnexo, temNovas, fmtTamanho, ANEXO_TIPOS, ANEXOS_MAX, TEXTO_MAX,
@@ -80,7 +83,7 @@ export const Route = createFileRoute("/app-v2")({
 type RouteId =
   | "home" | "data" | "upload" | "messages" | "alerts"
   | "diary" | "consultas" | "profile" | "marker" | "summary" | "schedule" | "devices" | "assistente"
-  | "recomendar" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
+  | "recomendar" | "bloqueio" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
   | "sintomas" | "nutricao" | "registos" | "documento" | "guardadas" | "calendario" | "condicoes"
   | "exames" | "documentos" | "meusdados" | "pagamentos" | "planos" | "levar" | "ciclo";
 
@@ -7471,6 +7474,19 @@ function PrivacidadeScreen() {
         {L("A partilha com médicos e os dispositivos ligados gerem-se em Equipa clínica e em Dispositivos.","Sharing with doctors and connected devices are managed in Clinical team and Devices.")}
       </div>
 
+      {mode === "real" && (
+        <>
+          <div className="rv-sub-section-head">{L("Neste telemóvel","On this phone")}</div>
+          <div className="rv-list">
+            <button type="button" className="rv-list-row" onClick={() => go("bloqueio")}>
+              <div className="rv-list-icon">{Icon.shield}</div>
+              <div className="rv-list-text"><span className="rv-list-name">{L("Bloqueio da app","App lock")}</span><span className="rv-list-sub">{L("Face ID ou código de 6 dígitos","Face ID or 6-digit code")}</span></div>
+              <span className="rv-chev">{Icon.chev}</span>
+            </button>
+          </div>
+        </>
+      )}
+
       <div className="rv-sub-section-head">{L("Os seus dados","Your data")}</div>
       <div className="rv-list">
         <button type="button" className="rv-list-row" onClick={() => go("exportar")}>
@@ -7665,6 +7681,7 @@ function renderScreen(route: NavRoute): ReactNode {
     case "pesquisa":     return <PesquisaScreen />;
     case "notificacoes": return <NotificacoesScreen />;
     case "privacidade":  return <PrivacidadeScreen />;
+    case "bloqueio":     return <BloqueioScreen />;
     case "equipa":       return <EquipaScreen />;
     case "laboratorios": return <LaboratoriosScreen />;
     case "farmacia":     return <FarmaciaScreen />;
@@ -9166,6 +9183,309 @@ function useServiceWorker() {
   }, []);
 }
 
+// ─── Bloqueio da app (Face ID e código de 6 dígitos) ─────────────
+// Cadeado local deste telemóvel. Não substitui a palavra-passe: num telemóvel
+// novo, ou depois de sair, entra-se sempre com email e palavra-passe.
+const isApple = () => typeof navigator !== "undefined" && /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+function useNomeBio() {
+  const { L } = useLang();
+  const [apple, setApple] = useState(true);
+  useEffect(() => setApple(isApple()), []);
+  return apple ? "Face ID" : L("Impressão digital", "Fingerprint");
+}
+
+const FaceIdIcon = <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2.5 8V5.5a3 3 0 0 1 3-3H8M18 2.5h2.5a3 3 0 0 1 3 3V8M23.5 18v2.5a3 3 0 0 1-3 3H18M8 23.5H5.5a3 3 0 0 1-3-3V18"/><path d="M9 10v1.5M17 10v1.5M13 10v4.5h-1M9.5 17.5c2 1.6 5 1.6 7 0"/></svg>;
+const DelIcon = <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5"/></svg>;
+
+function PinDots({ n, erro }: { n: number; erro?: boolean }) {
+  return (
+    <div className="rv-lock-dots" data-erro={erro ? "1" : undefined} aria-hidden="true">
+      {Array.from({ length: PIN_LEN }, (_, i) => <span key={i} data-on={i < n ? "1" : undefined}/>)}
+    </div>
+  );
+}
+
+/** Teclado numérico. Também aceita o teclado físico (dígitos e apagar). */
+function PinPad({ value, onChange, disabled, bio }: {
+  value: string; onChange: (v: string) => void; disabled?: boolean;
+  bio?: { label: string; onClick: () => void } | null;
+}) {
+  const { L } = useLang();
+  const press = useCallback((d: string) => { if (!disabled && value.length < PIN_LEN) onChange(value + d); }, [disabled, value, onChange]);
+  const del = useCallback(() => { if (!disabled && value) onChange(value.slice(0, -1)); }, [disabled, value, onChange]);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (/^\d$/.test(e.key)) { e.preventDefault(); press(e.key); }
+      else if (e.key === "Backspace") { e.preventDefault(); del(); }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [press, del]);
+  return (
+    <div className="rv-lock-pad">
+      {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+        <button key={d} type="button" className="rv-lock-key" disabled={disabled} onClick={() => press(d)}>{d}</button>
+      ))}
+      {bio
+        ? <button type="button" className="rv-lock-key rv-lock-key-ic" disabled={disabled} onClick={bio.onClick} aria-label={bio.label}>{FaceIdIcon}</button>
+        : <span/>}
+      <button type="button" className="rv-lock-key" disabled={disabled} onClick={() => press("0")}>0</button>
+      <button type="button" className="rv-lock-key rv-lock-key-ic" disabled={disabled || !value} onClick={del} aria-label={L("Apagar", "Delete")}>{DelIcon}</button>
+    </div>
+  );
+}
+
+/** Ecrã de bloqueio: aparece ao abrir a app e ao voltar depois do tempo escolhido. */
+function LockScreen({ uid, nome, onUnlock, onSair }: { uid: string; nome: string; onUnlock: () => void; onSair: () => void }) {
+  const { L } = useLang();
+  const nomeBio = useNomeBio();
+  const [cfg, setCfg] = useState<LockCfg | null>(() => loadLock(uid));
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [erro, setErro] = useState("");
+  const [shake, setShake] = useState(false);
+  const [esqueci, setEsqueci] = useState(false);
+  const [bloqueado, setBloqueado] = useState(false);
+  const tentouBio = useRef(false);
+
+  const tryBio = useCallback(async () => {
+    if (!cfg?.bio) return;
+    setBusy(true);
+    const ok = await verificarBio(cfg.bio);
+    setBusy(false);
+    if (ok) { if (cfg.falhas) saveLock(uid, { ...cfg, falhas: 0 }); onUnlock(); }
+  }, [cfg, uid, onUnlock]);
+
+  // Com Face ID ativo, pede-o logo; se falhar, fica o teclado.
+  useEffect(() => {
+    if (!cfg) { onUnlock(); return; }
+    if (cfg.bio && !tentouBio.current) { tentouBio.current = true; void tryBio(); }
+  }, [cfg, tryBio, onUnlock]);
+
+  const onPin = async (v: string) => {
+    setPin(v); setErro("");
+    if (v.length < PIN_LEN || !cfg) return;
+    setBusy(true);
+    const ok = await confere(v, cfg);
+    setBusy(false);
+    if (ok) { if (cfg.falhas) saveLock(uid, { ...cfg, falhas: 0 }); onUnlock(); return; }
+    const falhas = cfg.falhas + 1;
+    setPin(""); setShake(true); setTimeout(() => setShake(false), 450);
+    if (falhas >= MAX_FALHAS) { clearLock(uid); setBloqueado(true); return; }
+    const next = { ...cfg, falhas };
+    saveLock(uid, next); setCfg(next);
+    const r = MAX_FALHAS - falhas;
+    setErro(L(`Código errado. ${r === 1 ? "Resta 1 tentativa" : `Restam ${r} tentativas`}.`, `Wrong code. ${r} ${r === 1 ? "try" : "tries"} left.`));
+  };
+
+  return (
+    <div className="rv-screen rv-lock">
+      <StatusBar/>
+      <div className="rv-lock-body">
+        <div className="rv-lock-logo" aria-hidden="true"><span>V</span></div>
+        <h1 className="rv-lock-title">{nome ? L(`Olá, ${nome}`, `Hi, ${nome}`) : L("Vivara bloqueada", "Vivara is locked")}</h1>
+        <p className="rv-lock-sub" id="rv-lock-sub">{L("Introduza o código de 6 dígitos", "Enter your 6-digit code")}</p>
+        <div className={shake ? "rv-lock-shake" : undefined}><PinDots n={pin.length} erro={!!erro}/></div>
+        <div className="rv-lock-err" role="alert" aria-live="assertive">{erro}</div>
+        <PinPad value={pin} onChange={(v) => void onPin(v)} disabled={busy}
+          bio={cfg?.bio ? { label: L(`Abrir com ${nomeBio}`, `Unlock with ${nomeBio}`), onClick: () => void tryBio() } : null}/>
+        <button type="button" className="rv-link-btn rv-lock-forgot" onClick={() => setEsqueci(true)}>{L("Esqueci-me do código", "I forgot my code")}</button>
+      </div>
+      {esqueci && (
+        <ConfirmDialog title={L("Esqueceu-se do código?", "Forgot your code?")} confirmLabel={L("Sair e entrar de novo", "Sign out and sign in again")}
+          onCancel={() => setEsqueci(false)} onConfirm={() => { clearLock(uid); onSair(); }}>
+          {L("Sai da conta neste telemóvel e entra outra vez com o email e a palavra-passe. O bloqueio é desligado; pode voltar a ativá-lo em Perfil › Privacidade e dados. As suas análises não se perdem.",
+             "You'll be signed out on this phone and sign in again with your email and password. The lock is turned off; you can turn it back on in Profile › Privacy & data. Your results aren't lost.")}
+        </ConfirmDialog>
+      )}
+      {bloqueado && (
+        <NoticeDialog title={L("Demasiadas tentativas", "Too many attempts")} onClose={onSair}>
+          {L("Por segurança, saiu da conta neste telemóvel. Entre de novo com o email e a palavra-passe.", "For your security, you've been signed out on this phone. Sign in again with your email and password.")}
+        </NoticeDialog>
+      )}
+    </div>
+  );
+}
+
+/** Sugestão logo a seguir a entrar: proteger a app neste telemóvel. */
+function BloqueioOferta({ onAtivar, onNao }: { onAtivar: () => void; onNao: () => void }) {
+  const { L } = useLang();
+  const nomeBio = useNomeBio();
+  const [bio, setBio] = useState(false);
+  useEffect(() => { void bioDisponivel().then(setBio); }, []);
+  return (
+    <div className="rv-overlay" role="dialog" aria-modal="true" aria-labelledby="rv-oferta-title">
+      <div className="rv-modal">
+        <div className="rv-lock-logo rv-lock-logo-sm" aria-hidden="true">{FaceIdIcon}</div>
+        <div className="rv-modal-title" id="rv-oferta-title">{L("Proteger a app neste telemóvel?", "Protect the app on this phone?")}</div>
+        <div className="rv-modal-text">
+          {bio
+            ? L(`Ao abrir a Vivara, pede ${nomeBio} ou um código de 6 dígitos. Assim, quem pegar no seu telemóvel desbloqueado não vê as suas análises.`,
+                `When you open Vivara, it asks for ${nomeBio} or a 6-digit code, so anyone holding your unlocked phone can't see your results.`)
+            : L("Ao abrir a Vivara, pede um código de 6 dígitos. Assim, quem pegar no seu telemóvel desbloqueado não vê as suas análises.",
+                "When you open Vivara, it asks for a 6-digit code, so anyone holding your unlocked phone can't see your results.")}
+        </div>
+        <div className="rv-modal-actions">
+          <button className="rv-device-btn" data-tone="ghost" type="button" onClick={onNao}>{L("Agora não", "Not now")}</button>
+          <button className="rv-device-btn" data-tone="primary" type="button" onClick={onAtivar}>{L("Ativar", "Turn on")}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type PassoBloqueio = "geral" | "novo" | "confirmar" | "bio" | { atual: "mudar" | "desligar" };
+
+/** Perfil › Privacidade › Bloqueio da app: ativar, mudar o código, Face ID, tempo. */
+function BloqueioScreen() {
+  const { go, showToast } = useNav();
+  const { L } = useLang();
+  const { uid, firstName, mode } = useAccount();
+  const nomeBio = useNomeBio();
+  const [cfg, setCfg] = useState<LockCfg | null>(null);
+  const [bioOk, setBioOk] = useState(false);
+  const [passo, setPasso] = useState<PassoBloqueio>("geral");
+  const [pin, setPin] = useState("");
+  const [primeiro, setPrimeiro] = useState("");
+  const [erro, setErro] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (uid) setCfg(loadLock(uid)); void bioDisponivel().then(setBioOk); }, [uid]);
+
+  const guardar = (c: LockCfg | null) => { if (!uid) return; if (c) saveLock(uid, c); else clearLock(uid); setCfg(c); };
+  const voltar = () => { setPasso("geral"); setPin(""); setPrimeiro(""); setErro(""); };
+
+  if (mode !== "real" || !uid) return (
+    <SubScreen title={L("Bloqueio da app", "App lock")} onBack={() => go("privacidade")}>
+      <div className="rv-src-note" style={{margin: "16px 20px"}}>{L("Disponível na sua conta. Na demonstração não há nada a proteger.", "Available on your account. There's nothing to protect on the demo.")}</div>
+    </SubScreen>
+  );
+
+  const ativarBio = async (base: LockCfg) => {
+    setBusy(true);
+    const id = await registarBio(firstName);
+    setBusy(false);
+    if (!id) { showToast(L(`${nomeBio} não foi ativado`, `${nomeBio} wasn't turned on`)); return false; }
+    guardar({ ...base, bio: id });
+    showToast(L(`${nomeBio} ativado`, `${nomeBio} turned on`));
+    return true;
+  };
+
+  const onPin = async (v: string) => {
+    setPin(v); setErro("");
+    if (v.length < PIN_LEN) return;
+    if (typeof passo === "object") {
+      if (!cfg) return;
+      setBusy(true); const ok = await confere(v, cfg); setBusy(false);
+      setPin("");
+      if (!ok) { setErro(L("Código errado.", "Wrong code.")); return; }
+      if (passo.atual === "desligar") { guardar(null); voltar(); showToast(L("Bloqueio desligado", "Lock turned off")); return; }
+      setPasso("novo"); return;
+    }
+    if (passo === "novo") {
+      const f = pinFraco(v);
+      setPin("");
+      if (f) { setErro(L("Esse código é fácil de adivinhar. Evite números repetidos ou seguidos.", "That code is easy to guess. Avoid repeated or consecutive digits.")); return; }
+      setPrimeiro(v); setPasso("confirmar"); return;
+    }
+    if (passo === "confirmar") {
+      setPin("");
+      if (v !== primeiro) { setPrimeiro(""); setPasso("novo"); setErro(L("Os códigos não coincidem. Comece de novo.", "The codes don't match. Start again.")); return; }
+      setBusy(true);
+      const novo = await novaConfig(v, cfg?.minutos ?? 5);
+      setBusy(false);
+      const c = { ...novo, bio: cfg?.bio ?? null };
+      const eraNovo = !cfg;
+      guardar(c);
+      if (eraNovo && bioOk) { setPasso("bio"); return; }
+      voltar();
+      showToast(eraNovo ? L("Bloqueio ativado", "Lock turned on") : L("Código mudado", "Code changed"));
+    }
+  };
+
+  if (passo !== "geral") {
+    const titulo = typeof passo === "object" ? L("Introduza o código atual", "Enter your current code")
+      : passo === "novo" ? L("Escolha um código de 6 dígitos", "Choose a 6-digit code")
+      : passo === "confirmar" ? L("Repita o código", "Repeat the code")
+      : L(`Usar ${nomeBio}?`, `Use ${nomeBio}?`);
+    return (
+      <SubScreen title={L("Bloqueio da app", "App lock")} onBack={voltar}>
+        <div className="rv-lock-body rv-lock-body-sub">
+          <p className="rv-lock-sub">{titulo}</p>
+          {passo === "bio" ? (
+            <>
+              <div className="rv-lock-logo" aria-hidden="true">{FaceIdIcon}</div>
+              <p className="rv-lock-note">{L(`Abre a app com ${nomeBio}. O código fica como alternativa. A verificação é feita pelo telemóvel; a Vivara não recebe a sua cara nem a sua impressão digital.`,
+                `Open the app with ${nomeBio}. The code stays as a backup. Your phone does the check; Vivara never receives your face or fingerprint.`)}</p>
+              <button type="button" className="rv-cta-primary" style={{width: "100%", maxWidth: 320}} disabled={busy}
+                onClick={async () => { if (cfg && await ativarBio(cfg)) voltar(); }}>{L(`Usar ${nomeBio}`, `Use ${nomeBio}`)}</button>
+              <button type="button" className="rv-cta-ghost" style={{width: "100%", maxWidth: 320, marginTop: 10}} onClick={() => { voltar(); showToast(L("Bloqueio ativado", "Lock turned on")); }}>{L("Só o código", "Code only")}</button>
+            </>
+          ) : (
+            <>
+              <PinDots n={pin.length} erro={!!erro}/>
+              <div className="rv-lock-err" role="alert" aria-live="assertive">{erro}</div>
+              <PinPad value={pin} onChange={(v) => void onPin(v)} disabled={busy}/>
+            </>
+          )}
+        </div>
+      </SubScreen>
+    );
+  }
+
+  const tempos: Array<{ m: number; label: string }> = [
+    { m: 0, label: L("Imediato", "Immediately") }, { m: 1, label: "1 min" }, { m: 5, label: "5 min" }, { m: 15, label: "15 min" },
+  ];
+
+  return (
+    <SubScreen title={L("Bloqueio da app", "App lock")} onBack={() => go("privacidade")}>
+      <div className="rv-src-note" style={{margin: "14px 20px 0"}}>
+        {L("Pede um código de 6 dígitos (ou Face ID) para abrir a Vivara neste telemóvel. Não substitui a palavra-passe: num telemóvel novo, ou depois de sair, entra com email e palavra-passe.",
+           "Asks for a 6-digit code (or Face ID) to open Vivara on this phone. It doesn't replace your password: on a new phone, or after signing out, you sign in with email and password.")}
+      </div>
+      {!cfg ? (
+        <div style={{padding: "18px 20px 0"}}>
+          <button type="button" className="rv-cta-primary" style={{width: "100%"}} onClick={() => setPasso("novo")}>{L("Ativar bloqueio", "Turn on lock")}</button>
+        </div>
+      ) : (
+        <>
+          <div className="rv-toggle-list">
+            {bioOk && (
+              <button type="button" className="rv-toggle-row" role="switch" aria-checked={!!cfg.bio} disabled={busy}
+                onClick={() => { if (cfg.bio) { guardar({ ...cfg, bio: null }); showToast(L(`${nomeBio} desligado`, `${nomeBio} turned off`)); } else void ativarBio(cfg); }}>
+                <div className="rv-toggle-meta">
+                  <div className="rv-toggle-label">{nomeBio}</div>
+                  <div className="rv-toggle-sub">{L("Abrir a app sem escrever o código.", "Open the app without typing the code.")}</div>
+                </div>
+                <div className="rv-toggle-switch" data-on={!!cfg.bio}><span/></div>
+              </button>
+            )}
+          </div>
+          <div className="rv-sub-section-head">{L("Pedir o código ao voltar", "Ask for the code when returning")}</div>
+          <div className="rv-lock-tempos" role="radiogroup" aria-label={L("Pedir o código ao voltar", "Ask for the code when returning")}>
+            {tempos.map((t) => (
+              <button key={t.m} type="button" role="radio" aria-checked={cfg.minutos === t.m} data-on={cfg.minutos === t.m ? "1" : undefined}
+                onClick={() => guardar({ ...cfg, minutos: t.m })}>{t.label}</button>
+            ))}
+          </div>
+          <div className="rv-src-note" style={{margin: "8px 20px 0"}}>{L("Ao abrir a app de novo, pede sempre.", "It always asks when the app is opened again.")}</div>
+          <div className="rv-list" style={{marginTop: 18}}>
+            <button type="button" className="rv-list-row" onClick={() => setPasso({ atual: "mudar" })}>
+              <div className="rv-list-icon">{Icon.shield}</div>
+              <div className="rv-list-text"><span className="rv-list-name">{L("Mudar o código", "Change code")}</span></div>
+              <span className="rv-chev">{Icon.chev}</span>
+            </button>
+            <button type="button" className="rv-list-row" style={{color: "var(--alert)"}} onClick={() => setPasso({ atual: "desligar" })}>
+              <div className="rv-list-icon" style={{color: "var(--alert)"}}>{Icon.shield}</div>
+              <div className="rv-list-text"><span className="rv-list-name">{L("Desligar o bloqueio", "Turn off lock")}</span></div>
+              <span className="rv-chev">{Icon.chev}</span>
+            </button>
+          </div>
+        </>
+      )}
+    </SubScreen>
+  );
+}
+
 function AppV2Page() {
   useServiceWorker();
   // Por omissão abre em escuro; a pessoa muda no Início (sol/lua) ou no Perfil.
@@ -9303,6 +9623,14 @@ function AppV2Page() {
     return () => { alive = false; };
   }, [contaEmOrdem, fetchSub]);
 
+  // Bloqueio da app: fecha ao abrir a página (sessão guardada) e ao voltar depois
+  // do tempo escolhido; não fecha logo a seguir a entrar com a palavra-passe.
+  const [trancada, setTrancada] = useState<"?" | "nao" | "sim">("?");
+  const [oferta, setOferta] = useState(false);
+  const entrouComPalavraPasse = useRef(false);
+  const trancadaRef = useRef(trancada);
+  trancadaRef.current = trancada;
+
   // Análises carregadas: cada conta real tem o seu espaço no telemóvel e, com a
   // cópia ligada, sincroniza com a conta. Na demonstração fica tudo como antes.
   const [uploadsUid, setUploadsUid] = useState<string | null>(null);
@@ -9314,11 +9642,12 @@ function AppV2Page() {
       if (!ok) { store.setUploadsOwner(null); store.setRemoteFileFetcher(null); if (alive) setUploadsUid(null); return; }
       const { data } = await supabase.auth.getUser();
       const uid = data.user?.id;
-      if (!alive || !uid) return;
+      if (!alive) return;
+      if (!uid) { setTrancada("nao"); return; }
       store.setUploadsOwner(uid);
       (await import("@/lib/uploads.sync")).attachRemoteFiles(uid);
       setUploadsUid(uid);
-    })().catch(() => {});
+    })().catch(() => { if (alive) setTrancada("nao"); });
     return () => { alive = false; };
   }, [mode, account]);
 
@@ -9347,6 +9676,26 @@ function AppV2Page() {
     };
   }, [uploadsUid]);
 
+  useEffect(() => {
+    if (!uploadsUid) return;
+    const cfg = loadLock(uploadsUid);
+    setTrancada(cfg && !entrouComPalavraPasse.current ? "sim" : "nao");
+    setOferta(!cfg && !ofertaRespondida(uploadsUid));
+    entrouComPalavraPasse.current = false;
+    let saiuEm: number | null = null;
+    const onVis = () => {
+      if (document.visibilityState === "hidden") {
+        if (trancadaRef.current === "nao" && !bioOcupado()) saiuEm = Date.now();
+        return;
+      }
+      const c = loadLock(uploadsUid);
+      if (c && deveBloquear(saiuEm, Date.now(), c.minutos)) setTrancada("sim");
+      saiuEm = null;
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [uploadsUid]);
+
   // Sessão real guardada pelo Supabase (inclui o regresso do link de confirmação do email).
   useEffect(() => {
     let alive = true;
@@ -9371,6 +9720,8 @@ function AppV2Page() {
     if (mode === "real") void supabase.auth.signOut().catch(() => {});
     setMode("none");
     setAccount(null);
+    setTrancada("?");
+    setOferta(false);
     setAuthView("login");
     setRoute("home");
   }, [mode]);
@@ -9392,6 +9743,7 @@ function AppV2Page() {
         <SignupScreen initialInvite={prefill.codigo} initialConvite={prefill.convite} onBack={() => setAuthView("login")} onDone={async (session, email) => {
           if (session) {
             await supabase.auth.setSession(session).catch(() => {});
+            entrouComPalavraPasse.current = true;
             void enterReal();
             return;
           }
@@ -9400,7 +9752,7 @@ function AppV2Page() {
         }}/>
       );
       if (authView === "signup-done") return <SignupDoneScreen email={signupEmail} onLogin={() => setAuthView("login")}/>;
-      return <LoginScreen onDemo={() => setMode("demo")} onReal={() => void enterReal()} onSignup={() => setAuthView("signup")}/>;
+      return <LoginScreen onDemo={() => setMode("demo")} onReal={() => { entrouComPalavraPasse.current = true; void enterReal(); }} onSignup={() => setAuthView("signup")}/>;
     }
     if (mode === "real") {
       if (accountState === "error") return (
@@ -9422,6 +9774,8 @@ function AppV2Page() {
       if (subEstado && (subEstado.acesso === "pedir" || subEstado.acesso === "bloqueado")) {
         return <PlanosScreen estado={subEstado} onChange={setSubEstado} onLogout={logout}/>;
       }
+      if (trancada === "?") return <div className="rv-screen"><StatusBar/><div className="rv-login"><div className="rv-modal-spinner" role="status" aria-label={L("A carregar", "Loading")}/></div></div>;
+      if (trancada === "sim" && uploadsUid) return <LockScreen uid={uploadsUid} nome={firstName} onUnlock={() => setTrancada("nao")} onSair={logout}/>;
     }
     return null;
   };
@@ -9453,6 +9807,11 @@ function AppV2Page() {
                 {renderScreen(route)}
                 {toastMsg && <div className="rv-toast" role="status" aria-live="polite">{toastMsg}</div>}
                 <AssistantFAB />
+                {oferta && !referralNotice && uploadsUid && (
+                  <BloqueioOferta
+                    onNao={() => { marcarOferta(uploadsUid); setOferta(false); }}
+                    onAtivar={() => { marcarOferta(uploadsUid); setOferta(false); setRoute("bloqueio"); }}/>
+                )}
                 {referralNotice && (
                   <NoticeDialog title={L("Código de convite", "Invite code")} onClose={() => setReferralNotice(null)}>
                     {REFERRAL_RESULT_TEXT[referralNotice][lang]}

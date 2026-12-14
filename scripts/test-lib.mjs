@@ -34,6 +34,7 @@ const sub = await bundle("src/lib/subscricao.ts", "subscricao.mjs");
 const levar = await bundle("src/lib/levar-consulta.ts", "levar.mjs");
 const store = await bundle("src/lib/patient.store.ts", "patient-store.mjs");
 const ciclo = await bundle("src/lib/ciclo.ts", "ciclo.mjs");
+const lock = await bundle("src/lib/bloqueio.ts", "bloqueio.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -575,6 +576,24 @@ console.log("Ciclo menstrual");
   });
 }
 
+console.log("Bloqueio da app");
+test("código: 6 dígitos, nem repetidos nem sequências", () => {
+  assert.equal(lock.pinFraco("12345"), "formato"); assert.equal(lock.pinFraco("12a456"), "formato");
+  assert.equal(lock.pinFraco("000000"), "fraco"); assert.equal(lock.pinFraco("123456"), "fraco"); assert.equal(lock.pinFraco("654321"), "fraco");
+  assert.equal(lock.pinFraco("901234"), "fraco"); assert.equal(lock.pinFraco("482915"), null);
+});
+test("bloqueia ao voltar só depois do tempo escolhido", () => {
+  const t0 = Date.parse("2026-12-14T10:00:00Z");
+  assert.equal(lock.deveBloquear(null, t0, 5), false);
+  assert.equal(lock.deveBloquear(t0, t0 + 4 * 60_000, 5), false);
+  assert.equal(lock.deveBloquear(t0, t0 + 5 * 60_000, 5), true);
+  assert.equal(lock.deveBloquear(t0, t0 + 1000, 0), true);
+});
+test("ids das credenciais em base64url ida e volta", () => {
+  const u = new Uint8Array([0, 250, 251, 252, 253, 254, 255, 62, 63]);
+  assert.deepEqual([...lock.unb64url(lock.b64url(u))], [...u]);
+});
+
 console.log("Para levar à consulta");
 test("resumo: série por ordem de data, unidade e período", () => {
   const r = levar.resumir("Ferritina", [
@@ -654,4 +673,16 @@ console.log("Subscrição");
   });
 }
 
+await (async () => {
+  const cfg = await lock.novaConfig("482915", 1);
+  const okCerto = await lock.confere("482915", cfg), okErrado = await lock.confere("482916", cfg);
+  test("o código guarda-se como resumo e confere-se", () => {
+    assert.equal(okCerto, true); assert.equal(okErrado, false);
+    assert.ok(!JSON.stringify(cfg).includes("482915"));
+    assert.equal(lock.parseCfg(JSON.parse(JSON.stringify(cfg))).minutos, 1);
+    assert.equal(lock.parseCfg({ v: 2 }), null);
+    assert.equal(lock.parseCfg({ ...cfg, minutos: 7, falhas: 99 }).minutos, 5);
+    assert.equal(lock.parseCfg({ ...cfg, falhas: 99 }).falhas, lock.MAX_FALHAS);
+  });
+})();
 console.log(`\n${passed} testes passaram${process.exitCode ? " — HÁ FALHAS" : ""}`);
