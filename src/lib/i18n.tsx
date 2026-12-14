@@ -1028,10 +1028,31 @@ const pt = {
     } as Record<string, string>,
     consultasN: (n: number) => `${n} consulta${n === 1 ? "" : "s"}`,
     porMesAno: "Faturado nos últimos 12 meses",
+    escolherMes: "Escolher mês",
+    meses: [
+      "jan.",
+      "fev.",
+      "mar.",
+      "abr.",
+      "mai.",
+      "jun.",
+      "jul.",
+      "ago.",
+      "set.",
+      "out.",
+      "nov.",
+      "dez.",
+    ],
     objetivo: {
       titulo: "Objetivo de faturação",
+      convite:
+        "Defina uma meta mensal e veja quantas consultas precisa, se o horário chega e sugestões automáticas.",
+      ativar: "Definir objetivo",
+      esconder: "Esconder",
+      notaBruto:
+        "Valor bruto, antes da Segurança Social e do IRS. Confirme com o seu contabilista as taxas que se aplicam a si.",
       sub: "Quantas consultas precisa por mês para chegar à sua meta, se o horário chega e o que mais mexe no resultado. Calculado com os seus dados dos últimos 12 meses.",
-      meta: "Meta mensal",
+      meta: "Meta mensal (bruto)",
       preco: "Valor médio por consulta",
       repor: "repor",
       precisa: "Precisa de",
@@ -1887,6 +1908,79 @@ const pt = {
     nifInvalido: "NIF inválido (9 dígitos).",
     snsInvalido: "O n.º de utente tem 9 dígitos.",
     guardar: "Guardar",
+  },
+  calendarioExterno: {
+    titulo: "Calendário pessoal (Google, Outlook, Apple)",
+    sub: "Ligue o calendário que já usa. As horas ocupadas aparecem na agenda e deixam de ser oferecidas para marcação, e as consultas da Vivara podem aparecer no seu calendário.",
+    entradaTitulo: "Trazer as horas ocupadas para a Vivara",
+    entradaAjuda:
+      "Cole o endereço secreto iCal do seu calendário. Atualiza sozinho de 10 em 10 minutos enquanto usa a Vivara.",
+    endereco: "Endereço iCal do calendário",
+    placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics",
+    ligar: "Ligar",
+    aLigar: "A ligar…",
+    ligado: (n: number) =>
+      `Calendário ligado: ${n} compromisso${n === 1 ? "" : "s"} nos próximos 4 meses.`,
+    estado: (quando: string, n: number) =>
+      `Atualizado ${quando} · ${n} compromisso${n === 1 ? "" : "s"} nos próximos 4 meses`,
+    atualizar: "Atualizar",
+    desligar: "Desligar",
+    confirmarDesligar: "Desligar este calendário? As horas ocupadas deixam de aparecer na agenda.",
+    ondeEncontro: "Onde encontro o endereço?",
+    fornecedores: {
+      google: "Google Calendar",
+      outlook: "Outlook",
+      apple: "Calendário da Apple (iCloud)",
+      outro: "Calendário",
+    } as Record<string, string>,
+    passos: {
+      google: [
+        "Abra calendar.google.com no computador e carregue na roda dentada › Definições.",
+        "À esquerda, em «Definições dos meus calendários», escolha o calendário.",
+        "Em «Integrar calendário», copie o «Endereço secreto no formato iCal».",
+      ],
+      outlook: [
+        "No Outlook na web: Definições › Calendário › Calendários partilhados.",
+        "Em «Publicar um calendário», escolha o calendário e «Pode ver quando estou ocupado».",
+        "Carregue em Publicar e copie a ligação ICS.",
+      ],
+      apple: [
+        "Na app Calendário do iPhone, toque em Calendários e no (i) do calendário.",
+        "Ligue «Calendário público» e toque em «Partilhar ligação».",
+        "Copie a ligação (começa por webcal://).",
+      ],
+    },
+    privacidadeEntrada:
+      "Só guardamos a hora de início e de fim de cada compromisso. Títulos, locais e descrições não saem do seu calendário. Os compromissos marcados como «Livre» não contam.",
+    saidaTitulo: "Ver as consultas no seu calendário",
+    saidaAjuda:
+      "Uma ligação privada que o seu calendário subscreve. As consultas aparecem como «Consulta» ou «Videoconsulta», sem o nome do utente.",
+    criarLigacao: "Criar ligação privada",
+    ligacaoPrivada: "Ligação privada",
+    copiar: "Copiar",
+    copiado: "Copiado",
+    abrirGoogle: "Adicionar ao Google Calendar",
+    abrirApple: "Abrir no Calendário (Apple, Outlook)",
+    iniciais: "Mostrar as iniciais do utente (ex.: H.R.)",
+    iniciaisAjuda: "As iniciais ficam guardadas também no fornecedor do seu calendário.",
+    novaLigacao: "Gerar nova ligação",
+    confirmarNova: "A ligação atual deixa de funcionar e terá de subscrever a nova. Continuar?",
+    confirmarDesligarFeed:
+      "Desligar a ligação privada? O seu calendário deixa de receber as consultas.",
+    privacidadeSaida:
+      "Quem tiver esta ligação vê as horas das suas consultas: não a partilhe. O Google atualiza calendários subscritos de tempos a tempos, o que pode demorar algumas horas.",
+    erros: {
+      endereco:
+        "Esse endereço não é de um calendário suportado (Google, Outlook ou iCloud). Confirme que copiou o endereço iCal.",
+      acesso:
+        "O calendário recusou o acesso. Confirme que copiou o endereço secreto (privado) e que continua válido.",
+      formato: "Não foi possível ler esse calendário.",
+      rede: "Não foi possível contactar o calendário. Tente de novo daqui a pouco.",
+      duplicado: "Esse calendário já está ligado.",
+      erro: "Não foi possível ligar o calendário.",
+    },
+    ocupadoAgenda: "Ocupado (calendário pessoal)",
+    avisoOcupado: "Tem um compromisso no seu calendário pessoal a esta hora.",
   },
   identidade: {
     titulo: "Assinatura e vinheta",
@@ -3108,10 +3202,18 @@ const en: Dicionario = {
     } as Record<string, string>,
     consultasN: (n: number) => `${n} appointment${n === 1 ? "" : "s"}`,
     porMesAno: "Billed in the last 12 months",
+    escolherMes: "Pick a month",
+    meses: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     objetivo: {
       titulo: "Billing goal",
+      convite:
+        "Set a monthly goal and see how many appointments you need, whether your schedule fits and automatic suggestions.",
+      ativar: "Set a goal",
+      esconder: "Hide",
+      notaBruto:
+        "Gross amount, before Social Security and income tax. Check the rates that apply to you with your accountant.",
       sub: "How many appointments you need per month to reach your goal, whether your schedule allows it and what moves the result most. Calculated from your last 12 months.",
-      meta: "Monthly goal",
+      meta: "Monthly goal (gross)",
       preco: "Average value per appointment",
       repor: "reset",
       precisa: "You need",
@@ -3954,6 +4056,80 @@ const en: Dicionario = {
     nifInvalido: "Invalid NIF (9 digits).",
     snsInvalido: "The SNS number has 9 digits.",
     guardar: "Save",
+  },
+  calendarioExterno: {
+    titulo: "Personal calendar (Google, Outlook, Apple)",
+    sub: "Connect the calendar you already use. Busy times show in the schedule and are no longer offered for booking, and Vivara appointments can show in your calendar.",
+    entradaTitulo: "Bring busy times into Vivara",
+    entradaAjuda:
+      "Paste your calendar's secret iCal address. It refreshes every 10 minutes while you use Vivara.",
+    endereco: "Calendar iCal address",
+    placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics",
+    ligar: "Connect",
+    aLigar: "Connecting…",
+    ligado: (n: number) =>
+      `Calendar connected: ${n} event${n === 1 ? "" : "s"} in the next 4 months.`,
+    estado: (quando: string, n: number) =>
+      `Updated ${quando} · ${n} event${n === 1 ? "" : "s"} in the next 4 months`,
+    atualizar: "Refresh",
+    desligar: "Disconnect",
+    confirmarDesligar: "Disconnect this calendar? Busy times will no longer show in the schedule.",
+    ondeEncontro: "Where do I find the address?",
+    fornecedores: {
+      google: "Google Calendar",
+      outlook: "Outlook",
+      apple: "Apple Calendar (iCloud)",
+      outro: "Calendar",
+    } as Record<string, string>,
+    passos: {
+      google: [
+        "Open calendar.google.com on a computer and click the gear › Settings.",
+        "On the left, under “Settings for my calendars”, pick the calendar.",
+        "Under “Integrate calendar”, copy the “Secret address in iCal format”.",
+      ],
+      outlook: [
+        "In Outlook on the web: Settings › Calendar › Shared calendars.",
+        "Under “Publish a calendar”, pick the calendar and “Can view when I'm busy”.",
+        "Click Publish and copy the ICS link.",
+      ],
+      apple: [
+        "In the iPhone Calendar app, tap Calendars and the (i) next to the calendar.",
+        "Turn on “Public Calendar” and tap “Share Link”.",
+        "Copy the link (it starts with webcal://).",
+      ],
+    },
+    privacidadeEntrada:
+      "We only store each event's start and end time. Titles, places and descriptions stay in your calendar. Events marked as “Free” don't count.",
+    saidaTitulo: "See appointments in your calendar",
+    saidaAjuda:
+      "A private link your calendar subscribes to. Appointments show as “Appointment” or “Video appointment”, without the patient's name.",
+    criarLigacao: "Create private link",
+    ligacaoPrivada: "Private link",
+    copiar: "Copy",
+    copiado: "Copied",
+    abrirGoogle: "Add to Google Calendar",
+    abrirApple: "Open in Calendar (Apple, Outlook)",
+    iniciais: "Show the patient's initials (e.g. H.R.)",
+    iniciaisAjuda: "The initials are also stored by your calendar provider.",
+    novaLigacao: "Generate new link",
+    confirmarNova:
+      "The current link will stop working and you'll need to subscribe to the new one. Continue?",
+    confirmarDesligarFeed:
+      "Turn off the private link? Your calendar will stop receiving appointments.",
+    privacidadeSaida:
+      "Anyone with this link sees your appointment times: don't share it. Google refreshes subscribed calendars from time to time, which can take a few hours.",
+    erros: {
+      endereco:
+        "That address isn't from a supported calendar (Google, Outlook or iCloud). Check that you copied the iCal address.",
+      acesso:
+        "The calendar refused access. Check that you copied the secret (private) address and that it's still valid.",
+      formato: "That calendar couldn't be read.",
+      rede: "The calendar couldn't be reached. Try again shortly.",
+      duplicado: "That calendar is already connected.",
+      erro: "The calendar couldn't be connected.",
+    },
+    ocupadoAgenda: "Busy (personal calendar)",
+    avisoOcupado: "You have an event in your personal calendar at this time.",
   },
   identidade: {
     titulo: "Signature and stamp",

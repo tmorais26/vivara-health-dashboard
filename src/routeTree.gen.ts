@@ -31,6 +31,7 @@ import { Route as MarcarSlugRouteImport } from './routes/marcar.$slug'
 import { Route as PagarTokenRouteImport } from './routes/pagar.$token'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
 import { Route as VerificarCodigoRouteImport } from './routes/verificar.$codigo'
+import { Route as ApiCalendarioTokenRouteImport } from './routes/api/calendario.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -142,6 +143,11 @@ const VerificarCodigoRoute = VerificarCodigoRouteImport.update({
   path: '/verificar/$codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCalendarioTokenRoute = ApiCalendarioTokenRouteImport.update({
+  id: '/api/calendario/$token',
+  path: '/api/calendario/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -166,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/verificar/$codigo': typeof VerificarCodigoRoute
+  '/api/calendario/$token': typeof ApiCalendarioTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/verificar/$codigo': typeof VerificarCodigoRoute
+  '/api/calendario/$token': typeof ApiCalendarioTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -215,6 +223,7 @@ export interface FileRoutesById {
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/verificar/$codigo': typeof VerificarCodigoRoute
+  '/api/calendario/$token': typeof ApiCalendarioTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -241,6 +250,7 @@ export interface FileRouteTypes {
     | '/pagar/$token'
     | '/utentes/$utenteId'
     | '/verificar/$codigo'
+    | '/api/calendario/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
     | '/pagar/$token'
     | '/utentes/$utenteId'
     | '/verificar/$codigo'
+    | '/api/calendario/$token'
   id:
     | '__root__'
     | '/'
@@ -289,6 +300,7 @@ export interface FileRouteTypes {
     | '/pagar/$token'
     | '/utentes/$utenteId'
     | '/verificar/$codigo'
+    | '/api/calendario/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -314,6 +326,7 @@ export interface RootRouteChildren {
   PagarTokenRoute: typeof PagarTokenRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
   VerificarCodigoRoute: typeof VerificarCodigoRoute
+  ApiCalendarioTokenRoute: typeof ApiCalendarioTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -472,6 +485,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerificarCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/calendario/$token': {
+      id: '/api/calendario/$token'
+      path: '/api/calendario/$token'
+      fullPath: '/api/calendario/$token'
+      preLoaderRoute: typeof ApiCalendarioTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -498,6 +518,7 @@ const rootRouteChildren: RootRouteChildren = {
   PagarTokenRoute: PagarTokenRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,
   VerificarCodigoRoute: VerificarCodigoRoute,
+  ApiCalendarioTokenRoute: ApiCalendarioTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Lightbulb, Target } from "lucide-react";
+import { Info, Lightbulb, Target } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { euros } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -35,7 +35,13 @@ function chaveMeta(espaco: string) {
 
 // Objetivo de faturação: quantas consultas faltam para chegar à meta mensal, se o horário chega,
 // e o que mais mexe no resultado. Tudo calculado no browser a partir dos dados do próprio espaço.
-export function ObjetivoFaturacao({ ano }: { ano: ResumoAno }) {
+export function ObjetivoFaturacao({
+  ano,
+  onEsconder,
+}: {
+  ano: ResumoAno;
+  onEsconder?: () => void;
+}) {
   const ti = useT().insights;
   const to = ti.objetivo;
   const idioma = useIdioma();
@@ -166,6 +172,15 @@ export function ObjetivoFaturacao({ ano }: { ano: ResumoAno }) {
             {to.titulo}
           </h2>
           <p className="mt-1 max-w-xl text-xs text-muted-foreground">{to.sub}</p>
+          {onEsconder && (
+            <button
+              type="button"
+              onClick={onEsconder}
+              className="mt-1 text-[11px] text-muted-foreground underline hover:text-foreground"
+            >
+              {to.esconder}
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap gap-3">
           <label className="text-[11px] text-muted-foreground">
@@ -206,8 +221,12 @@ export function ObjetivoFaturacao({ ano }: { ano: ResumoAno }) {
           </label>
         </div>
       </div>
+      <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        <Info className="mt-0.5 h-3 w-3 shrink-0" />
+        {to.notaBruto}
+      </p>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-background p-4">
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
             {to.precisa}

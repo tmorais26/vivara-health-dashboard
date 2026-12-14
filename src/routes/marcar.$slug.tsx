@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarCheck, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { euros } from "@/lib/faturacao";
+import { atualizarCalendariosPublicos } from "@/lib/calendario-externo.functions";
 import { useIdioma, useT } from "@/lib/i18n";
 
 // Página pública de marcação online de um consultório/clínica. Sem sessão.
@@ -53,6 +54,14 @@ function MarcarPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
   const [feito, setFeito] = useState<{ estado: string; token: string | null } | null>(null);
+  // Calendários pessoais dos profissionais: atualizados antes de mostrar as vagas.
+  const [calendariosProntos, setCalendariosProntos] = useState(false);
+
+  useEffect(() => {
+    void atualizarCalendariosPublicos({ data: { slug } })
+      .catch(() => undefined)
+      .finally(() => setCalendariosProntos(true));
+  }, [slug]);
 
   useEffect(() => {
     void supabase.rpc("pagina_marcacao", { p_slug: slug }).then(({ data, error }) => {
@@ -64,7 +73,7 @@ function MarcarPage() {
   }, [slug]);
 
   useEffect(() => {
-    if (!servico || !prof) return;
+    if (!servico || !prof || !calendariosProntos) return;
     setVagas(null);
     setHora("");
     void supabase
@@ -81,7 +90,7 @@ function MarcarPage() {
         const primeiro = v[0] ? iso(new Date(v[0])) : "";
         setDia((d) => (v.some((x) => iso(new Date(x)) === d) ? d : primeiro));
       });
-  }, [slug, servico, prof, inicioJanela]);
+  }, [slug, servico, prof, inicioJanela, calendariosProntos]);
 
   const porDia = useMemo(() => {
     const m = new Map<string, string[]>();

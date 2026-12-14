@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Info } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  Target,
+} from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { euros } from "@/lib/faturacao";
@@ -7,7 +14,8 @@ import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
 import { ObjetivoFaturacao, type ResumoAno } from "@/components/gestao/Objetivo";
 
-export type PeriodoInsights = "mes" | "mesPassado" | "trimestre" | "ano";
+/** Períodos rápidos, ou um mês específico no formato AAAA-MM. */
+export type PeriodoInsights = "mes" | "mesPassado" | "trimestre" | "ano" | `${number}-${number}`;
 
 type Resumo = {
   faturado?: number;
@@ -40,6 +48,11 @@ export function intervaloInsights(p: PeriodoInsights) {
   if (p === "mes") return { de: iso(new Date(a, m, 1)), ate: iso(new Date(a, m + 1, 0)) };
   if (p === "mesPassado") return { de: iso(new Date(a, m - 1, 1)), ate: iso(new Date(a, m, 0)) };
   if (p === "trimestre") return { de: iso(new Date(a, m - 2, 1)), ate: iso(new Date(a, m + 1, 0)) };
+  const mm = /^(\d{4})-(\d{2})$/.exec(p);
+  if (mm) {
+    const [ano, mes] = [Number(mm[1]), Number(mm[2]) - 1];
+    return { de: iso(new Date(ano, mes, 1)), ate: iso(new Date(ano, mes + 1, 0)) };
+  }
   return { de: `${a}-01-01`, ate: `${a}-12-31` };
 }
 
@@ -52,6 +65,24 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
   const { atual } = useSessao();
   const [d, setD] = useState<Dados | null>(null);
   const [ano, setAno] = useState<ResumoAno | null>(null);
+  // O objetivo de faturação é opcional: cada médico liga-o se quiser (guardado neste browser).
+  const chaveObjetivo = `vivara.objetivo.ativo.${atual?.espaco_id ?? ""}`;
+  const [objetivo, setObjetivo] = useState(false);
+  useEffect(() => {
+    try {
+      setObjetivo(window.localStorage.getItem(chaveObjetivo) === "1");
+    } catch {
+      setObjetivo(false);
+    }
+  }, [chaveObjetivo]);
+  function mudarObjetivo(v: boolean) {
+    setObjetivo(v);
+    try {
+      window.localStorage.setItem(chaveObjetivo, v ? "1" : "0");
+    } catch {
+      // sem armazenamento local: vale só nesta visita
+    }
+  }
 
   // Últimos 12 meses (mês atual incluído): gráfico mensal e objetivo, seja qual for o período.
   useEffect(() => {
@@ -154,7 +185,29 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
         <Cartao rotulo={ti.agendado} valor={euros(n(d.agendado_futuro))} ti={ti} />
       </div>
 
-      {ano && <ObjetivoFaturacao ano={ano} />}
+      {ano &&
+        (objetivo ? (
+          <ObjetivoFaturacao ano={ano} onEsconder={() => mudarObjetivo(false)} />
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-surface-raised px-5 py-4">
+            <div className="flex items-start gap-2">
+              <Target className="mt-0.5 h-4 w-4 text-muted-foreground" />
+              <div>
+                <div className="text-sm font-medium text-foreground">{ti.objetivo.titulo}</div>
+                <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">
+                  {ti.objetivo.convite}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => mudarObjetivo(true)}
+              className="rounded-full border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-accent"
+            >
+              {ti.objetivo.ativar}
+            </button>
+          </div>
+        ))}
 
       {ano && ano.por_mes.length > 1 && (
         <section className="rounded-2xl border border-border bg-surface-raised p-5">
@@ -293,6 +346,80 @@ function Cartao({
               {ti.vsAnterior(`${variacao > 0 ? "+" : ""}${variacao}%`)}
             </>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Escolha de um mês específico, em grelha (ano e 12 meses).
+export function EscolherMes({
+  valor,
+  onEscolher,
+}: {
+  valor: PeriodoInsights;
+  onEscolher: (p: PeriodoInsights) => void;
+}) {
+  const ti = useT().insights;
+  const hoje = new Date();
+  const escolhido = /^\d{4}-\d{2}$/.test(valor) ? valor : null;
+  const [aberto, setAberto] = useState(false);
+  const [ano, setAno] = useState(escolhido ? Number(escolhido.slice(0, 4)) : hoje.getFullYear());
+  const rotulo = escolhido
+    ? `${ti.meses[Number(escolhido.slice(5, 7)) - 1]} ${escolhido.slice(0, 4)}`
+    : ti.escolherMes;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={aberto}
+        onClick={() => setAberto((x) => !x)}
+        className={`rounded-full px-3 py-1 text-xs ${escolhido ? "bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
+      >
+        {rotulo} ▾
+      </button>
+      {aberto && (
+        <div className="absolute left-0 z-20 mt-1 w-60 rounded-xl border border-border bg-background p-3 shadow-lg">
+          <div className="mb-2 flex items-center justify-between">
+            <button
+              type="button"
+              aria-label="−1"
+              onClick={() => setAno((a) => a - 1)}
+              className="rounded-full p-1 hover:bg-accent"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <span className="tabular text-sm font-medium text-foreground">{ano}</span>
+            <button
+              type="button"
+              aria-label="+1"
+              disabled={ano >= hoje.getFullYear()}
+              onClick={() => setAno((a) => a + 1)}
+              className="rounded-full p-1 hover:bg-accent disabled:opacity-30"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {ti.meses.map((nome, i) => {
+              const chave = `${ano}-${String(i + 1).padStart(2, "0")}` as PeriodoInsights;
+              const futuro = new Date(ano, i, 1) > hoje;
+              return (
+                <button
+                  key={chave}
+                  type="button"
+                  disabled={futuro}
+                  onClick={() => {
+                    onEscolher(chave);
+                    setAberto(false);
+                  }}
+                  className={`rounded-lg px-2 py-1.5 text-xs ${chave === escolhido ? "bg-foreground text-background" : "text-foreground hover:bg-accent"} disabled:opacity-30`}
+                >
+                  {nome}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
