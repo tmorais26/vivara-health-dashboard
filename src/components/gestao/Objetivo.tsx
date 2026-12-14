@@ -278,7 +278,7 @@ export function ObjetivoFaturacao({
         </div>
         <div className="mt-1 h-2 rounded-full bg-accent">
           <div
-            className="h-2 rounded-full bg-foreground"
+            className="h-2 rounded-full bg-chart-1"
             style={{ width: `${progresso * 100}%` }}
           />
         </div>

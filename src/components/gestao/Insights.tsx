@@ -7,7 +7,16 @@ import {
   Info,
   Target,
 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { euros } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -57,6 +66,13 @@ export function intervaloInsights(p: PeriodoInsights) {
 }
 
 const n = (v: number | undefined) => Number(v ?? 0);
+const CORES = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+];
 
 // Insights financeiros (médico individual): a partir das consultas realizadas e dos preços.
 export function Insights({ periodo }: { periodo: PeriodoInsights }) {
@@ -128,6 +144,27 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
     return new Date(ano, mes - 1, 1).toLocaleDateString(local, { month: "short" });
   };
   const maxDia = Math.max(1, ...d.por_dia_semana.map((x) => x.consultas));
+  // Últimos 12 meses seguidos (meses sem consultas a 0); a média conta os meses já fechados,
+  // a partir do primeiro com faturação.
+  const hojeM = new Date();
+  const chaveMes = (dt: Date) =>
+    `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+  const serie12 = ano
+    ? Array.from({ length: 12 }, (_, i) => {
+        const dt = new Date(hojeM.getFullYear(), hojeM.getMonth() - 11 + i, 1);
+        const m = ano.por_mes.find((x) => x.mes === chaveMes(dt));
+        return {
+          mes: chaveMes(dt),
+          rotulo: mesRotulo(chaveMes(dt)),
+          valor: n(m?.valor),
+          consultas: m?.consultas ?? 0,
+          atual: i === 11,
+        };
+      })
+    : null;
+  const primeiro = serie12 ? serie12.findIndex((x) => x.valor > 0) : -1;
+  const fechados = serie12 && primeiro >= 0 ? serie12.slice(primeiro, 11) : [];
+  const media = fechados.length ? fechados.reduce((t, x) => t + x.valor, 0) / fechados.length : 0;
 
   if (realizadas === 0 && n(a.faltas) === 0 && !d.agendado_futuro)
     return (
@@ -185,6 +222,150 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
         <Cartao rotulo={ti.agendado} valor={euros(n(d.agendado_futuro))} ti={ti} />
       </div>
 
+      {serie12 && serie12.some((x) => x.valor > 0) && (
+        <section className="rounded-2xl border border-border bg-surface-raised p-5">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              {ti.porMesAno}
+            </h2>
+            {media > 0 && (
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className="inline-block h-0 w-4 border-t-2 border-dashed border-chart-5" />
+                {ti.mediaMensal(euros(media))}
+              </span>
+            )}
+          </div>
+          <div className="h-60">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={serie12} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                <defs>
+                  <linearGradient id="faturadoArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.28} />
+                    <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
+                <XAxis
+                  dataKey="rotulo"
+                  stroke="var(--muted-foreground)"
+                  tick={{ fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={{ stroke: "var(--border)" }}
+                />
+                <YAxis
+                  stroke="var(--muted-foreground)"
+                  tick={{ fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={64}
+                  tickFormatter={(v: number) => euros(v)}
+                />
+                <Tooltip
+                  formatter={(v: number, _n, item) => [
+                    `${euros(v)} · ${ti.consultasN((item?.payload as { consultas: number })?.consultas ?? 0)}`,
+                    ti.faturado,
+                  ]}
+                  labelFormatter={(_l, p) =>
+                    (p?.[0]?.payload as { atual?: boolean })?.atual
+                      ? `${p?.[0]?.payload?.rotulo} (${ti.emCurso})`
+                      : String(p?.[0]?.payload?.rotulo ?? "")
+                  }
+                />
+                {media > 0 && (
+                  <ReferenceLine
+                    y={media}
+                    stroke="var(--chart-5)"
+                    strokeDasharray="5 4"
+                    strokeWidth={1.5}
+                  />
+                )}
+                <Area
+                  type="monotone"
+                  dataKey="valor"
+                  stroke="var(--chart-1)"
+                  strokeWidth={2.5}
+                  fill="url(#faturadoArea)"
+                  isAnimationActive={false}
+                  dot={{
+                    r: 3,
+                    fill: "var(--surface-raised)",
+                    stroke: "var(--chart-1)",
+                    strokeWidth: 2,
+                  }}
+                  activeDot={{ r: 5, fill: "var(--chart-1)" }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className="rounded-2xl border border-border bg-surface-raised p-5">
+          <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
+            {ti.porServico}
+          </h2>
+          <ul className="space-y-2 text-sm">
+            {d.por_servico.map((x, i) => (
+              <li key={x.nome} className="flex justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2 truncate text-foreground">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: CORES[i % CORES.length] }}
+                  />
+                  {x.nome === "—" ? ti.semServico : x.nome}{" "}
+                  <span className="text-[11px] text-muted-foreground">
+                    · {ti.consultasN(x.consultas)}
+                  </span>
+                </span>
+                <span className="tabular text-foreground">{euros(n(x.valor ?? 0))}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="rounded-2xl border border-border bg-surface-raised p-5">
+          <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
+            {ti.porTipo}
+          </h2>
+          <ul className="space-y-2 text-sm">
+            {(["presencial", "video"] as const).map((k) => (
+              <li key={k} className="flex justify-between gap-3">
+                <span className="flex items-center gap-2 text-foreground">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: k === "video" ? "var(--chart-2)" : "var(--chart-1)" }}
+                  />
+                  {ti[k]}{" "}
+                  <span className="text-[11px] text-muted-foreground">
+                    · {ti.consultasN(d.por_tipo[k]?.consultas ?? 0)}
+                  </span>
+                </span>
+                <span className="tabular text-foreground">{euros(n(d.por_tipo[k]?.valor))}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="rounded-2xl border border-border bg-surface-raised p-5">
+          <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
+            {ti.porDia}
+          </h2>
+          <ul className="space-y-1.5 text-sm">
+            {d.por_dia_semana.map((x) => (
+              <li key={x.dia} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2">
+                <span className="text-foreground">{ti.dias[x.dia]}</span>
+                <span className="h-2 rounded-full bg-accent">
+                  <span
+                    className="block h-2 rounded-full bg-chart-1"
+                    style={{ width: `${(x.consultas / maxDia) * 100}%` }}
+                  />
+                </span>
+                <span className="tabular text-[11px] text-muted-foreground">{x.consultas}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
       {ano &&
         (objetivo ? (
           <ObjetivoFaturacao ano={ano} onEsconder={() => mudarObjetivo(false)} />
@@ -208,104 +389,6 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
             </button>
           </div>
         ))}
-
-      {ano && ano.por_mes.length > 1 && (
-        <section className="rounded-2xl border border-border bg-surface-raised p-5">
-          <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
-            {ti.porMesAno}
-          </h2>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={ano.por_mes.map((x) => ({ ...x, rotulo: mesRotulo(x.mes) }))}
-                margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
-              >
-                <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
-                <XAxis
-                  dataKey="rotulo"
-                  stroke="var(--muted-foreground)"
-                  tick={{ fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={{ stroke: "var(--border)" }}
-                />
-                <YAxis
-                  stroke="var(--muted-foreground)"
-                  tick={{ fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={56}
-                  tickFormatter={(v: number) => euros(v)}
-                />
-                <Tooltip formatter={(v: number) => euros(v)} cursor={{ fill: "var(--accent)" }} />
-                <Bar
-                  dataKey="valor"
-                  fill="var(--foreground)"
-                  radius={[4, 4, 0, 0]}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <section className="rounded-2xl border border-border bg-surface-raised p-5">
-          <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
-            {ti.porServico}
-          </h2>
-          <ul className="space-y-2 text-sm">
-            {d.por_servico.map((x) => (
-              <li key={x.nome} className="flex justify-between gap-3">
-                <span className="min-w-0 truncate text-foreground">
-                  {x.nome === "—" ? ti.semServico : x.nome}{" "}
-                  <span className="text-[11px] text-muted-foreground">
-                    · {ti.consultasN(x.consultas)}
-                  </span>
-                </span>
-                <span className="tabular text-foreground">{euros(n(x.valor ?? 0))}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="rounded-2xl border border-border bg-surface-raised p-5">
-          <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
-            {ti.porTipo}
-          </h2>
-          <ul className="space-y-2 text-sm">
-            {(["presencial", "video"] as const).map((k) => (
-              <li key={k} className="flex justify-between gap-3">
-                <span className="text-foreground">
-                  {ti[k]}{" "}
-                  <span className="text-[11px] text-muted-foreground">
-                    · {ti.consultasN(d.por_tipo[k]?.consultas ?? 0)}
-                  </span>
-                </span>
-                <span className="tabular text-foreground">{euros(n(d.por_tipo[k]?.valor))}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="rounded-2xl border border-border bg-surface-raised p-5">
-          <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
-            {ti.porDia}
-          </h2>
-          <ul className="space-y-1.5 text-sm">
-            {d.por_dia_semana.map((x) => (
-              <li key={x.dia} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2">
-                <span className="text-foreground">{ti.dias[x.dia]}</span>
-                <span className="h-2 rounded-full bg-accent">
-                  <span
-                    className="block h-2 rounded-full bg-foreground"
-                    style={{ width: `${(x.consultas / maxDia) * 100}%` }}
-                  />
-                </span>
-                <span className="tabular text-[11px] text-muted-foreground">{x.consultas}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
     </div>
   );
 }
