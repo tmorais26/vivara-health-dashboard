@@ -60,7 +60,8 @@ export const Route = createFileRoute("/app-v2")({
     meta: [
       { title: "Vivara Health — App v2" },
       { name: "description", content: "Vivara Health app do utente — v2" },
-      { name: "theme-color", content: "#0b0d0f" },
+      { name: "theme-color", content: "#F8F6F0", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#141210", media: "(prefers-color-scheme: dark)" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Vivara" },
@@ -802,13 +803,13 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
   return (
     <div className="rv-rings" role="group" aria-label={L("Resumo de hoje", "Today's summary")}>
       <button type="button" className="rv-ring-btn" onClick={() => go(withState.length ? "data" : "upload")}>
-        <Ring pct={withState.length ? inRange / withState.length : 0} c1="#7cc4ff" c2="#3b82f6">
+        <Ring pct={withState.length ? inRange / withState.length : 0} c1="var(--ring1a)" c2="var(--ring1b)">
           {withState.length ? <><span className="rv-ring-num">{inRange}</span><span className="rv-ring-of">/{withState.length}</span></> : <span className="rv-ring-num rv-ring-none">—</span>}
         </Ring>
         <span className="rv-ring-label">{L("No intervalo", "In range")} {Icon.chev}</span>
       </button>
       <button type="button" className="rv-ring-btn" onClick={() => go("consultas")}>
-        <Ring pct={days == null ? 0 : Math.max(0.08, 1 - Math.min(days, 30) / 30)} c1="#e4ff7a" c2="#7ed321">
+        <Ring pct={days == null ? 0 : Math.max(0.08, 1 - Math.min(days, 30) / 30)} c1="var(--ring2a)" c2="var(--ring2b)">
           {days == null ? <span className="rv-ring-num rv-ring-none">—</span>
             : days === 0 ? <span className="rv-ring-num rv-ring-sm">{L("Hoje", "Today")}</span>
             : <><span className="rv-ring-num">{days}</span><span className="rv-ring-of">{days === 1 ? L("dia", "day") : L("dias", "days")}</span></>}
@@ -817,14 +818,14 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
       </button>
       {recovery != null ? (
         <button type="button" className="rv-ring-btn" onClick={() => go("devices")}>
-          <Ring pct={recovery / 100} c1="#c4b5fd" c2="#7c5cff">
+          <Ring pct={recovery / 100} c1="var(--ring3a)" c2="var(--ring3b)">
             <span className="rv-ring-num">{Math.round(recovery)}</span><span className="rv-ring-of">%</span>
           </Ring>
           <span className="rv-ring-label">{L("Recuperação Whoop", "Whoop recovery")} {Icon.chev}</span>
         </button>
       ) : (
         <button type="button" className="rv-ring-btn" onClick={() => go("diary")}>
-          <Ring pct={logged / 7} c1="#c4b5fd" c2="#7c5cff">
+          <Ring pct={logged / 7} c1="var(--ring3a)" c2="var(--ring3b)">
             <span className="rv-ring-num">{logged}</span><span className="rv-ring-of">/7</span>
           </Ring>
           <span className="rv-ring-label">{L("Registos", "Entries")} {Icon.chev}</span>
@@ -846,7 +847,7 @@ function HomeTop() {
   return (
     <div className="rv-w-top">
       <button type="button" className="rv-w-avatar" onClick={() => go("profile")} aria-label={L("Perfil", "Profile")}>
-        {(firstName || "?").slice(0, 1).toUpperCase()}
+        <span className="rv-w-avatar-in">{(firstName || "?").slice(0, 1).toUpperCase()}</span>
       </button>
       <button type="button" className="rv-w-date" onClick={() => go({ route: "registos", view: "calendario" })} aria-label={L("Calendário dos seus registos", "Calendar of your records")}>
         {L("HOJE", "TODAY")} · {date}
@@ -3629,7 +3630,7 @@ function ShareUploadScreen() {
         {step === "saved" && (
           <div className="rv-up-center">
             <div className="rv-import-mark">
-              <svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="var(--lime)"/><path d="M9 16 L14 21 L23 11" stroke="#0b0d0f" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              <svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="var(--lime-fill, var(--lime))"/><path d="M9 16 L14 21 L23 11" stroke="#1B1D1C" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </div>
             <div className="rv-up-center-title">{L("Análise guardada","Lab result saved")}</div>
             <div className="rv-up-center-sub">
@@ -4710,7 +4711,7 @@ function DiarioScreen() {
         <div className="rv-body">
           <div className="rv-schedule-done">
             <div className="rv-import-mark">
-              <svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="var(--lime)"/><path d="M9 16 L14 21 L23 11" stroke="#0b0d0f" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              <svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="var(--lime-fill, var(--lime))"/><path d="M9 16 L14 21 L23 11" stroke="#1B1D1C" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </div>
             <div className="rv-import-title">{L("Registo guardado", "Entry saved")}</div>
             <div className="rv-import-sub">{L("Fica guardado neste telemóvel, só para si. A clínica não vê o diário.", "Kept on this phone, just for you. The clinic doesn't see the diary.")}</div>
@@ -6007,7 +6008,7 @@ function ScheduleAnalysis() {
         ) : (
           <div className="rv-schedule-done">
             <div className="rv-import-mark">
-              <svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="var(--lime)"/><path d="M9 16 L14 21 L23 11" stroke="#0b0d0f" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              <svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="var(--lime-fill, var(--lime))"/><path d="M9 16 L14 21 L23 11" stroke="#1B1D1C" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </div>
             <div className="rv-import-title">{L("Marcação confirmada", "Booking confirmed")}</div>
             <div className="rv-import-sub">{L("Reanálise de Estradiol", "Estradiol re-test")}<br/>{date} · Synlab Lumiar</div>
