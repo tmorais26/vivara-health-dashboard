@@ -33,6 +33,7 @@ const pag = await bundle("src/lib/pagamentos.ts", "pagamentos.mjs");
 const sub = await bundle("src/lib/subscricao.ts", "subscricao.mjs");
 const levar = await bundle("src/lib/levar-consulta.ts", "levar.mjs");
 const store = await bundle("src/lib/patient.store.ts", "patient-store.mjs");
+const ciclo = await bundle("src/lib/ciclo.ts", "ciclo.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -532,6 +533,47 @@ test("sintomas: intensidade 1 a 5, data válida, ordem por data", () => {
   ]);
   assert.deepEqual(l.map((x) => x.intensity), [5, 3]); assert.equal(l[0].note, "forte");
 });
+
+console.log("Ciclo menstrual");
+{
+  const D = (f, s = []) => ({ fluxo: f, sintomas: s });
+  const dias = {
+    "2026-09-01": D("medio"), "2026-09-02": D("abundante"), "2026-09-04": D("leve"),   // dia 3 esquecido: mesmo período
+    "2026-09-15": D("spotting"),                                                        // spotting sozinho não é período
+    "2026-09-29": D("medio"), "2026-09-30": D("leve"),
+    "2026-10-28": D("leve"), "2026-10-29": D("medio"), "2026-10-30": D("leve"),
+    "2026-11-10": { sintomas: ["colicas", "inventado"] },
+  };
+  test("períodos: dias seguidos com fluxo; um dia esquecido não parte; spotting não conta", () => {
+    const ps = ciclo.periodos(ciclo.parseDias(dias));
+    assert.deepEqual(ps.map((p) => [p.inicio, p.dias]), [["2026-09-01", 4], ["2026-09-29", 2], ["2026-10-28", 3]]);
+  });
+  test("ciclos, médias e variação", () => {
+    const ps = ciclo.periodos(ciclo.parseDias(dias));
+    const cs = ciclo.ciclos(ps);
+    assert.deepEqual(cs.map((c) => c.dias), [28, 29]);
+    const r = ciclo.resumo(cs, ps);
+    assert.equal(r.media, 29); assert.equal(r.min, 28); assert.equal(r.max, 29); assert.equal(r.periodoMedio, 3);
+  });
+  test("dia do ciclo numa data e próximo período provável", () => {
+    const ps = ciclo.periodos(ciclo.parseDias(dias));
+    assert.equal(ciclo.diaDoCiclo(ps, "2026-11-10"), 14);
+    assert.equal(ciclo.diaDoCiclo(ps, "2026-08-01"), null);
+    const prox = ciclo.proximoProvavel(ps, ciclo.resumo(ciclo.ciclos(ps), ps));
+    assert.equal(prox.inicio, "2026-11-26");
+    assert.equal(ciclo.proximoProvavel(ps.slice(0, 2), ciclo.resumo(ciclo.ciclos(ps.slice(0, 2)), ps.slice(0, 2))), null);
+  });
+  test("leitura defensiva: sintomas desconhecidos e dias vazios saem; gravar dia vazio apaga", () => {
+    const d = ciclo.parseDias({ "2026-11-10": { sintomas: ["colicas", "inventado"] }, "lixo": { fluxo: "medio" }, "2026-11-11": { fluxo: "x", sintomas: [] } });
+    assert.deepEqual(Object.keys(d), ["2026-11-10"]); assert.deepEqual(d["2026-11-10"].sintomas, ["colicas"]);
+    assert.deepEqual(Object.keys(ciclo.comDia(d, "2026-11-10", { sintomas: [] })), []);
+    assert.equal(ciclo.comDia(d, "2026-11-12", { fluxo: "leve", sintomas: [] })["2026-11-12"].fluxo, "leve");
+  });
+  test("intervalos impossíveis não entram na média", () => {
+    const ps = [{ inicio: "2026-01-01", fim: "2026-01-04", dias: 4 }, { inicio: "2026-06-01", fim: "2026-06-03", dias: 3 }];
+    assert.deepEqual(ciclo.ciclos(ps), []);
+  });
+}
 
 console.log("Para levar à consulta");
 test("resumo: série por ordem de data, unidade e período", () => {

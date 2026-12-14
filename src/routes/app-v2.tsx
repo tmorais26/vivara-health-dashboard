@@ -12,7 +12,7 @@ import { CONDITION_LIST, searchConditions } from "@/lib/conditions";
 import { dayKey, dayOf, monthGrid, monthName, shiftMonth } from "@/lib/calendar";
 import {
   loadReminders, addReminder, removeReminder, loadConditions, saveCondition, removeCondition, loadRead, markRead,
-  loadDiary, addDiary, loadSymptoms, addSymptom,
+  loadDiary, addDiary, loadSymptoms, addSymptom, loadCiclo, loadCicloOn, setCicloOn, saveCicloDia, apagarCiclo,
   type Reminder, type PatientCondition, type ConditionStatus, type DiaryEntry,
 } from "@/lib/patient.store";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,6 +28,7 @@ import { getMyFreeMonths } from "@/lib/referral.functions";
 import { estadoSubscricao, iniciarSubscricao, confirmarSubscricao, cancelarSubscricao, type EstadoSubscricao } from "@/lib/subscricao.functions";
 import { fmtPreco, DIAS_TOLERANCIA, type Plano } from "@/lib/subscricao";
 import { addItem, hasItem, removeItem, resumir, setNota, NOTA_MAX, MAX_ITEMS, type LevarItem } from "@/lib/levar-consulta";
+import { periodos, ciclos, resumo as resumoCiclo, diaDoCiclo, proximoProvavel, addDias, SINTOMAS_CICLO, FLUXOS, MARCADORES_CICLO, type DiasCiclo, type Fluxo } from "@/lib/ciclo";
 import {
   normalizeCode, normalizeInvite, referralParams, doctorSignupLink, asReferralResult, type ReferralResult, type FreeMonth,
 } from "@/lib/referral";
@@ -80,7 +81,7 @@ type RouteId =
   | "diary" | "consultas" | "profile" | "marker" | "summary" | "schedule" | "devices" | "assistente"
   | "recomendar" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
   | "sintomas" | "nutricao" | "registos" | "documento" | "guardadas" | "calendario" | "condicoes"
-  | "exames" | "documentos" | "meusdados" | "pagamentos" | "planos" | "levar";
+  | "exames" | "documentos" | "meusdados" | "pagamentos" | "planos" | "levar" | "ciclo";
 
 type NavRoute =
   | RouteId
@@ -131,6 +132,11 @@ interface MarkerPoint {
 // ─── Contexts ────────────────────────────────────────
 const NavCtx = createContext<NavCtxValue>({ go: () => {}, current: "home", showToast: () => {}, logout: () => {} });
 const useNav = () => useContext(NavCtx);
+
+// Aspeto: segue o telemóvel, ou fica sempre claro / sempre escuro. Preferência deste aparelho.
+type Tema = "sistema" | "claro" | "escuro";
+const TemaCtx = createContext<{ tema: Tema; setTema: (t: Tema) => void }>({ tema: "sistema", setTema: () => {} });
+const useTema = () => useContext(TemaCtx);
 
 interface LangCtxValue {
   lang: Lang;
@@ -865,8 +871,17 @@ function HomeMonitors() {
   const lastLab = uploads.map((u) => u.collectedISO).sort().pop();
   const todays = diary.find((e) => dayKey(new Date(e.at)) === dayKey(today));
   const faces = ["😔", "😐", "🙂", "😊", "🤩"];
+  const ciclo = useCiclo();
+  const diaC = ciclo.on ? diaDoCiclo(ciclo.ps, dayKey(new Date())) : null;
   return (
     <div className="rv-w-tiles">
+      {ciclo.on && (
+        <button type="button" className="rv-w-tile rv-w-tile-wide" onClick={() => go("ciclo")}>
+          <span className="rv-w-tile-head">{L("CICLO", "CYCLE")} {Icon.chev}</span>
+          <span className="rv-w-tile-main">{diaC ? L(`Dia ${diaC} do ciclo`, `Cycle day ${diaC}`) : L("Registe o início do período", "Log when your period starts")}</span>
+          {ciclo.prox && <span className="rv-w-tile-sub">{L(`Próximo período provável: ${fmtDay(ciclo.prox.inicio, lang, true)}`, `Next period likely: ${fmtDay(ciclo.prox.inicio, lang, true)}`)}</span>}
+        </button>
+      )}
       <button type="button" className="rv-w-tile" onClick={() => go("data")}>
         <span className="rv-w-tile-head">{L("ANÁLISES", "LAB RESULTS")} {Icon.chev}</span>
         {withState.length ? (
@@ -1551,6 +1566,7 @@ function DadosScreen() {
   // só aparecem os marcadores carregados.
   const markers = useMarkers();
   const levarN = useLevar().items.length;
+  const cicloOn = useCiclo().on;
   // Grelha (tipo monitor) ou lista com gráfico; fica lembrado neste telemóvel.
   const [vista, setVista] = useState<"grelha" | "lista">("grelha");
   useEffect(() => { try { if (localStorage.getItem("rv-dados-vista") === "lista") setVista("lista"); } catch { /* privado */ } }, []);
@@ -1612,6 +1628,16 @@ function DadosScreen() {
               <div className="rv-list-text">
                 <span className="rv-list-name">{L("Para levar à consulta","To bring to my appointment")}</span>
                 <span className="rv-list-sub">{levarN === 1 ? L("1 marcador na lista","1 marker on the list") : L(`${levarN} marcadores na lista`, `${levarN} markers on the list`)}</span>
+              </div>
+              <span className="rv-chev">{Icon.chev}</span>
+            </a>
+          )}
+          {cicloOn && (
+            <a className="rv-list-row" style={{cursor: "pointer"}} onClick={() => go("ciclo")}>
+              <div className="rv-list-icon">{CalIcon}</div>
+              <div className="rv-list-text">
+                <span className="rv-list-name">{L("Ciclo menstrual","Menstrual cycle")}</span>
+                <span className="rv-list-sub">{L("Calendário, fluxo e sintomas","Calendar, flow and symptoms")}</span>
               </div>
               <span className="rv-chev">{Icon.chev}</span>
             </a>
@@ -1697,6 +1723,197 @@ function DadosScreen() {
 }
 
 // ─── Marker Detail ───────────────────────────────────
+// ─── Ciclo menstrual ─────────────────────────────────
+// Calendário com dias de período, fluxo e sintomas. Só neste telemóvel; não
+// calcula janela fértil nem ovulação (ver lib/ciclo.ts).
+function useCiclo() {
+  const [on, setOn] = useState(false);
+  const [dias, setDias] = useState<DiasCiclo>({});
+  useStoreReload(() => { setOn(loadCicloOn()); setDias(loadCiclo()); });
+  const ps = useMemo(() => periodos(dias), [dias]);
+  const cs = useMemo(() => ciclos(ps), [ps]);
+  const r = useMemo(() => resumoCiclo(cs, ps), [cs, ps]);
+  return { on, dias, ps, cs, r, prox: proximoProvavel(ps, r) };
+}
+
+const FLUXO_TXT: Record<Fluxo, { pt: string; en: string }> = {
+  spotting: { pt: "Spotting", en: "Spotting" }, leve: { pt: "Leve", en: "Light" }, medio: { pt: "Médio", en: "Medium" }, abundante: { pt: "Abundante", en: "Heavy" },
+};
+
+function CicloScreen() {
+  const { go, showToast } = useNav();
+  const { L, lang } = useLang();
+  const today = useNow(60_000);
+  const todayKey = dayKey(today);
+  const { on, dias, ps, cs, r, prox } = useCiclo();
+  const [ym, setYm] = useState({ year: today.getFullYear(), month: today.getMonth() });
+  const [sel, setSel] = useState(todayKey);
+  const [fluxo, setFluxo] = useState<Fluxo | null>(null);
+  const [sint, setSint] = useState<Set<string>>(new Set());
+  const [nota, setNota] = useState("");
+  const [confirmOff, setConfirmOff] = useState(false);
+  useEffect(() => {
+    const d = dias[sel];
+    setFluxo(d?.fluxo ?? null); setSint(new Set(d?.sintomas ?? [])); setNota(d?.nota ?? "");
+  }, [sel, dias]);
+
+  const dia = diaDoCiclo(ps, todayKey);
+  const estimados = new Set<string>();
+  if (prox) for (let i = 0; i < prox.dias; i++) estimados.add(addDias(prox.inicio, i));
+  const futuro = sel > todayKey;
+  const fmtK = (k: string) => fmtDay(k, lang, true);
+  const weekdays = lang === "en" ? ["M", "T", "W", "T", "F", "S", "S"] : ["S", "T", "Q", "Q", "S", "S", "D"];
+
+  if (!on) {
+    return (
+      <SubScreen title={L("Ciclo menstrual", "Menstrual cycle")} onBack={() => go("profile")}>
+        <div className="rv-w-start" style={{marginTop: 4}}>
+          <div className="rv-w-start-eyebrow">{L("CALENDÁRIO DO CICLO", "CYCLE CALENDAR")}</div>
+          <div className="rv-w-start-title">{L("Acompanhar o ciclo", "Track your cycle")}</div>
+          <ul className="rv-plan-facts" style={{margin: "10px 0 0"}}>
+            <li>{L("Dias de período e fluxo, e sintomas de cada dia.", "Period days and flow, and symptoms for each day.")}</li>
+            <li>{L("Duração dos seus ciclos e do período, e quanto variam.", "How long your cycles and periods last, and how much they vary.")}</li>
+            <li>{L("Nas análises hormonais, mostra em que dia do ciclo foi a colheita.", "On hormone results, shows which cycle day the sample was taken.")}</li>
+            <li>{L("Fica só neste telemóvel. Não vai para a sua conta nem para a clínica.", "Stays on this phone only. It isn't sent to your account or the clinic.")}</li>
+            <li>{L("Não serve para evitar nem para planear uma gravidez.", "It can't be used to avoid or plan a pregnancy.")}</li>
+          </ul>
+          <button type="button" className="rv-w-start-btn" onClick={() => { setCicloOn(true); showToast(L("Ciclo ativado", "Cycle tracking on")); }}>{L("Começar", "Start")}</button>
+        </div>
+      </SubScreen>
+    );
+  }
+
+  const guardar = () => {
+    if (futuro) return;
+    saveCicloDia(sel, { fluxo: fluxo ?? undefined, sintomas: [...sint], nota });
+    showToast(L("Dia guardado", "Day saved"));
+  };
+  const toggleSint = (id: string) => setSint((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  return (
+    <SubScreen title={L("Ciclo menstrual", "Menstrual cycle")} onBack={() => go("profile")}>
+      <div className="rv-cyc-hero">
+        <Ring pct={dia ? Math.min(1, dia / (r.media ?? 28)) : 0} size={112} stroke={9} c1="#ffb3c8" c2="#e0457b">
+          {dia ? <span className="rv-cyc-day"><small>{L("Dia", "Day")}</small>{dia}</span> : <span className="rv-ring-num rv-ring-none">—</span>}
+        </Ring>
+        <div className="rv-cyc-hero-text">
+          <div className="rv-cyc-hero-title">{dia ? L(`Dia ${dia} do ciclo`, `Cycle day ${dia}`) : L("Ainda sem período registado", "No period logged yet")}</div>
+          <div className="rv-cyc-hero-sub">
+            {prox
+              ? L(`Próximo período provável: ${fmtK(prox.inicio)}. É uma estimativa pela média dos seus ciclos.`, `Next period likely: ${fmtK(prox.inicio)}. An estimate from your average cycle.`)
+              : L("Com dois ciclos registados aparece uma estimativa do próximo período.", "After two logged cycles you'll see an estimate of your next period.")}
+          </div>
+          {!dias[todayKey]?.fluxo && (
+            <button type="button" className="rv-w-start-btn" style={{marginTop: 10}} onClick={() => { saveCicloDia(todayKey, { fluxo: "medio", sintomas: dias[todayKey]?.sintomas ?? [], nota: dias[todayKey]?.nota }); setSel(todayKey); showToast(L("Período registado hoje", "Period logged today")); }}>
+              {L("O período começou hoje", "My period started today")}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="rv-cal-nav">
+        <button type="button" className="rv-cal-nav-btn" onClick={() => setYm(shiftMonth(ym.year, ym.month, -1))} aria-label={L("Mês anterior", "Previous month")}>‹</button>
+        <div className="rv-cal-month" aria-live="polite">{monthName(ym.month, lang)} {ym.year}</div>
+        <button type="button" className="rv-cal-nav-btn" onClick={() => setYm(shiftMonth(ym.year, ym.month, 1))} aria-label={L("Mês seguinte", "Next month")}>›</button>
+      </div>
+      <div className="rv-cal-grid" role="grid" aria-label={`${monthName(ym.month, lang)} ${ym.year}`}>
+        {weekdays.map((w, i) => <div key={i} className="rv-cal-wd" aria-hidden="true">{w}</div>)}
+        {monthGrid(ym.year, ym.month).map((c) => {
+          const d = dias[c.key];
+          return (
+            <button key={c.key} type="button" className="rv-cal-cell rv-cyc-cell" data-in={c.inMonth} data-today={c.key === todayKey} data-sel={c.key === sel}
+              data-fluxo={d?.fluxo ?? undefined} data-est={!d?.fluxo && estimados.has(c.key) ? "true" : undefined}
+              onClick={() => setSel(c.key)}
+              aria-label={`${fmtK(c.key)}${d?.fluxo ? ` · ${L(FLUXO_TXT[d.fluxo].pt, FLUXO_TXT[d.fluxo].en)}` : ""}${d?.sintomas.length ? ` · ${d.sintomas.length} ${L("sintomas", "symptoms")}` : ""}`}>
+              <span className="rv-cal-num">{c.day}</span>
+              <span className="rv-cal-dots" aria-hidden="true">{d && d.sintomas.length > 0 && <span className="rv-cal-dot rv-cyc-sdot"/>}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="rv-cal-legend">
+        <span><span className="rv-cal-dot rv-cyc-leg-flow"/>{L("Período", "Period")}</span>
+        <span><span className="rv-cal-dot rv-cyc-leg-est"/>{L("Estimativa", "Estimate")}</span>
+        <span><span className="rv-cal-dot rv-cyc-sdot"/>{L("Sintomas", "Symptoms")}</span>
+      </div>
+
+      <div className="rv-cyc-editor">
+        <div className="rv-cyc-editor-head">{sel === todayKey ? L("Hoje", "Today") : fmtK(sel)}{diaDoCiclo(ps, sel) ? ` · ${L("dia", "day")} ${diaDoCiclo(ps, sel)}` : ""}</div>
+        {futuro ? (
+          <div className="rv-src-note" style={{margin: 0}}>{L("Só pode registar até hoje.", "You can only log up to today.")}</div>
+        ) : (
+          <>
+            <div className="rv-diary-label">{L("Fluxo", "Flow")}</div>
+            <div className="rv-diary-pills">
+              <button type="button" className="rv-diary-pill" data-active={fluxo === null} onClick={() => setFluxo(null)}>{L("Nenhum", "None")}</button>
+              {FLUXOS.map((f) => (
+                <button key={f} type="button" className="rv-diary-pill" data-active={fluxo === f} onClick={() => setFluxo(f)}>{L(FLUXO_TXT[f].pt, FLUXO_TXT[f].en)}</button>
+              ))}
+            </div>
+            {(["corpo", "humor", "outro"] as const).map((g) => (
+              <Fragment key={g}>
+                <div className="rv-diary-label" style={{marginTop: 14}}>{g === "corpo" ? L("Corpo", "Body") : g === "humor" ? L("Humor e sono", "Mood and sleep") : L("Outro", "Other")}</div>
+                <div className="rv-diary-chips">
+                  {SINTOMAS_CICLO.filter((x) => x.grupo === g).map((x) => (
+                    <button key={x.id} type="button" className="rv-diary-chip" data-active={sint.has(x.id)} onClick={() => toggleSint(x.id)}>
+                      {sint.has(x.id) ? "✓ " : "+ "}{L(x.pt, x.en)}
+                    </button>
+                  ))}
+                </div>
+              </Fragment>
+            ))}
+            <textarea className="rv-diary-textarea" style={{marginTop: 14}} rows={2} maxLength={300} value={nota} onChange={(e) => setNota(e.target.value)}
+              placeholder={L("Nota (opcional)", "Note (optional)")}/>
+            <button type="button" className="rv-cta-primary" style={{marginTop: 12, width: "100%"}} onClick={guardar}>{L("Guardar dia", "Save day")}</button>
+          </>
+        )}
+      </div>
+
+      <div className="rv-w-section" style={{marginTop: 18}}>{L("Os seus ciclos", "Your cycles")}</div>
+      <div className="rv-w-tiles">
+        <div className="rv-w-tile" style={{cursor: "default"}}>
+          <span className="rv-w-tile-head">{L("CICLO MÉDIO", "AVERAGE CYCLE")}</span>
+          <span className="rv-mon-val">{r.media ?? "—"}<small>{L("dias", "days")}</small></span>
+          <span className="rv-w-tile-sub">{r.n ? (r.min !== r.max ? L(`Entre ${r.min} e ${r.max} · ${r.n} ciclos`, `${r.min} to ${r.max} · ${r.n} cycles`) : L(`${r.n} ciclo${r.n > 1 ? "s" : ""}`, `${r.n} cycle${r.n > 1 ? "s" : ""}`)) : L("Ainda sem ciclos completos", "No complete cycles yet")}</span>
+        </div>
+        <div className="rv-w-tile" style={{cursor: "default"}}>
+          <span className="rv-w-tile-head">{L("PERÍODO MÉDIO", "AVERAGE PERIOD")}</span>
+          <span className="rv-mon-val">{r.periodoMedio ?? "—"}<small>{L("dias", "days")}</small></span>
+          <span className="rv-w-tile-sub">{ps.length ? L(`${ps.length} período${ps.length > 1 ? "s" : ""} registado${ps.length > 1 ? "s" : ""}`, `${ps.length} period${ps.length > 1 ? "s" : ""} logged`) : L("Ainda sem registos", "Nothing logged yet")}</span>
+        </div>
+      </div>
+      {cs.length > 0 && (
+        <div className="rv-list" style={{marginBottom: 14}}>
+          {[...cs].reverse().slice(0, 6).map((c) => (
+            <div key={c.inicio} className="rv-list-row">
+              <div className="rv-list-text">
+                <span className="rv-list-name">{L(`Ciclo de ${c.dias} dias`, `${c.dias}-day cycle`)}</span>
+                <span className="rv-list-sub">{L(`Início ${fmtK(c.inicio)} · período de ${c.periodo} dias`, `Started ${fmtK(c.inicio)} · ${c.periodo}-day period`)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="rv-src-note" style={{margin: "0 20px 12px"}}>
+        {L("Fica só neste telemóvel: não entra na cópia da sua conta nem vai para a clínica. Entra na exportação dos seus dados. Não serve como método contracetivo nem para planear uma gravidez.",
+           "Stays on this phone only: it isn't part of your account copy and isn't sent to the clinic. It's included when you export your data. It isn't a contraceptive method or a way to plan a pregnancy.")}
+      </div>
+      {confirmOff ? (
+        <div className="rv-store-card" style={{margin: "0 20px"}}>
+          <p style={{marginTop: 0}}>{L("Apaga todos os registos do ciclo deste telemóvel. Não dá para desfazer.", "Deletes all cycle entries from this phone. This can't be undone.")}</p>
+          <div className="rv-store-confirm">
+            <button className="rv-device-btn" onClick={() => setConfirmOff(false)}>{L("Manter", "Keep")}</button>
+            <button className="rv-device-btn" data-tone="danger" onClick={() => { apagarCiclo(); setConfirmOff(false); showToast(L("Registos do ciclo apagados", "Cycle entries deleted")); }}>{L("Desligar e apagar", "Turn off and delete")}</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="rv-cta-ghost" style={{margin: "0 20px", width: "calc(100% - 40px)"}} onClick={() => setConfirmOff(true)}>{L("Desligar e apagar os dados do ciclo", "Turn off and delete cycle data")}</button>
+      )}
+    </SubScreen>
+  );
+}
+
 // ─── Para levar à consulta ───────────────────────────
 // A pessoa marca marcadores e leva à consulta a série de valores dos seus
 // documentos (só descreve, não interpreta). Fica no telemóvel; o PDF cria-se aqui.
@@ -1749,12 +1966,16 @@ function LevarConsultaScreen() {
   const { firstName } = useAccount();
   const markers = useMarkers();
   const levar = useLevar();
+  const ciclo = useCiclo();
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
 
   const rows = levar.items.map((it) => {
     const m = markers.find((x) => x.name === it.marker);
-    const pts = (m?.points ?? []).map((p) => ({ iso: p.iso, value: p.value, unit: p.unit, lab: p.lab }));
+    const pts = (m?.points ?? []).map((p) => {
+      const dc = ciclo.on && MARCADORES_CICLO.has(it.marker) ? diaDoCiclo(ciclo.ps, p.iso.slice(0, 10)) : null;
+      return { iso: p.iso, value: p.value, unit: p.unit, lab: dc ? [p.lab, L(`dia ${dc} do ciclo`, `cycle day ${dc}`)].filter(Boolean).join(" · ") : p.lab };
+    });
     const refTxt = m?.fromUpload && m.target !== "—" ? m.target : null;
     return { it, resumo: resumir(it.marker, pts, refTxt, lang) };
   });
@@ -1860,6 +2081,9 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
   const { go } = useNav();
   const { t, L, lang } = useLang();
   const m: BioMarker = marker ?? BIOMARKERS[0];
+  // Nas hormonas que variam com o ciclo, o dia do ciclo da colheita (se a pessoa acompanha o ciclo).
+  const cicloM = useCiclo();
+  const cicloDe = (iso: string) => (cicloM.on && MARCADORES_CICLO.has(m.name) ? diaDoCiclo(cicloM.ps, iso.slice(0, 10)) : null);
   const note = CLINICAL_NOTES[m.name];
   const tone = m.tone || "ok";
   const col = tone === "alert" ? "var(--alert)" : tone === "watch" ? "var(--watch)" : "var(--lime)";
@@ -1898,8 +2122,13 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
             <div className="rv-marker-hero-val" style={{color: col}}>{m.value}<span className="rv-marker-hero-unit">{m.unit}</span></div>
             <div className="rv-marker-hero-delta" data-tone={tone}>{m.delta}</div>
           </div>
+          {hasSeries && (() => { const ch = rangeChip(m, lang); return (
+            <span className="rv-mon-chip" data-tone={ch.tone} style={{display: "inline-block", margin: "8px 0 2px"}}>
+              {ch.tone === "in" ? "✓ " : ch.dir === "down" ? "↓ " : ch.dir === "up" ? "↑ " : ""}{ch.text}{m.unit ? ` ${m.unit}` : ""}
+            </span>
+          ); })()}
           <div className="rv-marker-hero-target">
-            {L("alvo","target")} {m.target}
+            {L("intervalo do laboratório","lab range")} {m.target}
             {hasSeries
               ? ` · ${real ? L(`última colheita ${fmtDay(real[real.length - 1].iso.slice(0, 10), "pt", true)}`, `last sample ${fmtDay(real[real.length - 1].iso.slice(0, 10), "en", true)}`) : t("marker.lastCollection")}`
               : ` · ${L("sem colheita","no sample yet")}`}
@@ -1989,7 +2218,7 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
                           {changed && <span className="rv-marker-row-badge">{L("outro laboratório", "different lab")}</span>}
                         </span>
                         <span className="rv-marker-row-val" style={i === 0 ? {color: col} : undefined}>{fmtNum(p.value, lang)} <small>{p.unit}</small></span>
-                        <span className="rv-marker-row-note">{pointSource(p, L)}</span>
+                        <span className="rv-marker-row-note">{pointSource(p, L)}{cicloDe(p.iso) ? L(` · dia ${cicloDe(p.iso)} do ciclo`, ` · cycle day ${cicloDe(p.iso)}`) : ""}</span>
                         {p.origUnit && (
                           <span className="rv-marker-row-note">
                             {L(`No documento: ${fmtNum(p.origValue ?? "", "pt")} ${p.origUnit} (convertido para ${p.unit} para comparar)`,
@@ -5797,6 +6026,7 @@ function ScheduleAnalysis() {
 
 // ─── Perfil ──────────────────────────────────────────
 function PerfilScreen() {
+  const { tema, setTema } = useTema();
   const { go, logout } = useNav();
   const { t, lang, setLang, L } = useLang();
   const { status: whoop } = useWhoopStatus();
@@ -5919,6 +6149,14 @@ function PerfilScreen() {
             </div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
+          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("ciclo"); }}>
+            <div className="rv-list-icon">{CalIcon}</div>
+            <div className="rv-list-text">
+              <span className="rv-list-name">{L("Ciclo menstrual","Menstrual cycle")}</span>
+              <span className="rv-list-sub">{L("Calendário, fluxo e sintomas · só no telemóvel","Calendar, flow and symptoms · on your phone only")}</span>
+            </div>
+            <span className="rv-chev">{Icon.chev}</span>
+          </a>
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("nutricao"); }}>
             <div className="rv-list-icon">{Icon.pill}</div>
             <div className="rv-list-text">
@@ -5938,6 +6176,15 @@ function PerfilScreen() {
             <div className="rv-lang-toggle" role="group" aria-label={t("profile.language")}>
               <button type="button" className="rv-lang-opt" data-active={lang === "pt"} onClick={() => setLang("pt")}>PT</button>
               <button type="button" className="rv-lang-opt" data-active={lang === "en"} onClick={() => setLang("en")}>EN</button>
+            </div>
+          </div>
+          <div className="rv-list-row">
+            <div className="rv-list-icon"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.3" fill="none"/><path d="M7 1.5 A5.5 5.5 0 0 1 7 12.5 Z" fill="currentColor"/></svg></div>
+            <div className="rv-list-text"><span className="rv-list-name">{L("Aspeto","Appearance")}</span></div>
+            <div className="rv-lang-toggle" role="group" aria-label={L("Aspeto","Appearance")}>
+              {([["sistema", L("Auto","Auto")], ["claro", L("Claro","Light")], ["escuro", L("Escuro","Dark")]] as [Tema, string][]).map(([v, lbl]) => (
+                <button key={v} type="button" className="rv-lang-opt" data-active={tema === v} onClick={() => setTema(v)}>{lbl}</button>
+              ))}
             </div>
           </div>
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("subscricao"); }}>
@@ -7312,6 +7559,7 @@ function renderScreen(route: NavRoute): ReactNode {
     case "subscricao":   return <SubscricaoScreen />;
     case "planos":       return <PlanosRoute />;
     case "levar":        return <LevarConsultaScreen />;
+    case "ciclo":        return <CicloScreen />;
     case "orientacao":   return <OrientacaoNutricionalScreen />;
     case "exames":       return <ExamesScreen />;
     case "documentos":   return <DocumentosClinicaScreen />;
@@ -7328,7 +7576,7 @@ function AssistantFAB() {
   const currentRoute = typeof current === "string" ? current : current.route;
   // Ecrãs com o seu próprio FAB local (mesma posição) escondem o FAB global,
   // caso contrário o assistente fica por cima e bloqueia o botão do ecrã.
-  if (currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas") return null;
+  if (currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas" || currentRoute === "ciclo" || currentRoute === "levar") return null;
   return (
     <button className="rv-fab-global" onClick={() => go("assistente")} aria-label={L("Assistente Vivara", "Vivara Assistant")}>
       {Icon.sparkle}
@@ -8799,6 +9047,19 @@ function useServiceWorker() {
 
 function AppV2Page() {
   useServiceWorker();
+  const [tema, setTemaS] = useState<Tema>("sistema");
+  const [sysDark, setSysDark] = useState(true);
+  useEffect(() => {
+    try { const v = localStorage.getItem("rv-tema"); if (v === "claro" || v === "escuro" || v === "sistema") setTemaS(v); } catch { /* privado */ }
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    setSysDark(mq.matches);
+    const on = (e: MediaQueryListEvent) => setSysDark(e.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
+  const setTema = useCallback((t: Tema) => { setTemaS(t); try { localStorage.setItem("rv-tema", t); } catch { /* privado */ } }, []);
+  const themeAttr = tema === "claro" ? "light" : tema === "escuro" ? "dark" : sysDark ? "dark" : "light";
   const [route, setRoute] = useState<NavRoute>("home");
   // "none": ainda não entrou; "demo": conta de demonstração; "real": Supabase.
   const [mode, setMode] = useState<"none" | AccountMode>("none");
@@ -9053,7 +9314,8 @@ function AppV2Page() {
   }, []);
 
   return (
-    <div className="rv-root" data-theme="dark">
+    <div className="rv-root" data-theme={themeAttr}>
+      <TemaCtx.Provider value={{ tema, setTema }}>
       <LangCtx.Provider value={{ lang, setLang, t, L }}>
         <NavCtx.Provider value={{ go: setRoute, current: route, showToast, logout }}>
         <DevicesCtx.Provider value={{ devices, setDevices }}>
@@ -9076,6 +9338,7 @@ function AppV2Page() {
         </DevicesCtx.Provider>
         </NavCtx.Provider>
       </LangCtx.Provider>
+      </TemaCtx.Provider>
     </div>
   );
 }

@@ -28,18 +28,23 @@ export interface PatientCondition {
 }
 
 import { uploadsOwner } from "./uploads.store";
+import { comDia, parseDias, type DiaCiclo, type DiasCiclo } from "./ciclo";
 
 const B_REMINDERS = "rv-reminders-v1";
 const B_CONDITIONS = "rv-conditions-v1";
 const B_NOTIF_READ = "rv-notif-read-v1";
 const B_DIARY = "rv-diary-v1";
 const B_SYMPTOMS = "rv-symptoms-v1";
+const B_CICLO = "rv-ciclo-v1";
+const B_CICLO_ON = "rv-ciclo-on-v1";
 const scoped = (base: string) => { const o = uploadsOwner(); return o ? `${base}:${o}` : base; };
 const K_REMINDERS = { toString: () => scoped(B_REMINDERS) };
 const K_CONDITIONS = { toString: () => scoped(B_CONDITIONS) };
 const K_NOTIF_READ = { toString: () => scoped(B_NOTIF_READ) };
 const K_DIARY = { toString: () => scoped(B_DIARY) };
 const K_SYMPTOMS = { toString: () => scoped(B_SYMPTOMS) };
+const K_CICLO = { toString: () => scoped(B_CICLO) };
+const K_CICLO_ON = { toString: () => scoped(B_CICLO_ON) };
 
 export const PATIENT_EVENT = "rv-patient-changed";
 
@@ -187,4 +192,19 @@ export function addSymptom(s: SymptomRecord): SymptomRecord[] {
   const list = parseSymptoms([s, ...loadSymptoms()]);
   write(K_SYMPTOMS, list);
   return list;
+}
+
+// ── Ciclo menstrual ──
+// Fica SÓ neste telemóvel (não entra na cópia na conta nem vai para a clínica).
+export const loadCicloOn = (): boolean => read<unknown>(K_CICLO_ON, false) === true;
+export const setCicloOn = (on: boolean) => write(K_CICLO_ON, on);
+export const loadCiclo = (): DiasCiclo => parseDias(read<unknown>(K_CICLO, {}));
+export function saveCicloDia(k: string, d: DiaCiclo): DiasCiclo {
+  const next = comDia(loadCiclo(), k, d);
+  write(K_CICLO, next);
+  return next;
+}
+export function apagarCiclo() {
+  try { window.localStorage.removeItem(String(K_CICLO)); } catch { /* modo privado */ }
+  write(K_CICLO_ON, false);
 }
