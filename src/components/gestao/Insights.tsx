@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { euros } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { ObjetivoFaturacao, type ResumoAno } from "@/components/gestao/Objetivo";
 
 export type PeriodoInsights = "mes" | "mesPassado" | "trimestre" | "ano";
 
@@ -50,6 +51,20 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
   const idioma = useIdioma();
   const { atual } = useSessao();
   const [d, setD] = useState<Dados | null>(null);
+  const [ano, setAno] = useState<ResumoAno | null>(null);
+
+  // Últimos 12 meses (mês atual incluído): gráfico mensal e objetivo, seja qual for o período.
+  useEffect(() => {
+    if (!atual) return;
+    const h = new Date();
+    void supabase
+      .rpc("insights_financeiros", {
+        p_espaco: atual.espaco_id,
+        p_de: iso(new Date(h.getFullYear(), h.getMonth() - 11, 1)),
+        p_ate: iso(new Date(h.getFullYear(), h.getMonth() + 1, 0)),
+      })
+      .then(({ data }) => setAno((data as unknown as ResumoAno) ?? null));
+  }, [atual]);
 
   useEffect(() => {
     if (!atual) return;
@@ -139,15 +154,17 @@ export function Insights({ periodo }: { periodo: PeriodoInsights }) {
         <Cartao rotulo={ti.agendado} valor={euros(n(d.agendado_futuro))} ti={ti} />
       </div>
 
-      {d.por_mes.length > 1 && (
+      {ano && <ObjetivoFaturacao ano={ano} />}
+
+      {ano && ano.por_mes.length > 1 && (
         <section className="rounded-2xl border border-border bg-surface-raised p-5">
           <h2 className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
-            {ti.porMes}
+            {ti.porMesAno}
           </h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={d.por_mes.map((x) => ({ ...x, rotulo: mesRotulo(x.mes) }))}
+                data={ano.por_mes.map((x) => ({ ...x, rotulo: mesRotulo(x.mes) }))}
                 margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
               >
                 <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />

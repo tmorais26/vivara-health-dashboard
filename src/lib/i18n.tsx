@@ -880,6 +880,10 @@ const pt = {
     filtroTodos: (n: number) => `Todos · ${n}`,
     filtroFora: (n: number) => `Fora da ref. · ${n}`,
     primeiraMedicao: "Primeira medição",
+    vistaCartoes: "Cartões",
+    vistaGraficos: "Gráficos",
+    umaMedicao: "Só uma medição — o gráfico aparece a partir da segunda.",
+    verDetalhe: "Ver detalhe",
     desde: (data: string) => `desde ${data}`,
     evolucoes: { melhorou: "melhorou", piorou: "piorou" } as Record<string, string>,
     semReferencia: "Sem intervalo de referência",
@@ -1023,6 +1027,55 @@ const pt = {
       ano: "Este ano",
     } as Record<string, string>,
     consultasN: (n: number) => `${n} consulta${n === 1 ? "" : "s"}`,
+    porMesAno: "Faturado nos últimos 12 meses",
+    objetivo: {
+      titulo: "Objetivo de faturação",
+      sub: "Quantas consultas precisa por mês para chegar à sua meta, se o horário chega e o que mais mexe no resultado. Calculado com os seus dados dos últimos 12 meses.",
+      meta: "Meta mensal",
+      preco: "Valor médio por consulta",
+      repor: "repor",
+      precisa: "Precisa de",
+      consultasMes: "consultas por mês",
+      porSemana: (v: string) => `${v} por semana`,
+      porDia: (v: string) => `${v} por dia de consulta`,
+      ritmo: "Ritmo atual",
+      ritmoSub: (v: string, m: number) =>
+        `consultas por mês (${v}) · média de ${m} ${m === 1 ? "mês" : "meses"}`,
+      faltam: (n: number, v: string) => `Faltam ${n} consultas por mês (+${v})`,
+      acima: "Já está ao nível da meta",
+      agenda: "Ocupação necessária do horário",
+      agendaSub: (c: number, d: string) =>
+        `o horário dá para cerca de ${c} consultas por mês (consultas de ${d} min)`,
+      semHorario: "Defina o horário em Definições para ver se a agenda chega.",
+      esteMes: "Este mês até agora",
+      alavancas: "O que mais mexe",
+      aPreco: "Subir o preço 10%",
+      aPrecoTxt: (v: string, n: number, d: number) =>
+        `A ${v} por consulta precisa de ${n} por mês (${d} a menos).`,
+      aDia: "Mais uma consulta por dia",
+      aDiaTxt: (v: string) => `Uma consulta a mais em cada dia de consulta são +${v} por mês.`,
+      aFaltas: "Cortar faltas para metade",
+      aFaltasTxt: (n: string, v: string) =>
+        `Tem em média ${n} faltas por mês. Recuperar metade vale cerca de ${v} por mês.`,
+      aFaltasZero: "Sem faltas nos últimos 12 meses. Mantenha a confirmação na véspera.",
+      leitura: "Leitura automática",
+      leituraNota:
+        "Sugestões geradas por regras a partir dos seus números. Nenhum dado sai da Vivara.",
+      sFaltas: (p: number, v: string) =>
+        `A taxa de faltas é de ${p}%. Ative a confirmação na véspera e a lista de espera: recuperar metade vale cerca de ${v} por mês.`,
+      sSemCapacidade: (p: string, h: string) =>
+        `Com o horário atual não chega à meta. Ou sobe o valor médio para ${p}, ou acrescenta cerca de ${h} h de consulta por semana.`,
+      sFolga: (p: number) =>
+        `A meta só ocupa ${p}% do horário. Há espaço para mais utentes: abra a marcação online e use o código de recomendação.`,
+      sDiaFraco: (fraco: string, forte: string) =>
+        `${fraco} tem menos de metade das consultas de ${forte}. Considere concentrar o horário nos dias mais procurados.`,
+      sVideo:
+        "Quase não faz videoconsultas. As consultas de seguimento por vídeo libertam horário presencial para primeiras consultas.",
+      sSemPreco: (n: number) =>
+        `${n} consulta${n === 1 ? "" : "s"} sem preço não ${n === 1 ? "entra" : "entram"} nas contas. Defina os preços em «Serviços e preços».`,
+      sPreco:
+        "O valor médio por consulta é baixo para esta meta. Reveja os preços dos serviços ou crie pacotes de acompanhamento.",
+    },
   },
   seguros: {
     titulo: "Seguros e acordos",
@@ -2907,6 +2960,10 @@ const en: Dicionario = {
     filtroTodos: (n: number) => `All · ${n}`,
     filtroFora: (n: number) => `Outside ref. · ${n}`,
     primeiraMedicao: "First measurement",
+    vistaCartoes: "Cards",
+    vistaGraficos: "Charts",
+    umaMedicao: "Only one measurement — the chart appears from the second one.",
+    verDetalhe: "See detail",
     desde: (data: string) => `since ${data}`,
     evolucoes: { melhorou: "improved", piorou: "worsened" } as Record<string, string>,
     semReferencia: "No reference range",
@@ -3050,6 +3107,54 @@ const en: Dicionario = {
       ano: "This year",
     } as Record<string, string>,
     consultasN: (n: number) => `${n} appointment${n === 1 ? "" : "s"}`,
+    porMesAno: "Billed in the last 12 months",
+    objetivo: {
+      titulo: "Billing goal",
+      sub: "How many appointments you need per month to reach your goal, whether your schedule allows it and what moves the result most. Calculated from your last 12 months.",
+      meta: "Monthly goal",
+      preco: "Average value per appointment",
+      repor: "reset",
+      precisa: "You need",
+      consultasMes: "appointments per month",
+      porSemana: (v: string) => `${v} per week`,
+      porDia: (v: string) => `${v} per working day`,
+      ritmo: "Current pace",
+      ritmoSub: (v: string, m: number) =>
+        `appointments per month (${v}) · average of ${m} month${m === 1 ? "" : "s"}`,
+      faltam: (n: number, v: string) => `${n} appointments per month short (+${v})`,
+      acima: "Already at goal level",
+      agenda: "Schedule occupancy needed",
+      agendaSub: (c: number, d: string) =>
+        `your schedule fits about ${c} appointments per month (${d}-min appointments)`,
+      semHorario: "Set your working hours in Settings to check if the schedule is enough.",
+      esteMes: "This month so far",
+      alavancas: "What moves it most",
+      aPreco: "Raise prices 10%",
+      aPrecoTxt: (v: string, n: number, d: number) =>
+        `At ${v} per appointment you need ${n} per month (${d} fewer).`,
+      aDia: "One more appointment per day",
+      aDiaTxt: (v: string) => `One extra appointment each working day is +${v} per month.`,
+      aFaltas: "Halve no-shows",
+      aFaltasTxt: (n: string, v: string) =>
+        `You average ${n} no-shows per month. Recovering half is worth about ${v} per month.`,
+      aFaltasZero: "No no-shows in the last 12 months. Keep the day-before confirmation on.",
+      leitura: "Automatic reading",
+      leituraNota: "Suggestions generated by rules from your numbers. No data leaves Vivara.",
+      sFaltas: (p: number, v: string) =>
+        `Your no-show rate is ${p}%. Turn on day-before confirmation and the waiting list: recovering half is worth about ${v} per month.`,
+      sSemCapacidade: (p: string, h: string) =>
+        `Your current schedule can't reach the goal. Either raise the average value to ${p} or add about ${h} h of appointments per week.`,
+      sFolga: (p: number) =>
+        `The goal only uses ${p}% of your schedule. There's room for more patients: open online booking and use your referral code.`,
+      sDiaFraco: (fraco: string, forte: string) =>
+        `${fraco} has less than half the appointments of ${forte}. Consider concentrating your hours on the busiest days.`,
+      sVideo:
+        "You barely do video appointments. Follow-ups by video free in-person time for first appointments.",
+      sSemPreco: (n: number) =>
+        `${n} appointment${n === 1 ? "" : "s"} without a price ${n === 1 ? "is" : "are"} left out of the numbers. Set prices in "Services and prices".`,
+      sPreco:
+        "Your average value per appointment is low for this goal. Review your service prices or create follow-up packages.",
+    },
   },
   seguros: {
     titulo: "Insurance and agreements",

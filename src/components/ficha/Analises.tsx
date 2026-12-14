@@ -7,6 +7,8 @@ import {
   ChevronRight,
   ClipboardPenLine,
   FileText,
+  LayoutGrid,
+  LineChart as LineChartIcon,
   Plus,
   Target,
   Trash2,
@@ -51,6 +53,7 @@ import { PedidosExame, type PedidoExameDb } from "@/components/ficha/PedidosExam
 import { Requisicoes } from "@/components/ficha/Requisicoes";
 import {
   CartaoMarcador,
+  EtiquetaEstado,
   Eyebrow,
   ResumoIndicadores,
   estadoDe,
@@ -149,6 +152,7 @@ export function Analises({
   }, [analises, resultados, alvos]);
 
   const [filtro, setFiltro] = useState<"todos" | "fora">("todos");
+  const [vista, setVista] = useState<"cartoes" | "graficos">("graficos");
   const validas = useMemo(() => analises.filter((a) => a.estado !== "erro"), [analises]);
   // Fora da referência primeiro; depois por grupo e nome.
   const ordenadas = useMemo(() => {
@@ -229,23 +233,57 @@ export function Analises({
                 <Eyebrow>{ta.marcadores}</Eyebrow>
                 <h3 className="mt-1 text-lg font-medium text-foreground">{ta.indicadoresTitulo}</h3>
               </div>
-              <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
-                {(["todos", "fora"] as const).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setFiltro(f)}
-                    className={`rounded-full px-3 py-1 text-xs ${filtro === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
-                  >
-                    {f === "todos" ? ta.filtroTodos(series.length) : ta.filtroFora(nFora)}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-2">
+                <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
+                  {(["graficos", "cartoes"] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={vista === v}
+                      onClick={() => setVista(v)}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs ${vista === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {v === "graficos" ? (
+                        <LineChartIcon className="h-3 w-3" />
+                      ) : (
+                        <LayoutGrid className="h-3 w-3" />
+                      )}
+                      {v === "graficos" ? ta.vistaGraficos : ta.vistaCartoes}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
+                  {(["todos", "fora"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setFiltro(f)}
+                      className={`rounded-full px-3 py-1 text-xs ${filtro === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {f === "todos" ? ta.filtroTodos(series.length) : ta.filtroFora(nFora)}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
             {visiveis.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
                 {ta.kpiForaNenhum}
               </p>
+            ) : vista === "graficos" ? (
+              <div className="grid gap-3 lg:grid-cols-2">
+                {visiveis.map((s) => (
+                  <PainelGrafico
+                    key={s.chave}
+                    serie={s}
+                    idioma={idioma}
+                    onDetalhe={() => {
+                      setVista("cartoes");
+                      setAberto(s.chave);
+                    }}
+                  />
+                ))}
+              </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {visiveis.map((s) => (
@@ -449,27 +487,66 @@ function LinhaMarcador({
   );
 }
 
-function DetalheMarcador({
+// Vista em gráficos: um painel por marcador, com o último valor e a evolução completa.
+function PainelGrafico({
   serie,
-  utente,
-  onMudou,
   idioma,
+  onDetalhe,
 }: {
   serie: Serie;
-  utente: UtenteDb;
-  onMudou: () => void;
   idioma: "pt" | "en";
+  onDetalhe: () => void;
 }) {
   const ta = useT().analises;
-  const { atual } = useSessao();
+  const ultimo = serie.pontos[serie.pontos.length - 1];
+  const nNumericos = serie.pontos.filter((p) => p.valor !== null).length;
+  return (
+    <div className="rounded-2xl border border-border bg-surface-raised p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <Eyebrow>{serie.grupo}</Eyebrow>
+          <div className="mt-1 truncate text-sm font-medium text-foreground">{serie.nome}</div>
+        </div>
+        <div className="text-right">
+          <div className="tabular-nums text-lg text-foreground">
+            {ultimo.valor !== null ? formatarNumero(ultimo.valor) : ultimo.valor_texto}{" "}
+            <span className="text-[11px] text-muted-foreground">{ultimo.unidade}</span>
+          </div>
+          <EtiquetaEstado estado={estadoDe(serie)} />
+        </div>
+      </div>
+      {nNumericos >= 2 ? (
+        <div className="mt-2">
+          <GraficoMarcador serie={serie} idioma={idioma} altura="h-44" />
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-muted-foreground">{ta.umaMedicao}</p>
+      )}
+      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <span>
+          {(ultimo.ref_min !== null || ultimo.ref_max !== null) &&
+            ta.ref(formatarIntervalo(ultimo.ref_min, ultimo.ref_max))}
+        </span>
+        <button type="button" className={botaoPequeno} onClick={onDetalhe}>
+          {ta.verDetalhe}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Evolução de um marcador: faixa verde da referência, alvo tracejado, pontos fora a vermelho.
+function GraficoMarcador({
+  serie,
+  idioma,
+  altura = "h-64",
+}: {
+  serie: Serie;
+  idioma: "pt" | "en";
+  altura?: string;
+}) {
   const numericos = serie.pontos.filter((p) => p.valor !== null);
   const ultimo = serie.pontos[serie.pontos.length - 1];
-  const [editarAlvo, setEditarAlvo] = useState(false);
-  const [alvoMin, setAlvoMin] = useState(serie.alvo?.alvo_min?.toString() ?? "");
-  const [alvoMax, setAlvoMax] = useState(serie.alvo?.alvo_max?.toString() ?? "");
-  const [justificacao, setJustificacao] = useState(serie.alvo?.justificacao ?? "");
-  const [erro, setErro] = useState<string | null>(null);
-
   const dados = numericos.map((p) => ({
     ts: new Date(p.data).getTime(),
     valor: p.valor as number,
@@ -492,6 +569,113 @@ function DetalheMarcador({
         extremos.every((v) => v >= 0),
       )
     : null;
+
+  if (dados.length < 2 || !eixo) return null;
+  return (
+    <div className={`${altura} w-full`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={dados} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
+          <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
+          {(ultimo.ref_min !== null || ultimo.ref_max !== null) && (
+            <ReferenceArea
+              y1={ultimo.ref_min ?? eixo.dominio[0]}
+              y2={ultimo.ref_max ?? eixo.dominio[1]}
+              fill="var(--state-ok)"
+              fillOpacity={0.07}
+              stroke="var(--state-ok)"
+              strokeOpacity={0.25}
+            />
+          )}
+          {serie.alvo && (
+            <ReferenceArea
+              y1={serie.alvo.alvo_min ?? eixo.dominio[0]}
+              y2={serie.alvo.alvo_max ?? eixo.dominio[1]}
+              fill="none"
+              stroke="var(--state-ok)"
+              strokeOpacity={0.8}
+              strokeDasharray="4 4"
+            />
+          )}
+          <XAxis
+            dataKey="ts"
+            type="number"
+            domain={["dataMin", "dataMax"]}
+            tickFormatter={(t: number) =>
+              new Date(t).toLocaleDateString(idioma === "pt" ? "pt-PT" : "en-GB", {
+                month: "short",
+                year: "2-digit",
+              })
+            }
+            stroke="var(--muted-foreground)"
+            tick={{ fontSize: 11 }}
+            tickLine={false}
+            axisLine={{ stroke: "var(--border)" }}
+          />
+          <YAxis
+            domain={eixo.dominio}
+            ticks={eixo.ticks}
+            tickFormatter={(v: number) => formatarNumero(v)}
+            stroke="var(--muted-foreground)"
+            tick={{ fontSize: 11 }}
+            tickLine={false}
+            axisLine={false}
+            width={44}
+          />
+          <Tooltip
+            formatter={(v: number) => [`${formatarNumero(v)} ${serie.unidade ?? ""}`, serie.nome]}
+            labelFormatter={(t: number) =>
+              new Date(t).toLocaleDateString(idioma === "pt" ? "pt-PT" : "en-GB")
+            }
+          />
+          <Line
+            type="monotone"
+            dataKey="valor"
+            stroke="var(--foreground)"
+            strokeWidth={2}
+            isAnimationActive={false}
+            activeDot={{ r: 5 }}
+            dot={(props: { cx?: number; cy?: number; index?: number }) => {
+              const p = numericos[props.index ?? 0];
+              const e = estadoReferencia(p?.valor ?? null, p?.ref_min ?? null, p?.ref_max ?? null);
+              const fora = e === "alto" || e === "baixo";
+              return (
+                <circle
+                  key={`d-${props.index}`}
+                  cx={props.cx}
+                  cy={props.cy}
+                  r={4}
+                  fill={fora ? "var(--state-alert)" : "var(--surface-raised)"}
+                  stroke={fora ? "var(--state-alert)" : "var(--foreground)"}
+                  strokeWidth={1.75}
+                />
+              );
+            }}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function DetalheMarcador({
+  serie,
+  utente,
+  onMudou,
+  idioma,
+}: {
+  serie: Serie;
+  utente: UtenteDb;
+  onMudou: () => void;
+  idioma: "pt" | "en";
+}) {
+  const ta = useT().analises;
+  const { atual } = useSessao();
+  const ultimo = serie.pontos[serie.pontos.length - 1];
+  const [editarAlvo, setEditarAlvo] = useState(false);
+  const [alvoMin, setAlvoMin] = useState(serie.alvo?.alvo_min?.toString() ?? "");
+  const [alvoMax, setAlvoMax] = useState(serie.alvo?.alvo_max?.toString() ?? "");
+  const [justificacao, setJustificacao] = useState(serie.alvo?.justificacao ?? "");
+  const [erro, setErro] = useState<string | null>(null);
 
   async function guardarAlvo() {
     if (!atual) return;
@@ -517,97 +701,7 @@ function DetalheMarcador({
 
   return (
     <div className="space-y-3 px-4 pb-4 pt-2">
-      {dados.length >= 2 && eixo && (
-        <div className="h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={dados} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
-              {(ultimo.ref_min !== null || ultimo.ref_max !== null) && (
-                <ReferenceArea
-                  y1={ultimo.ref_min ?? eixo.dominio[0]}
-                  y2={ultimo.ref_max ?? eixo.dominio[1]}
-                  fill="var(--state-ok)"
-                  fillOpacity={0.07}
-                  stroke="var(--state-ok)"
-                  strokeOpacity={0.25}
-                />
-              )}
-              {serie.alvo && (
-                <ReferenceArea
-                  y1={serie.alvo.alvo_min ?? eixo.dominio[0]}
-                  y2={serie.alvo.alvo_max ?? eixo.dominio[1]}
-                  fill="none"
-                  stroke="var(--state-ok)"
-                  strokeOpacity={0.8}
-                  strokeDasharray="4 4"
-                />
-              )}
-              <XAxis
-                dataKey="ts"
-                type="number"
-                domain={["dataMin", "dataMax"]}
-                tickFormatter={(t: number) =>
-                  new Date(t).toLocaleDateString(idioma === "pt" ? "pt-PT" : "en-GB", {
-                    month: "short",
-                    year: "2-digit",
-                  })
-                }
-                stroke="var(--muted-foreground)"
-                tick={{ fontSize: 11 }}
-                tickLine={false}
-                axisLine={{ stroke: "var(--border)" }}
-              />
-              <YAxis
-                domain={eixo.dominio}
-                ticks={eixo.ticks}
-                tickFormatter={(v: number) => formatarNumero(v)}
-                stroke="var(--muted-foreground)"
-                tick={{ fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-              />
-              <Tooltip
-                formatter={(v: number) => [
-                  `${formatarNumero(v)} ${serie.unidade ?? ""}`,
-                  serie.nome,
-                ]}
-                labelFormatter={(t: number) =>
-                  new Date(t).toLocaleDateString(idioma === "pt" ? "pt-PT" : "en-GB")
-                }
-              />
-              <Line
-                type="monotone"
-                dataKey="valor"
-                stroke="var(--foreground)"
-                strokeWidth={2}
-                isAnimationActive={false}
-                activeDot={{ r: 5 }}
-                dot={(props: { cx?: number; cy?: number; index?: number }) => {
-                  const p = numericos[props.index ?? 0];
-                  const e = estadoReferencia(
-                    p?.valor ?? null,
-                    p?.ref_min ?? null,
-                    p?.ref_max ?? null,
-                  );
-                  const fora = e === "alto" || e === "baixo";
-                  return (
-                    <circle
-                      key={`d-${props.index}`}
-                      cx={props.cx}
-                      cy={props.cy}
-                      r={4}
-                      fill={fora ? "var(--state-alert)" : "var(--surface-raised)"}
-                      stroke={fora ? "var(--state-alert)" : "var(--foreground)"}
-                      strokeWidth={1.75}
-                    />
-                  );
-                }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
+      <GraficoMarcador serie={serie} idioma={idioma} />
 
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
         {(ultimo.ref_min !== null || ultimo.ref_max !== null) && (
