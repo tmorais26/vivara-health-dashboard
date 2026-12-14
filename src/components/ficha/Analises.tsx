@@ -515,13 +515,12 @@ function PainelGrafico({
           <EtiquetaEstado estado={estadoDe(serie)} />
         </div>
       </div>
-      {nNumericos >= 2 ? (
+      {nNumericos >= 1 && (
         <div className="mt-2">
           <GraficoMarcador serie={serie} idioma={idioma} altura="h-44" />
         </div>
-      ) : (
-        <p className="mt-3 text-xs text-muted-foreground">{ta.umaMedicao}</p>
       )}
+      {nNumericos < 2 && <p className="mt-2 text-xs text-muted-foreground">{ta.umaMedicao}</p>}
       <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <span>
           {(ultimo.ref_min !== null || ultimo.ref_max !== null) &&
@@ -570,7 +569,11 @@ function GraficoMarcador({
       )
     : null;
 
-  if (dados.length < 2 || !eixo) return null;
+  if (dados.length === 0 || !eixo) return null;
+  // Com uma só medição, o ponto fica ao centro de uma janela de dois meses.
+  const MES = 30 * 24 * 3600 * 1000;
+  const dominioX: [number | string, number | string] =
+    dados.length === 1 ? [dados[0].ts - MES, dados[0].ts + MES] : ["dataMin", "dataMax"];
   return (
     <div className={`${altura} w-full`}>
       <ResponsiveContainer width="100%" height="100%">
@@ -599,7 +602,7 @@ function GraficoMarcador({
           <XAxis
             dataKey="ts"
             type="number"
-            domain={["dataMin", "dataMax"]}
+            domain={dominioX}
             tickFormatter={(t: number) =>
               new Date(t).toLocaleDateString(idioma === "pt" ? "pt-PT" : "en-GB", {
                 month: "short",
