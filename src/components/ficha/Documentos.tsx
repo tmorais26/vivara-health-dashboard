@@ -11,9 +11,12 @@ import {
   textareaClass,
 } from "@/components/portal/SimpleModal";
 import {
+  BUCKET_DOCUMENTOS,
   MODELOS_BASE,
   TIPOS_ADMINISTRATIVOS,
   descarregarDocumentoPdf,
+  gerarDocumentoPdf,
+  guardarPdf,
   preencher,
   reverter,
   temPorPreencher,
@@ -26,6 +29,7 @@ import {
 import { dataHora, type ConsultaDb, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
+import { identidadeParaPdf, sha256Hex } from "@/lib/identidade-profissional";
 
 const botao =
   "inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:bg-accent";
@@ -137,7 +141,7 @@ function EmitirDocumento({
   const t = useT();
   const td = t.documentos;
   const idioma = useIdioma();
-  const { atual, perfil } = useSessao();
+  const { atual, perfil, user } = useSessao();
   const clinico = e_clinico(atual);
   const clinica = atual?.espaco.tipo === "clinica";
 
@@ -242,9 +246,27 @@ function EmitirDocumento({
     if (!titulo.trim() || !corpo.trim()) return setErro(td.erro);
     if (temPorPreencher(corpo) || temPorPreencher(titulo)) return setErro(td.porPreencher);
     setAEmitir(true);
-    const { data, error } = await supabase
-      .from("documentos_emitidos")
-      .insert({
+    try {
+      const id = crypto.randomUUID();
+      const codigo = crypto.randomUUID();
+      const emitido_em = new Date().toISOString();
+      const identidade = user
+        ? await identidadeParaPdf(user.id)
+        : { assinatura: null, vinheta: null };
+      const { bytes, nome } = await gerarDocumentoPdf(
+        { id, titulo: titulo.trim(), corpo: corpo.trim(), emitido_em, cabecalho },
+        { ...identidade, verificacao: codigo, carimbo: clinico },
+      );
+      const pdf_path = `${atual.espaco_id}/${utente.id}/${id}.pdf`;
+      const envio = await supabase.storage
+        .from(BUCKET_DOCUMENTOS)
+        .upload(pdf_path, new Blob([bytes], { type: "application/pdf" }), {
+          contentType: "application/pdf",
+          upsert: false,
+        });
+      if (envio.error) throw envio.error;
+      const { error } = await supabase.from("documentos_emitidos").insert({
+        id,
         espaco_id: atual.espaco_id,
         utente_id: utente.id,
         autor_id: atual.id,
@@ -253,13 +275,19 @@ function EmitirDocumento({
         titulo: titulo.trim(),
         corpo: corpo.trim(),
         cabecalho,
-      })
-      .select("*")
-      .single();
-    setAEmitir(false);
-    if (error || !data) return setErro(td.erro);
-    await descarregarDocumentoPdf({ ...data, cabecalho });
-    onEmitido();
+        emitido_em,
+        pdf_path,
+        pdf_sha256: await sha256Hex(bytes),
+        verificacao_token: codigo,
+      });
+      if (error) throw error;
+      guardarPdf(bytes, nome);
+      onEmitido();
+    } catch {
+      setErro(td.erro);
+    } finally {
+      setAEmitir(false);
+    }
   }
 
   async function guardarModelo() {

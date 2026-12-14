@@ -210,9 +210,33 @@ export type Database = {
         Relationships: Rel[]
       }
       documentos_emitidos: {
-        Row: { autor_id: string; cabecalho: Json; consulta_id: string | null; corpo: string; emitido_em: string; espaco_id: string; id: string; tipo: string; titulo: string; utente_id: string }
-        Insert: { autor_id: string; cabecalho?: Json; consulta_id?: string | null; corpo: string; emitido_em?: string; espaco_id: string; id?: string; tipo: string; titulo: string; utente_id: string }
+        Row: { autor_id: string; cabecalho: Json; consulta_id: string | null; corpo: string; emitido_em: string; espaco_id: string; id: string; tipo: string; titulo: string; utente_id: string; verificacao_token: string | null; pdf_path: string | null; pdf_sha256: string | null }
+        Insert: { autor_id: string; cabecalho?: Json; consulta_id?: string | null; corpo: string; emitido_em?: string; espaco_id: string; id?: string; tipo: string; titulo: string; utente_id: string; verificacao_token?: string | null; pdf_path?: string | null; pdf_sha256?: string | null }
         Update: { autor_id?: string; cabecalho?: Json; consulta_id?: string | null; corpo?: string; emitido_em?: string; espaco_id?: string; id?: string; tipo?: string; titulo?: string; utente_id?: string }
+        Relationships: Rel[]
+      }
+      calendarios_externos: {
+        Row: { id: string; espaco_id: string; membro_id: string; nome: string | null; url: string; ultima_sincronizacao: string | null; ultimo_erro: string | null; n_ocupacoes: number; criado_em: string }
+        Insert: { id?: string; espaco_id: string; membro_id: string; nome?: string | null; url: string; ultima_sincronizacao?: string | null; ultimo_erro?: string | null; n_ocupacoes?: number; criado_em?: string }
+        Update: { id?: string; espaco_id?: string; membro_id?: string; nome?: string | null; url?: string; ultima_sincronizacao?: string | null; ultimo_erro?: string | null; n_ocupacoes?: number; criado_em?: string }
+        Relationships: Rel[]
+      }
+      ocupacoes_externas: {
+        Row: { id: string; calendario_id: string; espaco_id: string; membro_id: string; de: string; ate: string }
+        Insert: { id?: string; calendario_id: string; espaco_id: string; membro_id: string; de: string; ate: string }
+        Update: { id?: string; calendario_id?: string; espaco_id?: string; membro_id?: string; de?: string; ate?: string }
+        Relationships: Rel[]
+      }
+      feeds_calendario: {
+        Row: { membro_id: string; espaco_id: string; token: string; iniciais: boolean; criado_em: string }
+        Insert: { membro_id: string; espaco_id: string; token?: string; iniciais?: boolean; criado_em?: string }
+        Update: { membro_id?: string; espaco_id?: string; token?: string; iniciais?: boolean; criado_em?: string }
+        Relationships: Rel[]
+      }
+      identidade_profissional: {
+        Row: { user_id: string; assinatura_path: string | null; vinheta_path: string | null; usar_assinatura: boolean; usar_vinheta: boolean; atualizado_em: string }
+        Insert: { user_id: string; assinatura_path?: string | null; vinheta_path?: string | null; usar_assinatura?: boolean; usar_vinheta?: boolean; atualizado_em?: string }
+        Update: { user_id?: string; assinatura_path?: string | null; vinheta_path?: string | null; usar_assinatura?: boolean; usar_vinheta?: boolean; atualizado_em?: string }
         Relationships: Rel[]
       }
       convites_app: {
@@ -430,6 +454,8 @@ export type Database = {
       registar_recebimento_entidade: { Args: { p_entidade: string; p_data: string; p_referencia: string | null; p_valor_total: number; p_linhas: Json }; Returns: Json }
       painel_receita: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
       marcacao_app_utente: { Args: { p_utente: string }; Returns: Json }
+      verificar_documento: { Args: { p_codigo: string }; Returns: Json }
+      feed_calendario: { Args: { p_token: string }; Returns: Json }
       definir_faturacao_programa: { Args: { p_espaco: string; p_fornecedor: string; p_conta: string | null; p_api_key: string | null; p_modo: string; p_auto: boolean }; Returns: undefined }
       faturacao_credenciais: { Args: { p_espaco: string }; Returns: { fornecedor: string; conta: string | null; modo: string; api_key: string }[] }
       registar_teste_faturacao: { Args: { p_espaco: string; p_ok: boolean }; Returns: undefined }

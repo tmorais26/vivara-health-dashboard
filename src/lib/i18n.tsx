@@ -866,6 +866,27 @@ const pt = {
     nResultados: (n: number) => `${n} resultado${n === 1 ? "" : "s"}`,
     por: (nome: string) => `por ${nome}`,
     fechar: "Fechar",
+    indicadoresTitulo: "Indicadores",
+    kpiMarcadores: "Marcadores",
+    kpiMarcadoresSub: (n: number, desde: string) =>
+      `${n} análise${n === 1 ? "" : "s"} desde ${desde}`,
+    kpiFora: "Fora da referência",
+    kpiForaNenhum: "Todos os marcadores estão dentro da referência.",
+    kpiEvolucao: "Desde a análise anterior",
+    kpiMelhoraram: "melhoraram",
+    kpiPioraram: "pioraram",
+    kpiUltima: "Última colheita",
+    haMeses: (m: number) => (m === 0 ? "este mês" : `há ${m} ${m === 1 ? "mês" : "meses"}`),
+    filtroTodos: (n: number) => `Todos · ${n}`,
+    filtroFora: (n: number) => `Fora da ref. · ${n}`,
+    primeiraMedicao: "Primeira medição",
+    vistaCartoes: "Cartões",
+    vistaGraficos: "Gráficos",
+    umaMedicao: "Uma só medição: a evolução aparece a partir da segunda.",
+    verDetalhe: "Ver detalhe",
+    desde: (data: string) => `desde ${data}`,
+    evolucoes: { melhorou: "melhorou", piorou: "piorou" } as Record<string, string>,
+    semReferencia: "Sem intervalo de referência",
   },
   medicacao: {
     tab: "Medicação",
@@ -1006,6 +1027,76 @@ const pt = {
       ano: "Este ano",
     } as Record<string, string>,
     consultasN: (n: number) => `${n} consulta${n === 1 ? "" : "s"}`,
+    porMesAno: "Faturado nos últimos 12 meses",
+    escolherMes: "Escolher mês",
+    meses: [
+      "jan.",
+      "fev.",
+      "mar.",
+      "abr.",
+      "mai.",
+      "jun.",
+      "jul.",
+      "ago.",
+      "set.",
+      "out.",
+      "nov.",
+      "dez.",
+    ],
+    objetivo: {
+      titulo: "Objetivo de faturação",
+      convite:
+        "Defina uma meta mensal e veja quantas consultas precisa, se o horário chega e sugestões automáticas.",
+      ativar: "Definir objetivo",
+      esconder: "Esconder",
+      notaBruto:
+        "Valor bruto, antes da Segurança Social e do IRS. Confirme com o seu contabilista as taxas que se aplicam a si.",
+      sub: "Quantas consultas precisa por mês para chegar à sua meta, se o horário chega e o que mais mexe no resultado. Calculado com os seus dados dos últimos 12 meses.",
+      meta: "Meta mensal (bruto)",
+      preco: "Valor médio por consulta",
+      repor: "repor",
+      precisa: "Precisa de",
+      consultasMes: "consultas por mês",
+      porSemana: (v: string) => `${v} por semana`,
+      porDia: (v: string) => `${v} por dia de consulta`,
+      ritmo: "Ritmo atual",
+      ritmoSub: (v: string, m: number) =>
+        `consultas por mês (${v}) · média de ${m} ${m === 1 ? "mês" : "meses"}`,
+      faltam: (n: number, v: string) => `Faltam ${n} consultas por mês (+${v})`,
+      acima: "Já está ao nível da meta",
+      agenda: "Ocupação necessária do horário",
+      agendaSub: (c: number, d: string) =>
+        `o horário dá para cerca de ${c} consultas por mês (consultas de ${d} min)`,
+      semHorario: "Defina o horário em Definições para ver se a agenda chega.",
+      esteMes: "Este mês até agora",
+      alavancas: "O que mais mexe",
+      aPreco: "Subir o preço 10%",
+      aPrecoTxt: (v: string, n: number, d: number) =>
+        `A ${v} por consulta precisa de ${n} por mês (${d} a menos).`,
+      aDia: "Mais uma consulta por dia",
+      aDiaTxt: (v: string) => `Uma consulta a mais em cada dia de consulta são +${v} por mês.`,
+      aFaltas: "Cortar faltas para metade",
+      aFaltasTxt: (n: string, v: string) =>
+        `Tem em média ${n} faltas por mês. Recuperar metade vale cerca de ${v} por mês.`,
+      aFaltasZero: "Sem faltas nos últimos 12 meses. Mantenha a confirmação na véspera.",
+      leitura: "Leitura automática",
+      leituraNota:
+        "Sugestões geradas por regras a partir dos seus números. Nenhum dado sai da Vivara.",
+      sFaltas: (p: number, v: string) =>
+        `A taxa de faltas é de ${p}%. Ative a confirmação na véspera e a lista de espera: recuperar metade vale cerca de ${v} por mês.`,
+      sSemCapacidade: (p: string, h: string) =>
+        `Com o horário atual não chega à meta. Ou sobe o valor médio para ${p}, ou acrescenta cerca de ${h} h de consulta por semana.`,
+      sFolga: (p: number) =>
+        `A meta só ocupa ${p}% do horário. Há espaço para mais utentes: abra a marcação online e use o código de recomendação.`,
+      sDiaFraco: (fraco: string, forte: string) =>
+        `${fraco} tem menos de metade das consultas de ${forte}. Considere concentrar o horário nos dias mais procurados.`,
+      sVideo:
+        "Quase não faz videoconsultas. As consultas de seguimento por vídeo libertam horário presencial para primeiras consultas.",
+      sSemPreco: (n: number) =>
+        `${n} consulta${n === 1 ? "" : "s"} sem preço não ${n === 1 ? "entra" : "entram"} nas contas. Defina os preços em «Serviços e preços».`,
+      sPreco:
+        "O valor médio por consulta é baixo para esta meta. Reveja os preços dos serviços ou crie pacotes de acompanhamento.",
+    },
   },
   seguros: {
     titulo: "Seguros e acordos",
@@ -1817,6 +1908,132 @@ const pt = {
     nifInvalido: "NIF inválido (9 dígitos).",
     snsInvalido: "O n.º de utente tem 9 dígitos.",
     guardar: "Guardar",
+  },
+  calendarioExterno: {
+    titulo: "Calendário pessoal (Google, Outlook, Apple)",
+    sub: "Ligue o calendário que já usa. As horas ocupadas aparecem na agenda e deixam de ser oferecidas para marcação, e as consultas da Vivara podem aparecer no seu calendário.",
+    entradaTitulo: "Trazer as horas ocupadas para a Vivara",
+    entradaAjuda:
+      "Cole o endereço secreto iCal do seu calendário. Atualiza sozinho de 10 em 10 minutos enquanto usa a Vivara.",
+    endereco: "Endereço iCal do calendário",
+    placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics",
+    ligar: "Ligar",
+    aLigar: "A ligar…",
+    ligado: (n: number) =>
+      `Calendário ligado: ${n} compromisso${n === 1 ? "" : "s"} nos próximos 4 meses.`,
+    estado: (quando: string, n: number) =>
+      `Atualizado ${quando} · ${n} compromisso${n === 1 ? "" : "s"} nos próximos 4 meses`,
+    atualizar: "Atualizar",
+    desligar: "Desligar",
+    confirmarDesligar: "Desligar este calendário? As horas ocupadas deixam de aparecer na agenda.",
+    ondeEncontro: "Onde encontro o endereço?",
+    fornecedores: {
+      google: "Google Calendar",
+      outlook: "Outlook",
+      apple: "Calendário da Apple (iCloud)",
+      outro: "Calendário",
+    } as Record<string, string>,
+    passos: {
+      google: [
+        "Abra calendar.google.com no computador e carregue na roda dentada › Definições.",
+        "À esquerda, em «Definições dos meus calendários», escolha o calendário.",
+        "Em «Integrar calendário», copie o «Endereço secreto no formato iCal».",
+      ],
+      outlook: [
+        "No Outlook na web: Definições › Calendário › Calendários partilhados.",
+        "Em «Publicar um calendário», escolha o calendário e «Pode ver quando estou ocupado».",
+        "Carregue em Publicar e copie a ligação ICS.",
+      ],
+      apple: [
+        "Na app Calendário do iPhone, toque em Calendários e no (i) do calendário.",
+        "Ligue «Calendário público» e toque em «Partilhar ligação».",
+        "Copie a ligação (começa por webcal://).",
+      ],
+    },
+    privacidadeEntrada:
+      "Só guardamos a hora de início e de fim de cada compromisso. Títulos, locais e descrições não saem do seu calendário. Os compromissos marcados como «Livre» não contam.",
+    saidaTitulo: "Ver as consultas no seu calendário",
+    saidaAjuda:
+      "Uma ligação privada que o seu calendário subscreve. As consultas aparecem como «Consulta» ou «Videoconsulta», sem o nome do utente.",
+    criarLigacao: "Criar ligação privada",
+    ligacaoPrivada: "Ligação privada",
+    copiar: "Copiar",
+    copiado: "Copiado",
+    abrirGoogle: "Adicionar ao Google Calendar",
+    abrirApple: "Abrir no Calendário (Apple, Outlook)",
+    iniciais: "Mostrar as iniciais do utente (ex.: H.R.)",
+    iniciaisAjuda: "As iniciais ficam guardadas também no fornecedor do seu calendário.",
+    novaLigacao: "Gerar nova ligação",
+    confirmarNova: "A ligação atual deixa de funcionar e terá de subscrever a nova. Continuar?",
+    confirmarDesligarFeed:
+      "Desligar a ligação privada? O seu calendário deixa de receber as consultas.",
+    privacidadeSaida:
+      "Quem tiver esta ligação vê as horas das suas consultas: não a partilhe. O Google atualiza calendários subscritos de tempos a tempos, o que pode demorar algumas horas.",
+    erros: {
+      endereco:
+        "Esse endereço não é de um calendário suportado (Google, Outlook ou iCloud). Confirme que copiou o endereço iCal.",
+      acesso:
+        "O calendário recusou o acesso. Confirme que copiou o endereço secreto (privado) e que continua válido.",
+      formato: "Não foi possível ler esse calendário.",
+      rede: "Não foi possível contactar o calendário. Tente de novo daqui a pouco.",
+      duplicado: "Esse calendário já está ligado.",
+      erro: "Não foi possível ligar o calendário.",
+    },
+    ocupadoAgenda: "Ocupado (calendário pessoal)",
+    avisoOcupado: "Tem um compromisso no seu calendário pessoal a esta hora.",
+  },
+  identidade: {
+    titulo: "Assinatura e vinheta",
+    sub: "Aparecem no PDF das declarações, atestados e relatórios que emitir. Cada documento leva também um QR para verificar a autenticidade.",
+    assinatura: "Assinatura",
+    assinaturaAjuda:
+      "Fotografe ou digitalize a sua assinatura em fundo branco (PNG ou JPG, até 1 MB).",
+    vinheta: "Vinheta",
+    vinhetaAjuda: "Imagem da sua vinheta (PNG ou JPG, até 1 MB).",
+    semImagem: "Sem imagem",
+    semVinhetaCarimbo: "Sem imagem: o PDF leva um carimbo com o seu nome, especialidade e cédula.",
+    semVinhetaSemCedula:
+      "Sem imagem. Indique a cédula no perfil para o PDF levar um carimbo com os seus dados.",
+    carregar: "Carregar",
+    substituir: "Substituir",
+    remover: "Remover",
+    aEnviar: "A enviar…",
+    usar: "Usar nos documentos",
+    preVisualizar: "Pré-visualizar PDF",
+    guardado: "Imagem guardada.",
+    erro: "Não foi possível guardar. Tente novamente.",
+    formato: "Use uma imagem PNG ou JPG.",
+    tamanho: "A imagem tem mais de 1 MB.",
+    aviso:
+      "As imagens só são visíveis para si. A assinatura em imagem não substitui uma assinatura digital qualificada (Chave Móvel Digital ou certificado profissional).",
+    exemploTitulo: "Declaração (exemplo)",
+    exemploCorpo:
+      "Declara-se, para os devidos efeitos, que [nome do utente] esteve presente em consulta no dia de hoje.\n\nEste é um exemplo para ver como ficam a assinatura e a vinheta.",
+  },
+  verificar: {
+    titulo: "Verificação de documento",
+    aVerificar: "A verificar…",
+    valido: "Documento emitido na Vivara",
+    validoSub:
+      "Este código corresponde a um documento emitido por um profissional registado na Vivara.",
+    invalido: "Documento não encontrado",
+    invalidoSub:
+      "Este código não corresponde a nenhum documento emitido na Vivara. Confirme o endereço ou contacte quem emitiu o documento.",
+    tipo: "Documento",
+    emitido: "Emitido em",
+    profissional: "Profissional",
+    cedula: "Cédula profissional",
+    local: "Local",
+    utente: "Utente (iniciais)",
+    referencia: "Referência",
+    ficheiroTitulo: "Confirmar o ficheiro",
+    ficheiroSub:
+      "Escolha o PDF que recebeu para confirmar que não foi alterado. O ficheiro é verificado neste dispositivo e não é enviado.",
+    escolher: "Escolher PDF",
+    igual: "O ficheiro é igual ao documento emitido.",
+    diferente: "O ficheiro não corresponde ao documento emitido: pode ter sido alterado.",
+    semFicheiro: "Este documento é anterior à verificação de ficheiros; confirme os dados acima.",
+    aviso: "Por privacidade, esta página não mostra o conteúdo do documento.",
   },
   documentos: {
     tab: "Documentos",
@@ -2824,6 +3041,26 @@ const en: Dicionario = {
     nResultados: (n: number) => `${n} result${n === 1 ? "" : "s"}`,
     por: (nome: string) => `by ${nome}`,
     fechar: "Close",
+    indicadoresTitulo: "Indicators",
+    kpiMarcadores: "Markers",
+    kpiMarcadoresSub: (n: number, desde: string) => `${n} test${n === 1 ? "" : "s"} since ${desde}`,
+    kpiFora: "Outside reference",
+    kpiForaNenhum: "All markers are within the reference range.",
+    kpiEvolucao: "Since the previous test",
+    kpiMelhoraram: "improved",
+    kpiPioraram: "worsened",
+    kpiUltima: "Last collection",
+    haMeses: (m: number) => (m === 0 ? "this month" : `${m} month${m === 1 ? "" : "s"} ago`),
+    filtroTodos: (n: number) => `All · ${n}`,
+    filtroFora: (n: number) => `Outside ref. · ${n}`,
+    primeiraMedicao: "First measurement",
+    vistaCartoes: "Cards",
+    vistaGraficos: "Charts",
+    umaMedicao: "Only one measurement: the trend appears from the second one.",
+    verDetalhe: "See detail",
+    desde: (data: string) => `since ${data}`,
+    evolucoes: { melhorou: "improved", piorou: "worsened" } as Record<string, string>,
+    semReferencia: "No reference range",
   },
   medicacao: {
     tab: "Medication",
@@ -2964,6 +3201,62 @@ const en: Dicionario = {
       ano: "This year",
     } as Record<string, string>,
     consultasN: (n: number) => `${n} appointment${n === 1 ? "" : "s"}`,
+    porMesAno: "Billed in the last 12 months",
+    escolherMes: "Pick a month",
+    meses: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    objetivo: {
+      titulo: "Billing goal",
+      convite:
+        "Set a monthly goal and see how many appointments you need, whether your schedule fits and automatic suggestions.",
+      ativar: "Set a goal",
+      esconder: "Hide",
+      notaBruto:
+        "Gross amount, before Social Security and income tax. Check the rates that apply to you with your accountant.",
+      sub: "How many appointments you need per month to reach your goal, whether your schedule allows it and what moves the result most. Calculated from your last 12 months.",
+      meta: "Monthly goal (gross)",
+      preco: "Average value per appointment",
+      repor: "reset",
+      precisa: "You need",
+      consultasMes: "appointments per month",
+      porSemana: (v: string) => `${v} per week`,
+      porDia: (v: string) => `${v} per working day`,
+      ritmo: "Current pace",
+      ritmoSub: (v: string, m: number) =>
+        `appointments per month (${v}) · average of ${m} month${m === 1 ? "" : "s"}`,
+      faltam: (n: number, v: string) => `${n} appointments per month short (+${v})`,
+      acima: "Already at goal level",
+      agenda: "Schedule occupancy needed",
+      agendaSub: (c: number, d: string) =>
+        `your schedule fits about ${c} appointments per month (${d}-min appointments)`,
+      semHorario: "Set your working hours in Settings to check if the schedule is enough.",
+      esteMes: "This month so far",
+      alavancas: "What moves it most",
+      aPreco: "Raise prices 10%",
+      aPrecoTxt: (v: string, n: number, d: number) =>
+        `At ${v} per appointment you need ${n} per month (${d} fewer).`,
+      aDia: "One more appointment per day",
+      aDiaTxt: (v: string) => `One extra appointment each working day is +${v} per month.`,
+      aFaltas: "Halve no-shows",
+      aFaltasTxt: (n: string, v: string) =>
+        `You average ${n} no-shows per month. Recovering half is worth about ${v} per month.`,
+      aFaltasZero: "No no-shows in the last 12 months. Keep the day-before confirmation on.",
+      leitura: "Automatic reading",
+      leituraNota: "Suggestions generated by rules from your numbers. No data leaves Vivara.",
+      sFaltas: (p: number, v: string) =>
+        `Your no-show rate is ${p}%. Turn on day-before confirmation and the waiting list: recovering half is worth about ${v} per month.`,
+      sSemCapacidade: (p: string, h: string) =>
+        `Your current schedule can't reach the goal. Either raise the average value to ${p} or add about ${h} h of appointments per week.`,
+      sFolga: (p: number) =>
+        `The goal only uses ${p}% of your schedule. There's room for more patients: open online booking and use your referral code.`,
+      sDiaFraco: (fraco: string, forte: string) =>
+        `${fraco} has less than half the appointments of ${forte}. Consider concentrating your hours on the busiest days.`,
+      sVideo:
+        "You barely do video appointments. Follow-ups by video free in-person time for first appointments.",
+      sSemPreco: (n: number) =>
+        `${n} appointment${n === 1 ? "" : "s"} without a price ${n === 1 ? "is" : "are"} left out of the numbers. Set prices in "Services and prices".`,
+      sPreco:
+        "Your average value per appointment is low for this goal. Review your service prices or create follow-up packages.",
+    },
   },
   seguros: {
     titulo: "Insurance and agreements",
@@ -3763,6 +4056,133 @@ const en: Dicionario = {
     nifInvalido: "Invalid NIF (9 digits).",
     snsInvalido: "The SNS number has 9 digits.",
     guardar: "Save",
+  },
+  calendarioExterno: {
+    titulo: "Personal calendar (Google, Outlook, Apple)",
+    sub: "Connect the calendar you already use. Busy times show in the schedule and are no longer offered for booking, and Vivara appointments can show in your calendar.",
+    entradaTitulo: "Bring busy times into Vivara",
+    entradaAjuda:
+      "Paste your calendar's secret iCal address. It refreshes every 10 minutes while you use Vivara.",
+    endereco: "Calendar iCal address",
+    placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics",
+    ligar: "Connect",
+    aLigar: "Connecting…",
+    ligado: (n: number) =>
+      `Calendar connected: ${n} event${n === 1 ? "" : "s"} in the next 4 months.`,
+    estado: (quando: string, n: number) =>
+      `Updated ${quando} · ${n} event${n === 1 ? "" : "s"} in the next 4 months`,
+    atualizar: "Refresh",
+    desligar: "Disconnect",
+    confirmarDesligar: "Disconnect this calendar? Busy times will no longer show in the schedule.",
+    ondeEncontro: "Where do I find the address?",
+    fornecedores: {
+      google: "Google Calendar",
+      outlook: "Outlook",
+      apple: "Apple Calendar (iCloud)",
+      outro: "Calendar",
+    } as Record<string, string>,
+    passos: {
+      google: [
+        "Open calendar.google.com on a computer and click the gear › Settings.",
+        "On the left, under “Settings for my calendars”, pick the calendar.",
+        "Under “Integrate calendar”, copy the “Secret address in iCal format”.",
+      ],
+      outlook: [
+        "In Outlook on the web: Settings › Calendar › Shared calendars.",
+        "Under “Publish a calendar”, pick the calendar and “Can view when I'm busy”.",
+        "Click Publish and copy the ICS link.",
+      ],
+      apple: [
+        "In the iPhone Calendar app, tap Calendars and the (i) next to the calendar.",
+        "Turn on “Public Calendar” and tap “Share Link”.",
+        "Copy the link (it starts with webcal://).",
+      ],
+    },
+    privacidadeEntrada:
+      "We only store each event's start and end time. Titles, places and descriptions stay in your calendar. Events marked as “Free” don't count.",
+    saidaTitulo: "See appointments in your calendar",
+    saidaAjuda:
+      "A private link your calendar subscribes to. Appointments show as “Appointment” or “Video appointment”, without the patient's name.",
+    criarLigacao: "Create private link",
+    ligacaoPrivada: "Private link",
+    copiar: "Copy",
+    copiado: "Copied",
+    abrirGoogle: "Add to Google Calendar",
+    abrirApple: "Open in Calendar (Apple, Outlook)",
+    iniciais: "Show the patient's initials (e.g. H.R.)",
+    iniciaisAjuda: "The initials are also stored by your calendar provider.",
+    novaLigacao: "Generate new link",
+    confirmarNova:
+      "The current link will stop working and you'll need to subscribe to the new one. Continue?",
+    confirmarDesligarFeed:
+      "Turn off the private link? Your calendar will stop receiving appointments.",
+    privacidadeSaida:
+      "Anyone with this link sees your appointment times: don't share it. Google refreshes subscribed calendars from time to time, which can take a few hours.",
+    erros: {
+      endereco:
+        "That address isn't from a supported calendar (Google, Outlook or iCloud). Check that you copied the iCal address.",
+      acesso:
+        "The calendar refused access. Check that you copied the secret (private) address and that it's still valid.",
+      formato: "That calendar couldn't be read.",
+      rede: "The calendar couldn't be reached. Try again shortly.",
+      duplicado: "That calendar is already connected.",
+      erro: "The calendar couldn't be connected.",
+    },
+    ocupadoAgenda: "Busy (personal calendar)",
+    avisoOcupado: "You have an event in your personal calendar at this time.",
+  },
+  identidade: {
+    titulo: "Signature and stamp",
+    sub: "Shown on the PDF of the statements, certificates and reports you issue. Each document also carries a QR code to verify authenticity.",
+    assinatura: "Signature",
+    assinaturaAjuda:
+      "Photograph or scan your signature on a white background (PNG or JPG, up to 1 MB).",
+    vinheta: "Stamp (vinheta)",
+    vinhetaAjuda: "Image of your vinheta (PNG or JPG, up to 1 MB).",
+    semImagem: "No image",
+    semVinhetaCarimbo:
+      "No image: the PDF shows a stamp with your name, specialty and licence number.",
+    semVinhetaSemCedula:
+      "No image. Add your licence number to your profile to get a stamp with your details.",
+    carregar: "Upload",
+    substituir: "Replace",
+    remover: "Remove",
+    aEnviar: "Uploading…",
+    usar: "Use on documents",
+    preVisualizar: "Preview PDF",
+    guardado: "Image saved.",
+    erro: "Could not save. Please try again.",
+    formato: "Use a PNG or JPG image.",
+    tamanho: "The image is larger than 1 MB.",
+    aviso:
+      "Only you can see these images. A signature image does not replace a qualified digital signature.",
+    exemploTitulo: "Statement (example)",
+    exemploCorpo:
+      "This is to certify that [patient name] attended a consultation today.\n\nThis is an example to preview the signature and stamp.",
+  },
+  verificar: {
+    titulo: "Document verification",
+    aVerificar: "Verifying…",
+    valido: "Document issued on Vivara",
+    validoSub: "This code matches a document issued by a professional registered on Vivara.",
+    invalido: "Document not found",
+    invalidoSub:
+      "This code does not match any document issued on Vivara. Check the address or contact whoever issued the document.",
+    tipo: "Document",
+    emitido: "Issued on",
+    profissional: "Professional",
+    cedula: "Licence number",
+    local: "Place",
+    utente: "Patient (initials)",
+    referencia: "Reference",
+    ficheiroTitulo: "Check the file",
+    ficheiroSub:
+      "Choose the PDF you received to confirm it was not altered. The file is checked on this device and is not uploaded.",
+    escolher: "Choose PDF",
+    igual: "The file matches the issued document.",
+    diferente: "The file does not match the issued document: it may have been altered.",
+    semFicheiro: "This document predates file verification; check the details above.",
+    aviso: "For privacy, this page does not show the document's content.",
   },
   documentos: {
     tab: "Documents",

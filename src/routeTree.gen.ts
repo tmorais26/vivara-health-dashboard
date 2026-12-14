@@ -30,6 +30,8 @@ import { Route as DefinicoesRecomendarRouteImport } from './routes/definicoes_.r
 import { Route as MarcarSlugRouteImport } from './routes/marcar.$slug'
 import { Route as PagarTokenRouteImport } from './routes/pagar.$token'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
+import { Route as VerificarCodigoRouteImport } from './routes/verificar.$codigo'
+import { Route as ApiCalendarioTokenRouteImport } from './routes/api/calendario.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +138,16 @@ const UtentesUtenteIdRoute = UtentesUtenteIdRouteImport.update({
   path: '/utentes/$utenteId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VerificarCodigoRoute = VerificarCodigoRouteImport.update({
+  id: '/verificar/$codigo',
+  path: '/verificar/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCalendarioTokenRoute = ApiCalendarioTokenRouteImport.update({
+  id: '/api/calendario/$token',
+  path: '/api/calendario/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +171,8 @@ export interface FileRoutesByFullPath {
   '/marcar/$slug': typeof MarcarSlugRoute
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/verificar/$codigo': typeof VerificarCodigoRoute
+  '/api/calendario/$token': typeof ApiCalendarioTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +196,8 @@ export interface FileRoutesByTo {
   '/marcar/$slug': typeof MarcarSlugRoute
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/verificar/$codigo': typeof VerificarCodigoRoute
+  '/api/calendario/$token': typeof ApiCalendarioTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +222,8 @@ export interface FileRoutesById {
   '/marcar/$slug': typeof MarcarSlugRoute
   '/pagar/$token': typeof PagarTokenRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
+  '/verificar/$codigo': typeof VerificarCodigoRoute
+  '/api/calendario/$token': typeof ApiCalendarioTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +249,8 @@ export interface FileRouteTypes {
     | '/marcar/$slug'
     | '/pagar/$token'
     | '/utentes/$utenteId'
+    | '/verificar/$codigo'
+    | '/api/calendario/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +274,8 @@ export interface FileRouteTypes {
     | '/marcar/$slug'
     | '/pagar/$token'
     | '/utentes/$utenteId'
+    | '/verificar/$codigo'
+    | '/api/calendario/$token'
   id:
     | '__root__'
     | '/'
@@ -277,6 +299,8 @@ export interface FileRouteTypes {
     | '/marcar/$slug'
     | '/pagar/$token'
     | '/utentes/$utenteId'
+    | '/verificar/$codigo'
+    | '/api/calendario/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -301,6 +325,8 @@ export interface RootRouteChildren {
   MarcarSlugRoute: typeof MarcarSlugRoute
   PagarTokenRoute: typeof PagarTokenRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
+  VerificarCodigoRoute: typeof VerificarCodigoRoute
+  ApiCalendarioTokenRoute: typeof ApiCalendarioTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -452,6 +478,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UtentesUtenteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/verificar/$codigo': {
+      id: '/verificar/$codigo'
+      path: '/verificar/$codigo'
+      fullPath: '/verificar/$codigo'
+      preLoaderRoute: typeof VerificarCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/calendario/$token': {
+      id: '/api/calendario/$token'
+      path: '/api/calendario/$token'
+      fullPath: '/api/calendario/$token'
+      preLoaderRoute: typeof ApiCalendarioTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,6 +517,8 @@ const rootRouteChildren: RootRouteChildren = {
   MarcarSlugRoute: MarcarSlugRoute,
   PagarTokenRoute: PagarTokenRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,
+  VerificarCodigoRoute: VerificarCodigoRoute,
+  ApiCalendarioTokenRoute: ApiCalendarioTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

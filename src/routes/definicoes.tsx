@@ -3,6 +3,8 @@ import { MarcacaoOnlineCard } from "@/components/marcacao/MarcacaoOnlineCard";
 import { PagamentosOnlineCard } from "@/components/pagamentos/PagamentosOnlineCard";
 import { ProgramaFaturacaoCard } from "@/components/faturacao/ProgramaFaturacaoCard";
 import { DoisFatoresCard } from "@/components/conta/DoisFatores";
+import { IdentidadeProfissionalCard } from "@/components/conta/IdentidadeProfissional";
+import { CalendarioExternoCard } from "@/components/conta/CalendarioExterno";
 import { EntidadesCard } from "@/components/seguros/EntidadesCard";
 import {
   BellRing,
@@ -62,6 +64,7 @@ function DefinicoesPage() {
           <PerfilCard />
           <ContaCard />
           <DoisFatoresCard />
+          <IdentidadeProfissionalCard />
           <NotificacoesGlobais />
           <LembretesCard />
           <IaCard />
@@ -72,6 +75,7 @@ function DefinicoesPage() {
           <VideoCard />
           <RecomendarCard />
           <AgendaCard />
+          <CalendarioExternoCard />
           <DadosCard />
           <IdiomaCard />
           <MarketingCard />

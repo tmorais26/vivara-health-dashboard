@@ -14,6 +14,7 @@ import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { ListaEspera, useListaEspera } from "@/components/agenda/ListaEspera";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
 import { CORES, Grelha, Legenda, type Coluna } from "@/components/agenda/Grelha";
+import { sincronizarMeusCalendarios } from "@/lib/calendario-externo.functions";
 import { ConsultaAcoes } from "@/components/agenda/ConsultaAcoes";
 import { HorariosModal } from "@/components/agenda/HorariosModal";
 import { PedidosMarcacao } from "@/components/marcacao/PedidosMarcacao";
@@ -30,6 +31,7 @@ import {
   minutosDoDia,
   segundaDaSemana,
   type AusenciaDb,
+  type OcupacaoDb,
   type HorarioDb,
 } from "@/lib/agenda";
 
@@ -81,6 +83,7 @@ function AgendaPage() {
   const [nomes, setNomes] = useState<Map<string, string>>(new Map());
   const [horarios, setHorarios] = useState<HorarioDb[]>([]);
   const [ausencias, setAusencias] = useState<AusenciaDb[]>([]);
+  const [ocupacoes, setOcupacoes] = useState<OcupacaoDb[]>([]);
   const [marcar, setMarcar] = useState<{
     data?: string;
     hora?: string;
@@ -155,7 +158,7 @@ function AgendaPage() {
           : q.lt("inicio", hoje).order("inicio", { ascending: false });
     }
     if (vista === "lista" && soMinhas) q = q.eq("profissional_id", atual.id);
-    const [{ data }, h, a] = await Promise.all([
+    const [{ data }, h, a, o] = await Promise.all([
       q.limit(500),
       supabase.from("horarios").select("*").eq("espaco_id", atual.espaco_id),
       supabase
@@ -163,6 +166,13 @@ function AgendaPage() {
         .select("*")
         .eq("espaco_id", atual.espaco_id)
         .gte("ate", (intervalo?.de ?? new Date()).toISOString()),
+      supabase
+        .from("ocupacoes_externas")
+        .select("id, membro_id, de, ate")
+        .eq("espaco_id", atual.espaco_id)
+        .gte("ate", (intervalo?.de ?? new Date()).toISOString())
+        .lt("de", (intervalo?.ate ?? new Date(Date.now() + 31 * 86400000)).toISOString())
+        .limit(2000),
     ]);
     const ids = [...new Set((data ?? []).map((c) => c.utente_id))];
     const { data: us } = ids.length
@@ -172,11 +182,23 @@ function AgendaPage() {
     setConsultas(data ?? []);
     setHorarios(h.data ?? []);
     setAusencias(a.data ?? []);
+    setOcupacoes(o.data ?? []);
   }, [atual, intervalo, quando, vista, soMinhas]);
 
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  // Calendário pessoal ligado: atualiza (no máximo de 10 em 10 minutos) e volta a carregar.
+  useEffect(() => {
+    if (!atual) return;
+    void sincronizarMeusCalendarios({ data: { espacoId: atual.espaco_id } })
+      .then((r) => {
+        if (r.atualizados > 0) void carregar();
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atual?.espaco_id]);
 
   // Atualiza sozinho (outra pessoa marcou, o utente chegou…).
   useEffect(() => {
@@ -453,6 +475,7 @@ function AgendaPage() {
                 consultas={consultas}
                 horarios={horarios}
                 ausencias={ausencias}
+                ocupacoes={ocupacoes}
                 nomeUtente={(id) => nomes.get(id) ?? "—"}
                 corDe={vista === "semana" && profSemana === "todos" ? corDe : undefined}
                 onVaga={(membroId, q, duracao) =>

@@ -10,6 +10,7 @@ import {
   temHorario,
   type AusenciaDb,
   type HorarioDb,
+  type OcupacaoDb,
 } from "@/lib/agenda";
 import { useT } from "@/lib/i18n";
 
@@ -98,6 +99,7 @@ export function Grelha({
   consultas,
   horarios,
   ausencias,
+  ocupacoes = [],
   nomeUtente,
   corDe,
   onVaga,
@@ -108,6 +110,8 @@ export function Grelha({
   consultas: ConsultaDb[];
   horarios: HorarioDb[];
   ausencias: AusenciaDb[];
+  /** Horas ocupadas no calendário pessoal do profissional (só início e fim). */
+  ocupacoes?: OcupacaoDb[];
   nomeUtente: (id: string) => string;
   /** Cor do profissional (vista com vários profissionais na mesma coluna). */
   corDe?: (membroId: string) => string;
@@ -332,6 +336,31 @@ export function Grelha({
                   style={{ top: y(h) }}
                 />
               ))}
+              {col.membroId &&
+                ocupacoes
+                  .filter((o) => o.membro_id === col.membroId)
+                  .map((o) => {
+                    const ini = Math.max(new Date(o.de).getTime(), inicioDia.getTime());
+                    const fim = Math.min(new Date(o.ate).getTime(), inicioDia.getTime() + 86400000);
+                    if (fim <= ini) return null;
+                    const a = Math.max(de, (ini - inicioDia.getTime()) / 60000);
+                    const b = Math.min(ate, (fim - inicioDia.getTime()) / 60000);
+                    if (b <= a) return null;
+                    return (
+                      <div
+                        key={o.id}
+                        title={t.calendarioExterno.ocupadoAgenda}
+                        className="pointer-events-none absolute inset-x-0.5 overflow-hidden rounded border border-dashed border-border bg-[repeating-linear-gradient(135deg,var(--muted),var(--muted)_3px,transparent_3px,transparent_7px)]"
+                        style={{ top: y(a), height: Math.max(8, y(b) - y(a)) }}
+                      >
+                        {y(b) - y(a) >= 18 && (
+                          <span className="m-0.5 inline-block rounded bg-background/90 px-1 text-[10px] text-muted-foreground">
+                            {t.calendarioExterno.ocupadoAgenda}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
               {ausente && (
                 <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_12px)] opacity-80">
                   <div className="m-1 rounded bg-background/90 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">

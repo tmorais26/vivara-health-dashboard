@@ -16,7 +16,7 @@ import {
 import { dataHora, membrosDoEspaco, rotuloMembro, soData, type MembroDb } from "@/lib/dados";
 import { lerNumero } from "@/lib/marcadores";
 import { euros, podeFaturar } from "@/lib/faturacao";
-import { Insights, type PeriodoInsights } from "@/components/gestao/Insights";
+import { EscolherMes, Insights, type PeriodoInsights } from "@/components/gestao/Insights";
 import { PagamentosEmAberto } from "@/components/pagamentos/PagamentosEmAberto";
 import { Seguros } from "@/components/gestao/Seguros";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -193,6 +193,7 @@ function FaturacaoPage() {
                 {t.insights.periodos[p]}
               </button>
             ))}
+            <EscolherMes valor={periodoI} onEscolher={setPeriodoI} />
           </div>
         )}
 

@@ -153,7 +153,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const isPublica =
     pathname.startsWith("/confirmar/") ||
     pathname.startsWith("/marcar/") ||
-    pathname.startsWith("/pagar/");
+    pathname.startsWith("/pagar/") ||
+    pathname.startsWith("/verificar/");
   const userId = session?.user.id;
   // Conta com 2FA e sessão ainda sem o segundo fator validado → pede o código antes de tudo.
   const [precisaMfa, setPrecisaMfa] = useState<boolean | null>(null);

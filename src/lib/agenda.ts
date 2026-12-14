@@ -2,6 +2,8 @@ import type { Tables } from "@/integrations/supabase/types";
 
 export type HorarioDb = Tables<"horarios">;
 export type AusenciaDb = Tables<"ausencias">;
+/** Hora ocupada no calendário pessoal (Google, Outlook, Apple): só início e fim. */
+export type OcupacaoDb = Pick<Tables<"ocupacoes_externas">, "id" | "membro_id" | "de" | "ate">;
 type Consulta = Pick<
   Tables<"consultas">,
   "id" | "inicio" | "duracao_min" | "estado" | "profissional_id"
@@ -36,6 +38,17 @@ export function intervalosDoDia(horarios: HorarioDb[], membroId: string, dia: Da
 /** Tem horário definido (em qualquer dia)? Sem horário, não se avisa de nada. */
 export const temHorario = (horarios: HorarioDb[], membroId: string) =>
   horarios.some((h) => h.membro_id === membroId);
+
+export function ocupacaoEm(ocupacoes: OcupacaoDb[], membroId: string, inicio: Date, fim: Date) {
+  return (
+    ocupacoes.find(
+      (o) =>
+        o.membro_id === membroId &&
+        new Date(o.de).getTime() < fim.getTime() &&
+        new Date(o.ate).getTime() > inicio.getTime(),
+    ) ?? null
+  );
+}
 
 export function ausenciaEm(ausencias: AusenciaDb[], membroId: string, inicio: Date, fim: Date) {
   return (
@@ -80,12 +93,15 @@ const sobrepoe = (
 export function proximaVaga(opts: {
   horarios: HorarioDb[];
   ausencias: AusenciaDb[];
+  /** Horas ocupadas no calendário pessoal. */
+  ocupacoes?: OcupacaoDb[];
   consultas: Consulta[];
   membroId: string;
   duracao: number;
   desde: Date;
 }): Date | null {
   const { horarios, ausencias, consultas, membroId, duracao, desde } = opts;
+  const ocupacoes = opts.ocupacoes ?? [];
   if (!temHorario(horarios, membroId)) return null;
   const passo = 15;
   for (let n = 0; n < 30; n++) {
@@ -96,6 +112,7 @@ export function proximaVaga(opts: {
         if (t.getTime() < desde.getTime()) continue;
         const fim = new Date(t.getTime() + duracao * 60000);
         if (ausenciaEm(ausencias, membroId, t, fim)) continue;
+        if (ocupacaoEm(ocupacoes, membroId, t, fim)) continue;
         if (sobrepoe(consultas, membroId, t, duracao)) continue;
         return t;
       }

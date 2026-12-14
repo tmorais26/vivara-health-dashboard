@@ -16,12 +16,14 @@ import { euros } from "@/lib/faturacao";
 import type { Tables } from "@/integrations/supabase/types";
 import {
   ausenciaEm,
+  ocupacaoEm,
   dentroDoHorario,
   hhmm,
   isoDia,
   minutosDoDia,
   proximaVaga,
   type AusenciaDb,
+  type OcupacaoDb,
   type HorarioDb,
 } from "@/lib/agenda";
 
@@ -49,6 +51,7 @@ export function MarcarConsultaModal({
 }) {
   const t = useT();
   const tm = t.marcar;
+  const tce = t.calendarioExterno;
   const { atual } = useSessao();
   const [profissionais, setProfissionais] = useState<MembroDb[]>([]);
   const [utentes, setUtentes] = useState<Pick<UtenteDb, "id" | "nome">[]>([]);
@@ -66,6 +69,7 @@ export function MarcarConsultaModal({
   const [aGuardar, setAGuardar] = useState(false);
   const [horarios, setHorarios] = useState<HorarioDb[]>([]);
   const [ausencias, setAusencias] = useState<AusenciaDb[]>([]);
+  const [ocupacoesExt, setOcupacoesExt] = useState<OcupacaoDb[]>([]);
   const [ocupadas, setOcupadas] = useState<
     Pick<Tables<"consultas">, "id" | "inicio" | "duracao_min" | "estado" | "profissional_id">[]
   >([]);
@@ -101,10 +105,18 @@ export function MarcarConsultaModal({
         .in("estado", ["agendada", "realizada"])
         .gte("inicio", new Date(agora.getTime() - 86400000).toISOString())
         .lt("inicio", ate.toISOString()),
-    ]).then(([h, a, c]) => {
+      supabase
+        .from("ocupacoes_externas")
+        .select("id, membro_id, de, ate")
+        .eq("espaco_id", atual.espaco_id)
+        .gte("ate", agora.toISOString())
+        .lt("de", ate.toISOString())
+        .limit(2000),
+    ]).then(([h, a, c, o]) => {
       setHorarios(h.data ?? []);
       setAusencias(a.data ?? []);
       setOcupadas(c.data ?? []);
+      setOcupacoesExt(o.data ?? []);
     });
   }, [open, atual]);
 
@@ -116,13 +128,15 @@ export function MarcarConsultaModal({
     const aus = ausenciaEm(ausencias, profissionalId, ini, fim);
     if (aus) return tm.ausente(aus.motivo ?? "");
     if (!dentroDoHorario(horarios, profissionalId, ini, duracao)) return tm.foraHorario;
+    if (ocupacaoEm(ocupacoesExt, profissionalId, ini, fim)) return tce.avisoOcupado;
     return null;
-  }, [profissionalId, data, hora, duracao, horarios, ausencias, tm]);
+  }, [profissionalId, data, hora, duracao, horarios, ausencias, ocupacoesExt, tm, tce]);
 
   function irParaProximaVaga() {
     const v = proximaVaga({
       horarios,
       ausencias,
+      ocupacoes: ocupacoesExt,
       consultas: ocupadas,
       membroId: profissionalId,
       duracao,
