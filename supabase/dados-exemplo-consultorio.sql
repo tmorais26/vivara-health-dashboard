@@ -197,12 +197,12 @@ begin
     '[["Hemoglobina","g/dL",12,15.5],["Ferritina","ng/mL",15,150],["Vitamina D (25-OH)","ng/mL",30,100],["Vitamina B12","pg/mL",200,900],["Ácido fólico","ng/mL",3,17]]',
     '[[10.9,12.4],[7,26],[14,31],[260,300],[4.1,6.0]]');
   -- Carlos
-  perform pg_temp.serie(ind, m, car, array[-36], 'Germano de Sousa', 'Análises de rotina', 'analises',
+  perform pg_temp.serie(ind, m, car, array[-400, -36], 'Germano de Sousa', 'Análises de rotina', 'analises',
     '[["Glicose em jejum","mg/dL",70,100],["HbA1c","%",4,5.6],["Colesterol LDL","mg/dL",null,116],["Creatinina","mg/dL",0.7,1.2]]',
-    '[[112],[6.0],[131],[1.2]]');
-  perform pg_temp.serie(ind, m, car, array[-35], null, 'Sinais vitais', 'outro',
+    '[[104,112],[5.8,6.0],[138,131],[1.1,1.2]]');
+  perform pg_temp.serie(ind, m, car, array[-35, -3], null, 'Sinais vitais', 'outro',
     '[["Tensão arterial sistólica","mmHg",null,140],["Tensão arterial diastólica","mmHg",null,90],["Peso","kg",null,null]]',
-    '[[148],[92],[88.5]]');
+    '[[148,138],[92,86],[88.5,87.4]]');
   -- Pedro
   perform pg_temp.serie(ind, m, ped, array[-205], 'Joaquim Chaves', 'Check-up anual', 'analises',
     '[["Glicose em jejum","mg/dL",70,100],["HbA1c","%",4,5.6],["Colesterol LDL","mg/dL",null,116],["Colesterol HDL","mg/dL",40,null],["TSH","µUI/mL",0.4,4.0],["Ferritina","ng/mL",30,400],["Vitamina D (25-OH)","ng/mL",30,100],["Hemoglobina","g/dL",13,17]]',
