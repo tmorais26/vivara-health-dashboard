@@ -14,6 +14,7 @@ import { useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
 import { emitirFaturasEmFila } from "@/lib/faturacao-cliente";
 import { ReciboVerde, type DadosRecibo } from "@/components/faturacao/ReciboVerde";
+import { useErrosCampo } from "@/lib/validacao";
 
 type ConsultaDb = Tables<"consultas">;
 
@@ -31,6 +32,7 @@ export function RegistarPagamento({
 }) {
   const t = useT();
   const tf = t.faturacao;
+  const ec = useErrosCampo();
   const { atual } = useSessao();
   const individual = atual?.espaco.tipo !== "clinica";
   // Médico individual sem programa ligado: depois de registar, ajuda a passar o recibo verde.
@@ -54,6 +56,8 @@ export function RegistarPagamento({
     setNota("");
     setErro(null);
     setRecibo(null);
+    ec.limpar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [consulta, jaPago]);
 
   useEffect(() => {
@@ -69,7 +73,11 @@ export function RegistarPagamento({
   async function guardar() {
     if (!consulta || !atual) return;
     const v = lerNumero(valor);
-    if (v === null || v <= 0) return setErro(tf.valorInvalido);
+    if (
+      ec.mostrar({ valor: v === null || v <= 0 ? t.validacao.valorMaiorZero : undefined }) ||
+      v === null
+    )
+      return;
     setAGuardar(true);
     const { data: novo, error } = await supabase
       .from("pagamentos")
@@ -116,7 +124,7 @@ export function RegistarPagamento({
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={tf.valor}>
+            <Field label={tf.valor} {...ec.campo("valor")}>
               <input
                 className={inputClass}
                 inputMode="decimal"

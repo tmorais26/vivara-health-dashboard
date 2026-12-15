@@ -6,6 +6,7 @@ import { Field, inputClass } from "@/components/portal/SimpleModal";
 import { soData, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 export type PedidoExameDb = Tables<"pedidos_exame">;
 
@@ -23,6 +24,8 @@ export function PedidosExame({
   onMudou: () => void;
 }) {
   const tp = useT().pedidosExame;
+  const tv = useT().validacao;
+  const ec = useErrosCampo();
   const idioma = useIdioma();
   const { atual } = useSessao();
   const [aAdicionar, setAAdicionar] = useState(false);
@@ -34,8 +37,14 @@ export function PedidosExame({
   const hoje = new Date().toISOString().slice(0, 10);
 
   async function adicionar() {
-    if (!atual || !descricao.trim()) return;
-    if (prazo && prazo < hoje) return setErro(tp.prazoInvalido);
+    if (!atual) return;
+    if (
+      ec.mostrar({
+        descricao: descricao.trim() ? undefined : tv.obrigatorio,
+        prazo: prazo && prazo < hoje ? tp.prazoInvalido : undefined,
+      })
+    )
+      return;
     const { error } = await supabase.from("pedidos_exame").insert({
       espaco_id: utente.espaco_id,
       utente_id: utente.id,
@@ -110,7 +119,7 @@ export function PedidosExame({
       )}
       {aAdicionar && (
         <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_160px_auto] sm:items-end">
-          <Field label={tp.descricao}>
+          <Field label={tp.descricao} {...ec.campo("descricao")}>
             <input
               className={inputClass}
               value={descricao}
@@ -120,7 +129,7 @@ export function PedidosExame({
               autoFocus
             />
           </Field>
-          <Field label={tp.prazoCampo}>
+          <Field label={tp.prazoCampo} {...ec.campo("prazo")}>
             <input
               className={inputClass}
               type="date"

@@ -59,6 +59,7 @@ import {
   estadoDe,
   type SerieIndicador,
 } from "@/components/ficha/Indicadores";
+import { useErrosCampo } from "@/lib/validacao";
 
 type AnaliseDb = Tables<"analises">;
 type ResultadoDb = Tables<"resultados">;
@@ -671,6 +672,7 @@ function DetalheMarcador({
   onMudou: () => void;
   idioma: "pt" | "en";
 }) {
+  const ec = useErrosCampo();
   const ta = useT().analises;
   const { atual } = useSessao();
   const ultimo = serie.pontos[serie.pontos.length - 1];
@@ -684,8 +686,13 @@ function DetalheMarcador({
     if (!atual) return;
     const min = lerNumero(alvoMin);
     const max = lerNumero(alvoMax);
-    if ((min === null && max === null) || (min !== null && max !== null && min > max))
-      return setErro(ta.alvoInvalido);
+    if (
+      ec.mostrar({
+        alvoMin: min === null && max === null ? ta.alvoInvalido : undefined,
+        alvoMax: min !== null && max !== null && min > max ? ta.alvoInvalido : undefined,
+      })
+    )
+      return;
     const dadosAlvo = { alvo_min: min, alvo_max: max, justificacao: justificacao.trim() || null };
     const { error } = serie.alvo
       ? await supabase.from("alvos_marcador").update(dadosAlvo).eq("id", serie.alvo.id)
@@ -732,7 +739,7 @@ function DetalheMarcador({
         <div className="rounded-xl border border-border bg-surface-raised p-3">
           <p className="mb-2 text-[11px] text-muted-foreground">{ta.alvoAjuda}</p>
           <div className="grid gap-2 sm:grid-cols-[100px_100px_1fr_auto] sm:items-end">
-            <Field label={ta.alvoMin}>
+            <Field label={ta.alvoMin} {...ec.campo("alvoMin")}>
               <input
                 className={inputClass}
                 inputMode="decimal"
@@ -740,7 +747,7 @@ function DetalheMarcador({
                 onChange={(e) => setAlvoMin(e.target.value)}
               />
             </Field>
-            <Field label={ta.alvoMax}>
+            <Field label={ta.alvoMax} {...ec.campo("alvoMax")}>
               <input
                 className={inputClass}
                 inputMode="decimal"
@@ -815,6 +822,8 @@ function RegistarAnalise({
   pendentes: PedidoExameDb[];
   onGuardado: () => void;
 }) {
+  const ec2 = useErrosCampo();
+  const tv = useT().validacao;
   const ta = useT().analises;
   const { atual } = useSessao();
   const [data, setData] = useState("");
@@ -875,10 +884,13 @@ function RegistarAnalise({
     if (!atual) return;
     setErro(null);
     const preenchidas = linhas.filter((l) => l.marcador.trim() || l.valor.trim());
-    for (let i = 0; i < preenchidas.length; i++) {
-      if (!preenchidas[i].marcador.trim() || !preenchidas[i].valor.trim())
-        return setErro(ta.linhaIncompleta(i + 1));
-    }
+    const errosLinhas: Record<string, string | undefined> = {};
+    linhas.forEach((l, i) => {
+      if (!l.marcador.trim() && !l.valor.trim()) return;
+      if (!l.marcador.trim()) errosLinhas[`m${i}`] = tv.obrigatorio;
+      if (!l.valor.trim()) errosLinhas[`v${i}`] = tv.obrigatorio;
+    });
+    if (ec2.mostrar(errosLinhas)) return;
     if (preenchidas.length === 0 && !ficheiro && !notas.trim()) return setErro(ta.semResultados);
     setAGuardar(true);
 
@@ -1053,7 +1065,7 @@ function RegistarAnalise({
               className="grid grid-cols-2 gap-2 sm:grid-cols-[1.6fr_0.8fr_0.8fr_0.7fr_0.7fr_auto] sm:items-end"
             >
               <div className="col-span-2 sm:col-span-1">
-                <Field label={i === 0 ? ta.marcador : ""}>
+                <Field label={i === 0 ? ta.marcador : ""} {...ec2.campo(`m${i}`)}>
                   <input
                     className={inputClass}
                     list="marcadores-sugeridos"
@@ -1064,7 +1076,7 @@ function RegistarAnalise({
                   />
                 </Field>
               </div>
-              <Field label={i === 0 ? ta.valor : ""}>
+              <Field label={i === 0 ? ta.valor : ""} {...ec2.campo(`v${i}`)}>
                 <input
                   className={inputClass}
                   inputMode="decimal"

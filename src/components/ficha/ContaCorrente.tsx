@@ -18,6 +18,7 @@ import { soData, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
 import { PedidosPagamento } from "@/components/pagamentos/PedidosPagamento";
+import { useErrosCampo } from "@/lib/validacao";
 
 type Mov = {
   data: string;
@@ -185,6 +186,8 @@ function NovoDebito({
   onGuardado: () => void;
 }) {
   const tc = useT().contaCorrente;
+  const tv = useT().validacao;
+  const ec = useErrosCampo();
   const { atual } = useSessao();
   const [servico, setServico] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -198,12 +201,21 @@ function NovoDebito({
     setValor("");
     setData(hojeIso());
     setErro(null);
+    ec.limpar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   async function guardar() {
     if (!atual) return;
     const v = lerNumero(valor);
-    if (!descricao.trim() || v === null || v <= 0) return setErro(tc.erroCampos);
+    if (
+      ec.mostrar({
+        descricao: descricao.trim() ? undefined : tv.obrigatorio,
+        valor: v === null || v <= 0 ? tv.valorMaiorZero : undefined,
+      }) ||
+      v === null
+    )
+      return;
     const { error } = await supabase.from("itens_cobranca").insert({
       espaco_id: utente.espaco_id,
       utente_id: utente.id,
@@ -249,7 +261,7 @@ function NovoDebito({
             </select>
           </Field>
         )}
-        <Field label={`${tc.descricao} *`}>
+        <Field label={`${tc.descricao} *`} {...ec.campo("descricao")}>
           <input
             className={inputClass}
             maxLength={200}
@@ -259,7 +271,7 @@ function NovoDebito({
           />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={`${tc.valor} *`}>
+          <Field label={`${tc.valor} *`} {...ec.campo("valor")}>
             <input
               className={inputClass}
               inputMode="decimal"
@@ -306,6 +318,7 @@ function PagamentoLivre({
   const t = useT();
   const tc = t.contaCorrente;
   const tf = t.faturacao;
+  const ec = useErrosCampo();
   const { atual } = useSessao();
   const [valor, setValor] = useState("");
   const [metodo, setMetodo] = useState("mbway");
@@ -319,12 +332,18 @@ function PagamentoLivre({
     setData(hojeIso());
     setFatura("");
     setErro(null);
+    ec.limpar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, sugerido]);
 
   async function guardar() {
     if (!atual) return;
     const v = lerNumero(valor);
-    if (v === null || v <= 0) return setErro(tf.valorInvalido);
+    if (
+      ec.mostrar({ valor: v === null || v <= 0 ? t.validacao.valorMaiorZero : undefined }) ||
+      v === null
+    )
+      return;
     const { error } = await supabase.from("pagamentos").insert({
       espaco_id: utente.espaco_id,
       utente_id: utente.id,
@@ -342,7 +361,7 @@ function PagamentoLivre({
   return (
     <SimpleModal open={open} onClose={onClose} title={tc.registarPagamento} width="sm">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={tf.valor}>
+        <Field label={tf.valor} {...ec.campo("valor")}>
           <input
             className={inputClass}
             inputMode="decimal"

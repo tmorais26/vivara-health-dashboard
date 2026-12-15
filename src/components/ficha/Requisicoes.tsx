@@ -3,12 +3,14 @@ import { Download, FileText, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import {
+  CAMPO_COM_ERRO,
+  ErroCampo,
   Field,
+  inputClass,
   ModalActions,
   PrimaryButton,
   SecondaryButton,
   SimpleModal,
-  inputClass,
   textareaClass,
 } from "@/components/portal/SimpleModal";
 import type { Cabecalho } from "@/lib/documentos";
@@ -23,6 +25,7 @@ import {
 import { dataHora, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 const botao =
   "inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:bg-accent";
@@ -127,6 +130,7 @@ function EmitirRequisicao({
   onEmitida: () => void;
 }) {
   const tr = useT().requisicoes;
+  const ec = useErrosCampo();
   const { atual, perfil } = useSessao();
   const [entidade, setEntidade] = useState<EntidadeRequisicao>("particular");
   const [entidadeNome, setEntidadeNome] = useState("");
@@ -173,6 +177,7 @@ function EmitirRequisicao({
   }, []);
 
   function adicionar(nome: string) {
+    ec.limpar("exames");
     const n = nome.trim().slice(0, 300);
     if (!n) return;
     setExames((xs) =>
@@ -184,9 +189,16 @@ function EmitirRequisicao({
   async function emitir() {
     if (!atual) return;
     setErro(null);
-    if (exames.length === 0) return setErro(tr.semExames);
-    if ((entidade === "seguro" || entidade === "outro") && !entidadeNome.trim())
-      return setErro(tr.semEntidade);
+    if (
+      ec.mostrar({
+        exames: exames.length === 0 ? tr.semExames : undefined,
+        entidadeNome:
+          (entidade === "seguro" || entidade === "outro") && !entidadeNome.trim()
+            ? tr.semEntidade
+            : undefined,
+      })
+    )
+      return;
     setAEmitir(true);
     const { data, error } = await supabase
       .from("requisicoes")
@@ -248,7 +260,7 @@ function EmitirRequisicao({
         {entidade !== "particular" && (
           <div className="grid gap-3 sm:grid-cols-2">
             {entidade !== "adse" && (
-              <Field label={`${tr.entidadeNome} *`}>
+              <Field label={`${tr.entidadeNome} *`} {...ec.campo("entidadeNome")}>
                 <input
                   className={inputClass}
                   value={entidadeNome}
@@ -269,7 +281,10 @@ function EmitirRequisicao({
           </div>
         )}
 
-        <div>
+        <div
+          data-erro-campo={ec.erros.exames ? "true" : undefined}
+          className={ec.erros.exames ? CAMPO_COM_ERRO : ""}
+        >
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             {tr.exames} ({exames.length})
           </span>
@@ -317,6 +332,7 @@ function EmitirRequisicao({
               {tr.adicionar}
             </button>
           </div>
+          <ErroCampo texto={ec.erros.exames} />
           <datalist id="catalogo-exames">
             {CATALOGO_EXAMES.map((e) => (
               <option key={e.nome} value={e.nome} />

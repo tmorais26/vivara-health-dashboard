@@ -14,6 +14,7 @@ import { euros } from "@/lib/faturacao";
 import { soData } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { lerNotaPagamento, type LinhaNota } from "@/lib/notas-pagamento.functions";
+import { useErrosCampo } from "@/lib/validacao";
 
 type Candidata = {
   id: string;
@@ -103,6 +104,8 @@ export function ConciliacaoModal({
   onRegistado: (mensagem: string) => void;
 }) {
   const tr = useT().rcm;
+  const tv = useT().validacao;
+  const ec = useErrosCampo();
   const idioma = useIdioma();
   const [cands, setCands] = useState<Candidata[] | null>(null);
   const [data, setData] = useState(new Date().toISOString().slice(0, 10));
@@ -196,8 +199,13 @@ export function ConciliacaoModal({
   async function registar() {
     if (!entidade) return;
     setErro(null);
-    if (vTotal === null || vTotal < 0) return setErro(tr.erro);
-    if (excede) return setErro(tr.excede);
+    if (
+      ec.mostrar({
+        valor: vTotal === null || vTotal < 0 ? tv.valorInvalido : excede ? tr.excede : undefined,
+      }) ||
+      vTotal === null
+    )
+      return;
     const linhas = Object.entries(sel).map(([consulta_id, v]) => ({
       consulta_id,
       valor: lerNumero(v) ?? 0,
@@ -284,7 +292,7 @@ export function ConciliacaoModal({
               onChange={(e) => setReferencia(e.target.value)}
             />
           </Field>
-          <Field label={tr.valorRecebido}>
+          <Field label={tr.valorRecebido} {...ec.campo("valor")}>
             <input
               className={inputClass}
               inputMode="decimal"

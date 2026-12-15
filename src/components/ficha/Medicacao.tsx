@@ -14,6 +14,7 @@ import { URL_PEM_SPMS } from "@/lib/legal-docs";
 import { soData, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 type MedicacaoDb = Tables<"medicacoes">;
 type AlergiaDb = Tables<"alergias">;
@@ -480,6 +481,8 @@ function EditarMedicacao({
   alergias: AlergiaDb[];
   onGuardado: () => void;
 }) {
+  const ec = useErrosCampo();
+  const tv = useT().validacao;
   const tm = useT().medicacao;
   const { atual } = useSessao();
   const [f, setF] = useState(VAZIO);
@@ -522,10 +525,16 @@ function EditarMedicacao({
 
   async function guardar() {
     if (!atual || !aberto) return;
-    if (!f.dci.trim() || !f.posologia.trim()) return setErro(tm.obrigatorios);
     const receita = f.numero_receita.replace(/\s/g, "");
-    if (receita && !/^[0-9]{10,25}$/.test(receita)) return setErro(tm.numeroReceitaInvalido);
-    if (!f.cronica && f.fim && f.inicio && f.fim < f.inicio) return setErro(tm.datasInvalidas);
+    if (
+      ec.mostrar({
+        dci: f.dci.trim() ? undefined : tv.obrigatorio,
+        posologia: f.posologia.trim() ? undefined : tv.obrigatorio,
+        receita: receita && !/^[0-9]{10,25}$/.test(receita) ? tm.numeroReceitaInvalido : undefined,
+        fim: !f.cronica && f.fim && f.inicio && f.fim < f.inicio ? tv.dataFimAntes : undefined,
+      })
+    )
+      return;
     const dados = {
       dci: f.dci.trim(),
       nome_comercial: f.nome_comercial.trim() || null,
@@ -564,7 +573,7 @@ function EditarMedicacao({
       width="lg"
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={`${tm.dci} *`}>
+        <Field label={`${tm.dci} *`} {...ec.campo("dci")}>
           <input
             className={inputClass}
             value={f.dci}
@@ -632,7 +641,7 @@ function EditarMedicacao({
         </p>
       )}
       <div className="mt-3">
-        <Field label={`${tm.posologia} *`}>
+        <Field label={`${tm.posologia} *`} {...ec.campo("posologia")}>
           <input
             className={inputClass}
             value={f.posologia}
@@ -646,7 +655,7 @@ function EditarMedicacao({
         <Field label={tm.inicio}>
           <input className={inputClass} type="date" value={f.inicio} onChange={set("inicio")} />
         </Field>
-        <Field label={tm.fim}>
+        <Field label={tm.fim} {...ec.campo("fim")}>
           <input
             className={inputClass}
             type="date"
@@ -680,7 +689,7 @@ function EditarMedicacao({
             ))}
           </select>
         </Field>
-        <Field label={tm.numeroReceita} hint={tm.numeroReceitaAjuda}>
+        <Field label={tm.numeroReceita} hint={tm.numeroReceitaAjuda} {...ec.campo("receita")}>
           <input
             className={inputClass}
             value={f.numero_receita}

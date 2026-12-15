@@ -76,10 +76,19 @@ export function VerificarSegundoFator({ onOk }: { onOk: () => void }) {
           autoComplete="one-time-code"
           autoFocus
           aria-label={t.codigo}
+          aria-invalid={!!erro}
           value={codigo}
-          onChange={(e) => setCodigo(soDigitos(e.target.value))}
+          onChange={(e) => {
+            setCodigo(soDigitos(e.target.value));
+            setErro(null);
+          }}
+          style={erro ? { borderColor: "var(--state-alert)" } : undefined}
         />
-        {erro && <p className="mt-2 text-sm text-state-alert">{erro}</p>}
+        {erro && (
+          <p role="alert" className="mt-2 text-sm text-state-alert">
+            {erro}
+          </p>
+        )}
         <button
           type="submit"
           disabled={codigo.length !== 6 || aEnviar}

@@ -14,6 +14,7 @@ import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { soData, type MembroDb, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 export type EsperaDb = Tables<"lista_espera">;
 type Item = EsperaDb & { utenteNome: string };
@@ -166,6 +167,7 @@ function AdicionarEspera({
   nomeDe: (id: string) => string;
   onAdicionado: () => void;
 }) {
+  const ec = useErrosCampo();
   const te = useT().listaEspera;
   const { atual } = useSessao();
   const [utentes, setUtentes] = useState<Pick<UtenteDb, "id" | "nome">[]>([]);
@@ -184,6 +186,7 @@ function AdicionarEspera({
     setProfissionalId("");
     setNota("");
     setErro(null);
+    ec.limpar();
     void supabase
       .from("utentes")
       .select("id, nome")
@@ -194,7 +197,7 @@ function AdicionarEspera({
 
   async function guardar() {
     if (!atual) return;
-    if (!utenteId) return setErro(te.escolherUtente);
+    if (ec.mostrar({ utente: utenteId ? undefined : te.escolherUtente })) return;
     const { error } = await supabase.from("lista_espera").insert({
       espaco_id: atual.espaco_id,
       utente_id: utenteId,
@@ -215,7 +218,7 @@ function AdicionarEspera({
       width="sm"
     >
       <div className="space-y-4">
-        <Field label={`${te.utente} *`}>
+        <Field label={`${te.utente} *`} {...ec.campo("utente")}>
           <select
             className={inputClass}
             value={utenteId}

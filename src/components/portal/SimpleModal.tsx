@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { cloneElement, isValidElement, useEffect, useId } from "react";
 import { X } from "lucide-react";
 
 /**
@@ -118,20 +118,86 @@ export function SecondaryButton({
 export function Field({
   label,
   hint,
+  error,
+  onEditar,
   children,
 }: {
   label: string;
   hint?: string;
+  /** Erro deste campo: fica por baixo, a vermelho, e o campo é marcado como inválido. */
+  error?: string;
+  /** Chamado quando a pessoa mexe no campo (para limpar o erro). */
+  onEditar?: () => void;
   children: ReactNode;
 }) {
+  const id = useId();
+  const filho =
+    error && isValidElement<{ "aria-invalid"?: boolean; "aria-describedby"?: string }>(children)
+      ? cloneElement(children, { "aria-invalid": true, "aria-describedby": id })
+      : children;
   return (
-    <label className="block">
-      <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+    <label
+      className={`block ${error ? CAMPO_COM_ERRO : ""}`}
+      data-erro-campo={error ? "true" : undefined}
+      onChangeCapture={error ? onEditar : undefined}
+      onInputCapture={error ? onEditar : undefined}
+    >
+      <div
+        className={`mb-1 text-[11px] font-medium uppercase tracking-wider ${error ? "text-state-alert" : "text-muted-foreground"}`}
+      >
         {label}
       </div>
-      {children}
-      {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
+      {filho}
+      {error ? (
+        <ErroCampo id={id} texto={error} />
+      ) : (
+        hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>
+      )}
     </label>
+  );
+}
+
+/** Borda vermelha nos campos dentro de um elemento com erro. */
+export const CAMPO_COM_ERRO =
+  "[&_input]:border-state-alert [&_select]:border-state-alert [&_textarea]:border-state-alert [&_input:focus]:border-state-alert [&_select:focus]:border-state-alert [&_textarea:focus]:border-state-alert";
+
+/** Para campos sem <Field> (só com placeholder): borda vermelha e erro por baixo. */
+export function ComErro({
+  error,
+  onEditar,
+  children,
+  className = "",
+}: {
+  error?: string;
+  onEditar?: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  const filho =
+    error && isValidElement<{ "aria-invalid"?: boolean; "aria-describedby"?: string }>(children)
+      ? cloneElement(children, { "aria-invalid": true, "aria-describedby": id })
+      : children;
+  return (
+    <div
+      className={`${className} ${error ? CAMPO_COM_ERRO : ""}`}
+      data-erro-campo={error ? "true" : undefined}
+      onChangeCapture={error ? onEditar : undefined}
+      onInputCapture={error ? onEditar : undefined}
+    >
+      {filho}
+      <ErroCampo id={id} texto={error} />
+    </div>
+  );
+}
+
+/** Texto do erro de um campo, logo por baixo dele. */
+export function ErroCampo({ texto, id }: { texto?: string; id?: string }) {
+  if (!texto) return null;
+  return (
+    <p id={id} role="alert" className="mt-1 text-xs normal-case tracking-normal text-state-alert">
+      {texto}
+    </p>
   );
 }
 

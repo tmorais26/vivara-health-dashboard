@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/i18n";
+import { Field } from "@/components/portal/SimpleModal";
+import { useErrosCampo } from "@/lib/validacao";
 
 export const Route = createFileRoute("/nova-palavra-passe")({
   head: () => ({ meta: [{ title: "Nova palavra-passe — Vivara Health" }] }),
@@ -13,6 +15,7 @@ const inputClass =
 
 function NovaPalavraPasse() {
   const t = useT().conta;
+  const ec = useErrosCampo();
   const navigate = useNavigate();
   const [temSessao, setTemSessao] = useState<boolean | null>(null);
   const [p1, setP1] = useState("");
@@ -28,8 +31,13 @@ function NovaPalavraPasse() {
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
-    if (p1.length < 6) return setErro(t.erroPalavraPasse);
-    if (p1 !== p2) return setErro(t.novaDiferentes);
+    if (
+      ec.mostrar({
+        p1: p1.length < 6 ? t.erroPalavraPasse : undefined,
+        p2: p1.length >= 6 && p1 !== p2 ? t.novaDiferentes : undefined,
+      })
+    )
+      return;
     setErro(null);
     setAGuardar(true);
     const { error } = await supabase.auth.updateUser({ password: p1 });
@@ -62,28 +70,24 @@ function NovaPalavraPasse() {
         ) : (
           <form onSubmit={guardar} noValidate className="mt-1 space-y-3">
             <p className="text-sm text-muted-foreground">{t.novaSub}</p>
-            <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
-              {t.palavraPasse}
+            <Field label={t.palavraPasse} {...ec.campo("p1")}>
               <input
                 type="password"
                 autoComplete="new-password"
                 className={inputClass}
                 value={p1}
                 onChange={(e) => setP1(e.target.value)}
-                aria-invalid={!!erro}
               />
-            </label>
-            <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
-              {t.novaConfirmar}
+            </Field>
+            <Field label={t.novaConfirmar} {...ec.campo("p2")}>
               <input
                 type="password"
                 autoComplete="new-password"
                 className={inputClass}
                 value={p2}
                 onChange={(e) => setP2(e.target.value)}
-                aria-invalid={!!erro}
               />
-            </label>
+            </Field>
             {erro && (
               <p role="alert" className="text-xs text-state-alert">
                 {erro}

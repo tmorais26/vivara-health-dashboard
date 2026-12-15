@@ -13,6 +13,7 @@ import type { ConsultaDb } from "@/lib/dados";
 import { lerNumero } from "@/lib/marcadores";
 import { euros } from "@/lib/faturacao";
 import { useT } from "@/lib/i18n";
+import { useErrosCampo } from "@/lib/validacao";
 
 type Entidade = Tables<"entidades">;
 
@@ -29,6 +30,7 @@ export function RegimeConsultaModal({
   onGuardado: (c: ConsultaDb) => void;
 }) {
   const ts = useT().seguros;
+  const ec = useErrosCampo();
   const tr = useT().rcm;
   const [daTabela, setDaTabela] = useState(false);
   const [entidades, setEntidades] = useState<Entidade[] | null>(null);
@@ -108,8 +110,15 @@ export function RegimeConsultaModal({
   async function guardar() {
     if (!consulta) return;
     setErro(null);
-    if (acordo && (vCop === null || vCop < 0 || (vTotal !== null && vCop > vTotal)))
-      return setErro(ts.erroCopagamento);
+    if (
+      ec.mostrar({
+        copagamento:
+          acordo && (vCop === null || vCop < 0 || (vTotal !== null && vCop > vTotal))
+            ? ts.erroCopagamento
+            : undefined,
+      })
+    )
+      return;
     setAGuardar(true);
     const { error } = await supabase.rpc("definir_regime_consulta", {
       p_consulta: consulta.id,
@@ -170,7 +179,7 @@ export function RegimeConsultaModal({
           </Field>
           {acordo && (
             <>
-              <Field label={ts.copagamento}>
+              <Field label={ts.copagamento} {...ec.campo("copagamento")}>
                 <input
                   className={inputClass}
                   inputMode="decimal"

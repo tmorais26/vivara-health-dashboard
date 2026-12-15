@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Lock, LockOpen, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { Field, inputClass } from "@/components/portal/SimpleModal";
+import { CAMPO_COM_ERRO, ErroCampo, Field, inputClass } from "@/components/portal/SimpleModal";
 import { descarregarCsv, hojeIso } from "@/lib/gestao";
 import { lerNumero } from "@/lib/marcadores";
 import { euros } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 type Caixa = Tables<"caixas">;
 type Mov = Tables<"movimentos_caixa">;
@@ -31,6 +32,7 @@ const maisUmDia = (iso: string, n: number) => {
 export function Caixa() {
   const t = useT();
   const tc = t.caixa;
+  const ec = useErrosCampo();
   const tf = t.faturacao;
   const idioma = useIdioma();
   const { atual } = useSessao();
@@ -123,7 +125,14 @@ export function Caixa() {
   async function adicionarMov() {
     if (!atual || !caixa) return;
     const v = lerNumero(mov.valor);
-    if (!v || v <= 0 || !mov.descricao.trim()) return setErro(tc.movInvalido);
+    if (
+      ec.mostrar({
+        movValor: !v || v <= 0 ? t.validacao.valorMaiorZero : undefined,
+        movDescricao: mov.descricao.trim() ? undefined : t.validacao.obrigatorio,
+      }) ||
+      !v
+    )
+      return;
     const { error } = await supabase.from("movimentos_caixa").insert({
       caixa_id: caixa.id,
       espaco_id: atual.espaco_id,
@@ -140,7 +149,8 @@ export function Caixa() {
   }
 
   async function fechar() {
-    if (!atual || !caixa || contadoN === null) return setErro(tc.contarPrimeiro);
+    if (!atual || !caixa) return;
+    if (contadoN === null) return void ec.mostrar({ contado: tc.contarPrimeiro });
     if (!window.confirm(tc.confirmarFecho)) return;
     setAGuardar(true);
     const { error } = await supabase
@@ -314,7 +324,7 @@ export function Caixa() {
 
             <div className="mt-4 border-t border-border pt-4">
               <div className="flex flex-wrap items-end gap-2">
-                <Field label={tc.numerarioContado}>
+                <Field label={tc.numerarioContado} {...ec.campo("contado")}>
                   <input
                     className={`${inputClass} w-32`}
                     inputMode="decimal"
@@ -441,20 +451,42 @@ export function Caixa() {
                       ),
                     )}
                   </select>
-                  <input
-                    className={inputClass}
-                    inputMode="decimal"
-                    placeholder={tf.valor}
-                    value={mov.valor}
-                    onChange={(e) => setMov({ ...mov, valor: e.target.value })}
-                  />
-                  <input
-                    className={inputClass}
-                    maxLength={200}
-                    placeholder={tc.descricaoExemplo}
-                    value={mov.descricao}
-                    onChange={(e) => setMov({ ...mov, descricao: e.target.value })}
-                  />
+                  <div
+                    data-erro-campo={ec.erros.movValor ? "true" : undefined}
+                    className={ec.erros.movValor ? CAMPO_COM_ERRO : ""}
+                  >
+                    <input
+                      className={inputClass}
+                      inputMode="decimal"
+                      placeholder={tf.valor}
+                      aria-label={tf.valor}
+                      aria-invalid={!!ec.erros.movValor}
+                      value={mov.valor}
+                      onChange={(e) => {
+                        ec.limpar("movValor");
+                        setMov({ ...mov, valor: e.target.value });
+                      }}
+                    />
+                    <ErroCampo texto={ec.erros.movValor} />
+                  </div>
+                  <div
+                    data-erro-campo={ec.erros.movDescricao ? "true" : undefined}
+                    className={ec.erros.movDescricao ? CAMPO_COM_ERRO : ""}
+                  >
+                    <input
+                      className={inputClass}
+                      maxLength={200}
+                      placeholder={tc.descricaoExemplo}
+                      aria-label={tc.descricaoExemplo}
+                      aria-invalid={!!ec.erros.movDescricao}
+                      value={mov.descricao}
+                      onChange={(e) => {
+                        ec.limpar("movDescricao");
+                        setMov({ ...mov, descricao: e.target.value });
+                      }}
+                    />
+                    <ErroCampo texto={ec.erros.movDescricao} />
+                  </div>
                   <button
                     type="button"
                     className={`${botao} col-span-2 justify-center`}

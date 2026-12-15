@@ -20,6 +20,7 @@ import {
   type MembroDb,
   type PedidoExportacaoDb,
 } from "@/lib/dados";
+import { useErrosCampo } from "@/lib/validacao";
 
 export const Route = createFileRoute("/equipa")({
   head: () => ({ meta: [{ title: "Equipa — Vivara Health" }] }),
@@ -327,17 +328,24 @@ function ConvidarModal({
   const [funcao, setFuncao] = useState<"medico" | "profissional" | "administrativo">("medico");
   const [profissao, setProfissao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  const ec = useErrosCampo();
   const [aGuardar, setAGuardar] = useState(false);
 
   async function adicionar(e: React.FormEvent) {
     e.preventDefault();
     if (
-      !/^\S+@\S+\.\S+$/.test(email.trim()) ||
-      !nome.trim() ||
-      (funcao === "profissional" && !profissao.trim())
-    ) {
-      return setErro(t.conta.erroObrigatorio);
-    }
+      ec.mostrar({
+        email: !email.trim()
+          ? t.validacao.obrigatorio
+          : /^\S+@\S+\.\S+$/.test(email.trim())
+            ? undefined
+            : t.validacao.emailInvalido,
+        nome: nome.trim() ? undefined : t.validacao.obrigatorio,
+        profissao:
+          funcao === "profissional" && !profissao.trim() ? t.validacao.obrigatorio : undefined,
+      })
+    )
+      return;
     setAGuardar(true);
     const { error } = await supabase.rpc("convidar_membro", {
       p_espaco: espacoId,
@@ -374,7 +382,7 @@ function ConvidarModal({
       width="sm"
     >
       <form onSubmit={adicionar} noValidate className="space-y-3">
-        <Field label={te.email}>
+        <Field label={te.email} {...ec.campo("email")}>
           <input
             type="email"
             className={inputClass}
@@ -383,7 +391,7 @@ function ConvidarModal({
             autoComplete="off"
           />
         </Field>
-        <Field label={te.nome}>
+        <Field label={te.nome} {...ec.campo("nome")}>
           <input
             className={inputClass}
             value={nome}
@@ -403,7 +411,7 @@ function ConvidarModal({
           </select>
         </Field>
         {funcao === "profissional" && (
-          <Field label={te.profissao}>
+          <Field label={te.profissao} {...ec.campo("profissao")}>
             <input
               className={inputClass}
               value={profissao}
