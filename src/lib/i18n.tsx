@@ -555,6 +555,17 @@ const pt = {
     titulo: "Notificações",
     marcarTodas: "Marcar todas como lidas",
     vazio: "Sem notificações.",
+    semNaoLidas: "Não há notificações por ler.",
+    filtroTodas: "Todas",
+    filtroNaoLidas: (n: number) => `Não lidas · ${n}`,
+    selecionarTodas: "Selecionar todas",
+    selecionar: "Selecionar",
+    nSelecionadas: (n: number) => `${n} selecionada${n === 1 ? "" : "s"}`,
+    marcarLidas: "Marcar como lidas",
+    marcarNaoLidas: "Marcar como não lidas",
+    apagar: "Apagar",
+    confirmarApagar: (n: number) =>
+      `Apagar ${n} notificaç${n === 1 ? "ão" : "ões"}? Não é possível recuperar.`,
     consulta: "Consulta marcada",
     mensagem: "Nova mensagem",
     exportacao_pedido: "Pedido de exportação para aprovar",
@@ -700,6 +711,9 @@ const pt = {
     recebidoEm: "Data",
     faturaRef: "N.º da fatura (opcional)",
     faturaAjuda: "O número da fatura emitida no seu programa certificado.",
+    faturaRefInd: "N.º do recibo verde (se já o passou)",
+    faturaAjudaInd:
+      "Se ainda não passou, deixe em branco: a seguir mostramos os dados para o Portal das Finanças.",
     nota: "Nota (opcional)",
     guardar: "Guardar",
     cancelar: "Cancelar",
@@ -716,6 +730,11 @@ const pt = {
     // Serviços
     servicosVazio: "Ainda não há serviços. Crie os tipos de consulta e os preços.",
     novoServico: "Novo serviço",
+    editarServico: "Editar",
+    servicosAjuda:
+      "Cada tipo de consulta tem o seu preço e duração. Ao marcar uma consulta, escolhe o serviço e o preço fica guardado nessa consulta. Os Insights usam estes valores.",
+    precoFuturo:
+      "O novo preço aplica-se às próximas marcações; as consultas já marcadas mantêm o valor que tinham.",
     nome: "Nome",
     nomePlaceholder: "Ex.: Primeira consulta, Consulta de seguimento",
     preco: "Preço (€)",
@@ -1051,6 +1070,27 @@ const pt = {
         "Defina uma meta mensal e veja quantas consultas precisa, se o horário chega e sugestões automáticas.",
       ativar: "Definir objetivo",
       esconder: "Esconder",
+      pergunta: "Quanto quer faturar por mês?",
+      outroValor: "Outro valor:",
+      resposta1: (meta: string) => `Para faturar ${meta} por mês, precisa de cerca de`,
+      resposta2: (n: string) => `${n} consultas por dia de trabalho.`,
+      respostaSub: (n: number, preco: string) => `São ${n} consultas por mês a ${preco} cada`,
+      valorMedioReal: "(o valor médio das suas consultas).",
+      valorSimulado: "(valor simulado).",
+      simularPreco: "Simular outro valor",
+      ok: "OK",
+      agora: "Onde está agora",
+      agoraTxt: (n: string, v: string) => `Em média, ${n} consultas por mês (${v}).`,
+      horario: "O seu horário chega?",
+      chega: (p: number) => `Sim. A meta ocupa ${p}% do horário que definiu.`,
+      naoChega: (h: string, p: string) =>
+        `Ainda não. Precisaria de mais ${h} h de consulta por semana, ou de cobrar cerca de ${p} por consulta.`,
+      ideias: "Ideias para lá chegar",
+      iPreco: (p: string, n: number) => `Subir o valor para ${p} poupa-lhe ${n} consultas por mês.`,
+      iDia: (v: string) => `Mais uma consulta por dia de trabalho são mais ${v} por mês.`,
+      iFaltas: (v: string) =>
+        `Cortar as faltas para metade (confirmação na véspera e lista de espera) vale cerca de ${v} por mês.`,
+      irServicos: "Os preços de cada consulta definem-se em «Serviços e preços».",
       notaBruto:
         "Valor bruto, antes da Segurança Social e do IRS. Confirme com o seu contabilista as taxas que se aplicam a si.",
       sub: "Quantas consultas precisa por mês para chegar à sua meta, se o horário chega e o que mais mexe no resultado. Calculado com os seus dados dos últimos 12 meses.",
@@ -1082,8 +1122,7 @@ const pt = {
         `Tem em média ${n} faltas por mês. Recuperar metade vale cerca de ${v} por mês.`,
       aFaltasZero: "Sem faltas nos últimos 12 meses. Mantenha a confirmação na véspera.",
       leitura: "Leitura automática",
-      leituraNota:
-        "Sugestões geradas por regras a partir dos seus números. Nenhum dado sai da Vivara.",
+      leituraNota: "Calculado a partir dos seus números; nenhum dado sai da Vivara.",
       sFaltas: (p: number, v: string) =>
         `A taxa de faltas é de ${p}%. Ative a confirmação na véspera e a lista de espera: recuperar metade vale cerca de ${v} por mês.`,
       sSemCapacidade: (p: string, h: string) =>
@@ -1159,6 +1198,33 @@ const pt = {
     gestaoVazio: "Não há consultas com acordo neste período.",
     aFaturarEntidades: "A faturar a seguradoras",
   },
+  reciboVerde: {
+    titulo: "Recibo verde",
+    registado: "Pagamento registado. Falta passar o recibo verde.",
+    explica:
+      "Abra o Portal das Finanças e copie estes dados para «Emitir fatura-recibo». Passa-se recibo em todos os pagamentos: com NIF, ou como consumidor final.",
+    nome: "Nome do adquirente",
+    nif: "NIF do adquirente",
+    valor: "Valor base (€)",
+    dataPrestacao: "Data da prestação do serviço",
+    descricao: "Descrição",
+    iva: "Regime de IVA",
+    ivaIsento: "Isento — artigo 9.º do CIVA",
+    consulta: "Consulta",
+    semNif: "Sem NIF na ficha: no Portal escolha «Consumidor final», ou escreva o NIF aqui.",
+    nifPlaceholder: "123456789",
+    guardarNif: "Guardar na ficha",
+    nifInvalido: "O NIF tem 9 dígitos.",
+    copiar: "Copiar",
+    copiado: "Copiado",
+    abrirPortal: "Abrir o Portal das Finanças",
+    portalAjuda:
+      "Abre numa janela nova. O Portal pede primeiro a entrada com o seu NIF ou a Chave Móvel Digital.",
+    numero: "N.º do recibo verde emitido",
+    depois: "Fazer depois",
+    guardarNumero: "Guardar número",
+    erro: "Não foi possível guardar.",
+  },
   progFat: {
     titulo: "Programa de faturação",
     sub: "As faturas são emitidas no programa certificado da clínica, com o NIF e a série da clínica. A Vivara só envia os dados de cada pagamento e guarda o número da fatura.",
@@ -1170,6 +1236,12 @@ const pt = {
     } as Record<string, string>,
     manualAjuda:
       "Sem ligação: emite as faturas no seu programa e escreve o número ao registar o pagamento. Pode também exportar os pagamentos para importar no seu programa (Gestão → Pagamentos).",
+    tituloInd: "Recibos e faturas",
+    subInd:
+      "Escolha como passa o documento de cada pagamento. A recibos verdes, faz-se no Portal das Finanças; com empresa, ou se já usa um programa certificado, ligue-o e as faturas-recibo saem sozinhas.",
+    manualInd: "Recibos verdes no Portal das Finanças",
+    manualAjudaInd:
+      "Ao cobrar uma consulta, a Vivara abre a página «Emitir fatura-recibo» do Portal das Finanças e deixa os dados prontos a copiar (nome, NIF, valor, descrição). Depois escreve o número do recibo, que fica no pagamento. Lembre-se: passa-se recibo em todos os pagamentos, com NIF ou como consumidor final.",
     conta: "Nome da conta",
     contaAjuda: "O que aparece antes de .app.invoicexpress.com (Definições da conta → API).",
     apiKey: "Chave da API",
@@ -2738,6 +2810,17 @@ const en: Dicionario = {
     titulo: "Notifications",
     marcarTodas: "Mark all as read",
     vazio: "No notifications.",
+    semNaoLidas: "No unread notifications.",
+    filtroTodas: "All",
+    filtroNaoLidas: (n: number) => `Unread · ${n}`,
+    selecionarTodas: "Select all",
+    selecionar: "Select",
+    nSelecionadas: (n: number) => `${n} selected`,
+    marcarLidas: "Mark as read",
+    marcarNaoLidas: "Mark as unread",
+    apagar: "Delete",
+    confirmarApagar: (n: number) =>
+      `Delete ${n} notification${n === 1 ? "" : "s"}? This can't be undone.`,
     consulta: "Appointment booked",
     mensagem: "New message",
     exportacao_pedido: "Export request to approve",
@@ -2881,6 +2964,9 @@ const en: Dicionario = {
     recebidoEm: "Date",
     faturaRef: "Invoice no. (optional)",
     faturaAjuda: "The number of the invoice issued in your certified software.",
+    faturaRefInd: "Freelance receipt number (if already issued)",
+    faturaAjudaInd:
+      "If not issued yet, leave it blank: next we show the details for the Portal das Finanças.",
     nota: "Note (optional)",
     guardar: "Save",
     cancelar: "Cancel",
@@ -2895,6 +2981,11 @@ const en: Dicionario = {
     total: "Total",
     servicosVazio: "No services yet. Create your appointment types and prices.",
     novoServico: "New service",
+    editarServico: "Edit",
+    servicosAjuda:
+      "Each appointment type has its own price and duration. When booking, you pick the service and its price is stored on that appointment. Insights use these values.",
+    precoFuturo:
+      "The new price applies to future bookings; appointments already booked keep their value.",
     nome: "Name",
     nomePlaceholder: "E.g. First appointment, Follow-up",
     preco: "Price (€)",
@@ -3214,6 +3305,29 @@ const en: Dicionario = {
         "Set a monthly goal and see how many appointments you need, whether your schedule fits and automatic suggestions.",
       ativar: "Set a goal",
       esconder: "Hide",
+      pergunta: "How much do you want to bill per month?",
+      outroValor: "Other amount:",
+      resposta1: (meta: string) => `To bill ${meta} per month, you need about`,
+      resposta2: (n: string) => `${n} appointments per working day.`,
+      respostaSub: (n: number, preco: string) =>
+        `That's ${n} appointments per month at ${preco} each`,
+      valorMedioReal: "(your average appointment value).",
+      valorSimulado: "(simulated value).",
+      simularPreco: "Try another value",
+      ok: "OK",
+      agora: "Where you are now",
+      agoraTxt: (n: string, v: string) => `On average, ${n} appointments per month (${v}).`,
+      horario: "Is your schedule enough?",
+      chega: (p: number) => `Yes. The goal uses ${p}% of the hours you set.`,
+      naoChega: (h: string, p: string) =>
+        `Not yet. You'd need ${h} more hours of appointments per week, or to charge about ${p} per appointment.`,
+      ideias: "Ideas to get there",
+      iPreco: (p: string, n: number) =>
+        `Raising the value to ${p} saves you ${n} appointments per month.`,
+      iDia: (v: string) => `One more appointment per working day is ${v} more per month.`,
+      iFaltas: (v: string) =>
+        `Halving no-shows (day-before confirmation and waiting list) is worth about ${v} per month.`,
+      irServicos: "Appointment prices are set in “Services and prices”.",
       notaBruto:
         "Gross amount, before Social Security and income tax. Check the rates that apply to you with your accountant.",
       sub: "How many appointments you need per month to reach your goal, whether your schedule allows it and what moves the result most. Calculated from your last 12 months.",
@@ -3245,7 +3359,7 @@ const en: Dicionario = {
         `You average ${n} no-shows per month. Recovering half is worth about ${v} per month.`,
       aFaltasZero: "No no-shows in the last 12 months. Keep the day-before confirmation on.",
       leitura: "Automatic reading",
-      leituraNota: "Suggestions generated by rules from your numbers. No data leaves Vivara.",
+      leituraNota: "Calculated from your numbers; no data leaves Vivara.",
       sFaltas: (p: number, v: string) =>
         `Your no-show rate is ${p}%. Turn on day-before confirmation and the waiting list: recovering half is worth about ${v} per month.`,
       sSemCapacidade: (p: string, h: string) =>
@@ -3320,6 +3434,34 @@ const en: Dicionario = {
     gestaoVazio: "No agreement appointments in this period.",
     aFaturarEntidades: "To bill insurers",
   },
+  reciboVerde: {
+    titulo: "Freelance receipt",
+    registado: "Payment recorded. The freelance receipt is still to issue.",
+    explica:
+      "Open the Portal das Finanças and copy these details into “Emitir fatura-recibo”. A receipt is issued for every payment: with a tax number, or as final consumer.",
+    nome: "Customer name",
+    nif: "Customer tax number (NIF)",
+    valor: "Base amount (€)",
+    dataPrestacao: "Date of service",
+    descricao: "Description",
+    iva: "VAT regime",
+    ivaIsento: "Exempt — article 9 of the VAT Code (CIVA)",
+    consulta: "Appointment",
+    semNif:
+      "No tax number on file: on the Portal choose “Consumidor final”, or type the number here.",
+    nifPlaceholder: "123456789",
+    guardarNif: "Save to record",
+    nifInvalido: "The tax number has 9 digits.",
+    copiar: "Copy",
+    copiado: "Copied",
+    abrirPortal: "Open the Portal das Finanças",
+    portalAjuda:
+      "Opens in a new window. The Portal asks you to sign in first with your tax number or Chave Móvel Digital.",
+    numero: "Number of the issued receipt",
+    depois: "Do it later",
+    guardarNumero: "Save number",
+    erro: "Couldn't save.",
+  },
   progFat: {
     titulo: "Invoicing software",
     sub: "Invoices are issued in the clinic's own certified software, with the clinic's tax number and series. Vivara only sends each payment's details and stores the invoice number.",
@@ -3331,6 +3473,12 @@ const en: Dicionario = {
     } as Record<string, string>,
     manualAjuda:
       "Not connected: issue invoices in your software and type the number when recording the payment. You can also export payments to import into your software (Management → Payments).",
+    tituloInd: "Receipts and invoices",
+    subInd:
+      "Choose how you issue the document for each payment. As a freelancer, it's done on the Portal das Finanças; with a company, or if you already use certified software, connect it and invoice-receipts are issued automatically.",
+    manualInd: "Freelance receipts on the Portal das Finanças",
+    manualAjudaInd:
+      'When you charge an appointment, Vivara opens the Portal das Finanças "Issue invoice-receipt" page and has the details ready to copy (name, tax number, amount, description). Then type the receipt number and it\'s stored with the payment. Remember: a receipt is issued for every payment, with a tax number or as final consumer.',
     conta: "Account name",
     contaAjuda: "What comes before .app.invoicexpress.com (Account settings → API).",
     apiKey: "API key",

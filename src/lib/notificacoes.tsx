@@ -16,6 +16,9 @@ type Valor = {
   naoLidas: number;
   marcarLida: (id: string) => Promise<void>;
   marcarTodas: () => Promise<void>;
+  /** Marca várias como lidas (true) ou não lidas (false), sem as abrir. */
+  marcarVarias: (ids: string[], lida: boolean) => Promise<void>;
+  apagarVarias: (ids: string[]) => Promise<void>;
   recarregar: () => Promise<void>;
 };
 
@@ -33,6 +36,8 @@ export function useNotificacoesDb(): Valor {
       naoLidas: 0,
       marcarLida: async () => {},
       marcarTodas: async () => {},
+      marcarVarias: async () => {},
+      apagarVarias: async () => {},
       recarregar: async () => {},
     }
   );
@@ -86,14 +91,30 @@ function useFonte(): Valor {
       .eq("lida", false);
   }, [userId]);
 
+  const marcarVarias = useCallback(async (ids: string[], lida: boolean) => {
+    if (!ids.length) return;
+    const conjunto = new Set(ids);
+    setLista((xs) => xs?.map((n) => (conjunto.has(n.id) ? { ...n, lida } : n)) ?? xs);
+    await supabase.from("notificacoes").update({ lida }).in("id", ids);
+  }, []);
+
+  const apagarVarias = useCallback(async (ids: string[]) => {
+    if (!ids.length) return;
+    const conjunto = new Set(ids);
+    setLista((xs) => xs?.filter((n) => !conjunto.has(n.id)) ?? xs);
+    await supabase.from("notificacoes").delete().in("id", ids);
+  }, []);
+
   return useMemo(
     () => ({
       lista,
       naoLidas: (lista ?? []).filter((n) => !n.lida).length,
       marcarLida,
       marcarTodas,
+      marcarVarias,
+      apagarVarias,
       recarregar: carregar,
     }),
-    [lista, marcarLida, marcarTodas, carregar],
+    [lista, marcarLida, marcarTodas, marcarVarias, apagarVarias, carregar],
   );
 }

@@ -19,7 +19,7 @@ import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
 import type { ConsultaDb } from "@/lib/dados";
 import { hhmm, isoDia, minutosDoDia } from "@/lib/agenda";
-import { euros, gestaoCompleta } from "@/lib/faturacao";
+import { euros, gestaoCompleta, podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
 
@@ -48,6 +48,9 @@ export function ConsultaAcoes({
   const { atual } = useSessao();
   const clinico = e_clinico(atual);
   const faturacao = gestaoCompleta(atual);
+  // Cobrar: também o médico individual (dono do consultório), para registar o pagamento e passar
+  // o recibo verde. Seguros e acordos continuam só nas clínicas.
+  const cobra = podeFaturar(atual);
   const [c, setC] = useState<ConsultaDb | null>(consulta);
   const [pago, setPago] = useState(0);
   const [reagendar, setReagendar] = useState(false);
@@ -68,7 +71,7 @@ export function ConsultaAcoes({
     const d = new Date(consulta.inicio);
     setData(isoDia(d));
     setHora(hhmm(minutosDoDia(d)));
-    if (gestaoCompleta(atual))
+    if (podeFaturar(atual))
       void supabase
         .from("pagamentos")
         .select("valor")
@@ -156,7 +159,7 @@ export function ConsultaAcoes({
           {c.valor !== null && (
             <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
               {euros(Number(c.valor))}
-              {faturacao && pago > 0 ? ` · ${ta.pago(euros(pago))}` : ""}
+              {cobra && pago > 0 ? ` · ${ta.pago(euros(pago))}` : ""}
             </span>
           )}
         </div>
@@ -289,7 +292,7 @@ export function ConsultaAcoes({
 
         {/* Faturação e profissional */}
         <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-          {faturacao && c.estado !== "cancelada" && (falta === null || falta > 0) && (
+          {cobra && c.estado !== "cancelada" && (falta === null || falta > 0) && (
             <button type="button" className={principal} onClick={() => setCobrar(true)}>
               <Receipt className="h-3.5 w-3.5" />
               {falta ? `${ta.cobrar} ${euros(falta)}` : ta.cobrar}
@@ -301,7 +304,7 @@ export function ConsultaAcoes({
               {t.seguros.definir}
             </button>
           )}
-          {faturacao && falta !== null && falta <= 0 && (
+          {cobra && falta !== null && falta <= 0 && (
             <span className="rounded-full bg-state-ok-soft px-3 py-1.5 text-xs text-state-ok">
               {ta.pagoTudo}
             </span>

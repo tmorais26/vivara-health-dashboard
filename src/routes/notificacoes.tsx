@@ -15,6 +15,9 @@ import {
   DoorOpen,
   Euro,
   Globe,
+  CheckCheck,
+  Mail,
+  Trash2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
@@ -49,12 +52,40 @@ const ICONES: Record<string, typeof FileText> = {
   pagamento_online: Euro,
 };
 
+const botaoAcao =
+  "inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-raised px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent";
+
 function NotificacoesPage() {
   const t = useT();
   const tn = t.notifDb;
   const idioma = useIdioma();
   const navigate = useNavigate();
-  const { lista, naoLidas, marcarLida, marcarTodas } = useNotificacoesDb();
+  const { lista, naoLidas, marcarLida, marcarTodas, marcarVarias, apagarVarias } =
+    useNotificacoesDb();
+  const [filtro, setFiltro] = useState<"todas" | "naoLidas">("todas");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const visiveis = (lista ?? []).filter((n) => filtro === "todas" || !n.lida);
+  const todasSel = visiveis.length > 0 && visiveis.every((n) => sel.has(n.id));
+  const idsSel = visiveis.filter((n) => sel.has(n.id)).map((n) => n.id);
+  function alternarSel(id: string) {
+    setSel((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+  function alternarTodas() {
+    setSel(todasSel ? new Set() : new Set(visiveis.map((n) => n.id)));
+  }
+  async function acao(tipo: "lidas" | "naoLidas" | "apagar") {
+    if (!idsSel.length) return;
+    if (tipo === "apagar") {
+      if (!window.confirm(tn.confirmarApagar(idsSel.length))) return;
+      await apagarVarias(idsSel);
+    } else await marcarVarias(idsSel, tipo === "lidas");
+    setSel(new Set());
+  }
   const { membros, escolherEspaco } = useSessao();
   const [nomes, setNomes] = useState<Map<string, string>>(new Map());
 
@@ -175,36 +206,98 @@ function NotificacoesPage() {
   return (
     <PortalShell>
       <main className="mx-auto max-w-[760px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
-        <div className="mb-6 flex items-end justify-between gap-4">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <h1 className="font-serif text-3xl text-foreground sm:text-4xl">{tn.titulo}</h1>
-          {naoLidas > 0 && (
-            <button
-              type="button"
-              onClick={() => void marcarTodas()}
-              className="shrink-0 rounded-full border border-border px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
-            >
-              {tn.marcarTodas}
-            </button>
-          )}
+          <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
+            {(["todas", "naoLidas"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filtro === f}
+                onClick={() => {
+                  setFiltro(f);
+                  setSel(new Set());
+                }}
+                className={`rounded-full px-3 py-1 text-xs ${filtro === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {f === "todas" ? tn.filtroTodas : tn.filtroNaoLidas(naoLidas)}
+              </button>
+            ))}
+          </div>
         </div>
+
+        {visiveis.length > 0 && (
+          <div className="mb-2 flex min-h-9 flex-wrap items-center gap-2 px-1">
+            <label className="flex items-center gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                checked={todasSel}
+                onChange={alternarTodas}
+                className="h-4 w-4 accent-foreground"
+              />
+              {idsSel.length ? tn.nSelecionadas(idsSel.length) : tn.selecionarTodas}
+            </label>
+            <div className="ml-auto flex flex-wrap gap-1.5">
+              {idsSel.length > 0 ? (
+                <>
+                  <button type="button" className={botaoAcao} onClick={() => void acao("lidas")}>
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    {tn.marcarLidas}
+                  </button>
+                  <button type="button" className={botaoAcao} onClick={() => void acao("naoLidas")}>
+                    <Mail className="h-3.5 w-3.5" />
+                    {tn.marcarNaoLidas}
+                  </button>
+                  <button
+                    type="button"
+                    className={`${botaoAcao} text-state-alert`}
+                    onClick={() => void acao("apagar")}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {tn.apagar}
+                  </button>
+                </>
+              ) : (
+                naoLidas > 0 && (
+                  <button type="button" className={botaoAcao} onClick={() => void marcarTodas()}>
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    {tn.marcarTodas}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+        )}
 
         {lista === null ? (
           <div className="h-24 animate-pulse rounded-2xl border border-border bg-surface-raised" />
-        ) : lista.length === 0 ? (
+        ) : visiveis.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-border bg-surface-raised px-6 py-12 text-center text-sm text-muted-foreground">
-            {tn.vazio}
+            {filtro === "naoLidas" ? tn.semNaoLidas : tn.vazio}
           </p>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-raised">
-            {lista.map((n) => {
+            {visiveis.map((n) => {
               const Icone = ICONES[n.tipo] ?? FileText;
               const titulo = (tn as Record<string, unknown>)[n.tipo];
               return (
-                <li key={n.id} className={n.lida ? "" : "bg-accent/40"}>
+                <li
+                  key={n.id}
+                  className={`flex items-center ${sel.has(n.id) ? "bg-chart-1/10" : n.lida ? "" : "bg-accent/40"}`}
+                >
+                  <label className="flex cursor-pointer items-center self-stretch pl-4 pr-1">
+                    <input
+                      type="checkbox"
+                      checked={sel.has(n.id)}
+                      onChange={() => alternarSel(n.id)}
+                      aria-label={tn.selecionar}
+                      className="h-4 w-4 accent-foreground"
+                    />
+                  </label>
                   <button
                     type="button"
                     onClick={() => abrir(n)}
-                    className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-accent/60"
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-2 pr-5 text-left hover:bg-accent/60"
                   >
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground">
                       <Icone className="h-4 w-4" />

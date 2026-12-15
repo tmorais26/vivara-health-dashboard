@@ -229,7 +229,9 @@ function FaturacaoPage() {
           {separador === "pagamentos" && <Pagamentos periodo={periodo} />}
           {separador === "servicos" && <Servicos />}
           {separador === "indicadores" && <Indicadores periodo={periodo} />}
-          {separador === "insights" && <Insights periodo={periodoI} />}
+          {separador === "insights" && (
+            <Insights periodo={periodoI} onIrServicos={() => setSeparador("servicos")} />
+          )}
           {separador === "seguros" && <Seguros periodo={periodoG} />}
         </section>
       </main>
@@ -649,6 +651,8 @@ function Servicos() {
   const [duracao, setDuracao] = useState(30);
   const [iva, setIva] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
+  // Serviço a editar (null = criar um novo).
+  const [editarId, setEditarId] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     if (!atual) return;
@@ -664,25 +668,42 @@ function Servicos() {
     void carregar();
   }, [carregar]);
 
-  async function criar() {
-    if (!atual) return;
-    const p = lerNumero(preco);
-    if (!nome.trim() || p === null || p < 0) return setErro(tf.valorInvalido);
-    const { error } = await supabase.from("servicos").insert({
-      espaco_id: atual.espaco_id,
-      nome: nome.trim(),
-      preco: Math.round(p * 100) / 100,
-      duracao_min: duracao,
-      iva_taxa: iva,
-      iva_isencao: iva === 0 ? "M07 - Isento artigo 9.º do CIVA" : null,
-    });
-    if (error) return setErro(tf.erro);
+  function fechar() {
     setNome("");
     setPreco("");
     setDuracao(30);
     setIva(0);
     setErro(null);
+    setEditarId(null);
     setACriar(false);
+  }
+
+  function editar(s: ServicoDb) {
+    setNome(s.nome);
+    setPreco(String(Number(s.preco)).replace(".", ","));
+    setDuracao(s.duracao_min);
+    setIva(Number(s.iva_taxa));
+    setErro(null);
+    setEditarId(s.id);
+    setACriar(true);
+  }
+
+  async function guardar() {
+    if (!atual) return;
+    const p = lerNumero(preco);
+    if (!nome.trim() || p === null || p < 0) return setErro(tf.valorInvalido);
+    const dados = {
+      nome: nome.trim(),
+      preco: Math.round(p * 100) / 100,
+      duracao_min: duracao,
+      iva_taxa: iva,
+      iva_isencao: iva === 0 ? "M07 - Isento artigo 9.º do CIVA" : null,
+    };
+    const { error } = editarId
+      ? await supabase.from("servicos").update(dados).eq("id", editarId)
+      : await supabase.from("servicos").insert({ ...dados, espaco_id: atual.espaco_id });
+    if (error) return setErro(tf.erro);
+    fechar();
     void carregar();
   }
 
@@ -697,6 +718,7 @@ function Servicos() {
     );
   return (
     <>
+      <p className="mb-3 max-w-2xl text-xs text-muted-foreground">{tf.servicosAjuda}</p>
       {!admin && <p className="mb-3 text-xs text-muted-foreground">{tf.soAdminServicos}</p>}
       {admin && !aCriar && (
         <button type="button" className={`${botao} mb-3`} onClick={() => setACriar(true)}>
@@ -752,14 +774,15 @@ function Servicos() {
             </Field>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">{tf.ivaAjuda}</p>
+          {editarId && <p className="mt-1 text-[11px] text-muted-foreground">{tf.precoFuturo}</p>}
           {erro && (
             <p role="alert" className="mt-2 text-xs text-state-alert">
               {erro}
             </p>
           )}
           <div className="mt-3 flex justify-end gap-2">
-            <SecondaryButton onClick={() => setACriar(false)}>{tf.cancelar}</SecondaryButton>
-            <PrimaryButton onClick={() => void criar()}>{tf.guardar}</PrimaryButton>
+            <SecondaryButton onClick={fechar}>{tf.cancelar}</SecondaryButton>
+            <PrimaryButton onClick={() => void guardar()}>{tf.guardar}</PrimaryButton>
           </div>
         </div>
       )}
@@ -787,9 +810,14 @@ function Servicos() {
                   {euros(Number(s.preco))}
                 </span>
                 {admin && (
-                  <button type="button" className={botaoPequeno} onClick={() => void alternar(s)}>
-                    {s.ativo ? tf.desativar : tf.ativar}
-                  </button>
+                  <>
+                    <button type="button" className={botaoPequeno} onClick={() => editar(s)}>
+                      {tf.editarServico}
+                    </button>
+                    <button type="button" className={botaoPequeno} onClick={() => void alternar(s)}>
+                      {s.ativo ? tf.desativar : tf.ativar}
+                    </button>
+                  </>
                 )}
               </div>
             </li>
