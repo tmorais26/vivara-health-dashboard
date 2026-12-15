@@ -46,7 +46,9 @@ export function ProgramaFaturacaoCard() {
       });
   }, [espacoId]);
 
-  if (!atual || !e_admin(atual) || atual.espaco.tipo !== "clinica") return null;
+  if (!atual || !e_admin(atual)) return null;
+  // Médico individual: recibos verdes no Portal das Finanças (por omissão) ou o seu programa.
+  const individual = atual.espaco.tipo !== "clinica";
 
   async function guardar() {
     if (!espacoId) return false;
@@ -90,8 +92,12 @@ export function ProgramaFaturacaoCard() {
       <header className="flex items-start gap-3 border-b border-border px-5 py-4">
         <Receipt className="mt-0.5 h-4 w-4 text-muted-foreground" />
         <div>
-          <h2 className="text-sm font-medium text-foreground">{tf.titulo}</h2>
-          <p className="max-w-2xl text-[11px] text-muted-foreground">{tf.sub}</p>
+          <h2 className="text-sm font-medium text-foreground">
+            {individual ? tf.tituloInd : tf.titulo}
+          </h2>
+          <p className="max-w-2xl text-[11px] text-muted-foreground">
+            {individual ? tf.subInd : tf.sub}
+          </p>
         </div>
       </header>
       <div className="space-y-4 px-5 py-4">
@@ -104,13 +110,15 @@ export function ProgramaFaturacaoCard() {
           >
             {(["invoicexpress", "vendus", "manual"] as const).map((p) => (
               <option key={p} value={p}>
-                {tf.programas[p]}
+                {individual && p === "manual" ? tf.manualInd : tf.programas[p]}
               </option>
             ))}
           </select>
         </label>
         {!ligado ? (
-          <p className="text-[11px] text-muted-foreground">{tf.manualAjuda}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {individual ? tf.manualAjudaInd : tf.manualAjuda}
+          </p>
         ) : (
           <>
             <p className="text-[11px] text-muted-foreground">

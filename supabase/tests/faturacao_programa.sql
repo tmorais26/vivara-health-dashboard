@@ -30,7 +30,7 @@ begin
   -- Configuração
   out := out || pg_temp.chk('administrativa não configura', 'bloqueado', pg_temp.tentar(u_adm,
     format('select public.definir_faturacao_programa(%L, %L, null, %L, %L, true)', c, 'vendus', 'chave-teste-123', 'teste')));
-  out := out || pg_temp.chk('médico individual não liga programa', 'bloqueado', pg_temp.tentar(u_ind,
+  out := out || pg_temp.chk('médico individual liga o seu programa', 'ok', pg_temp.tentar(u_ind,
     format('select public.definir_faturacao_programa(%L, %L, null, %L, %L, true)', ind, 'vendus', 'chave-teste-123', 'teste')));
   out := out || pg_temp.chk('InvoiceXpress sem conta recusado', 'bloqueado', pg_temp.tentar(u_dona,
     format('select public.definir_faturacao_programa(%L, %L, null, %L, %L, true)', c, 'invoicexpress', 'chave-teste-123', 'producao')));

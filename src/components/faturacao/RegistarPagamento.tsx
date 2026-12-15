@@ -13,6 +13,7 @@ import { lerNumero } from "@/lib/marcadores";
 import { useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
 import { emitirFaturasEmFila } from "@/lib/faturacao-cliente";
+import { ReciboVerde, type DadosRecibo } from "@/components/faturacao/ReciboVerde";
 
 type ConsultaDb = Tables<"consultas">;
 
@@ -28,8 +29,13 @@ export function RegistarPagamento({
   onClose: () => void;
   onGuardado: () => void;
 }) {
-  const tf = useT().faturacao;
+  const t = useT();
+  const tf = t.faturacao;
   const { atual } = useSessao();
+  const individual = atual?.espaco.tipo !== "clinica";
+  // Médico individual sem programa ligado: depois de registar, ajuda a passar o recibo verde.
+  const [semPrograma, setSemPrograma] = useState(false);
+  const [recibo, setRecibo] = useState<DadosRecibo | null>(null);
   const [valor, setValor] = useState("");
   const [metodo, setMetodo] = useState("mbway");
   const [data, setData] = useState("");
@@ -47,93 +53,139 @@ export function RegistarPagamento({
     setFatura("");
     setNota("");
     setErro(null);
+    setRecibo(null);
   }, [consulta, jaPago]);
+
+  useEffect(() => {
+    if (!consulta || !individual) return;
+    void supabase
+      .from("faturacao_config")
+      .select("fornecedor")
+      .eq("espaco_id", consulta.espaco_id)
+      .maybeSingle()
+      .then(({ data }) => setSemPrograma(!data || data.fornecedor === "manual"));
+  }, [consulta, individual]);
 
   async function guardar() {
     if (!consulta || !atual) return;
     const v = lerNumero(valor);
     if (v === null || v <= 0) return setErro(tf.valorInvalido);
     setAGuardar(true);
-    const { error } = await supabase.from("pagamentos").insert({
-      espaco_id: consulta.espaco_id,
-      utente_id: consulta.utente_id,
-      consulta_id: consulta.id,
-      registado_por: atual.id,
-      valor: Math.round(v * 100) / 100,
-      metodo,
-      recebido_em: data,
-      fatura_ref: fatura.trim() || null,
-      nota: nota.trim() || null,
-    });
+    const { data: novo, error } = await supabase
+      .from("pagamentos")
+      .insert({
+        espaco_id: consulta.espaco_id,
+        utente_id: consulta.utente_id,
+        consulta_id: consulta.id,
+        registado_por: atual.id,
+        valor: Math.round(v * 100) / 100,
+        metodo,
+        recebido_em: data,
+        fatura_ref: fatura.trim() || null,
+        nota: nota.trim() || null,
+      })
+      .select("id")
+      .single();
     setAGuardar(false);
     if (error) return setErro(/caixa/i.test(error.message) ? tf.caixaFechada : tf.erro);
+    if (individual && semPrograma && !fatura.trim() && novo) {
+      setRecibo({
+        pagamentoId: novo.id,
+        utenteId: consulta.utente_id,
+        valor: Math.round(v * 100) / 100,
+        data,
+        consultaInicio: consulta.inicio,
+        servicoId: consulta.servico_id,
+      });
+      return;
+    }
     onGuardado();
     // Programa de faturação ligado: emite já a fatura-recibo (sem bloquear o ecrã).
     void emitirFaturasEmFila(atual);
   }
 
   return (
-    <SimpleModal open={consulta !== null} onClose={onClose} title={tf.pagamentoTitulo} width="sm">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={tf.valor}>
-          <input
-            className={inputClass}
-            inputMode="decimal"
-            value={valor}
-            onChange={(e) => setValor(e.target.value)}
-            autoFocus
-          />
-        </Field>
-        <Field label={tf.recebidoEm}>
-          <input
-            className={inputClass}
-            type="date"
-            value={data}
-            onChange={(e) => setData(e.target.value)}
-          />
-        </Field>
-      </div>
-      <div className="mt-3">
-        <Field label={tf.metodo}>
-          <select className={inputClass} value={metodo} onChange={(e) => setMetodo(e.target.value)}>
-            {Object.entries(tf.metodos).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      <div className="mt-3">
-        <Field label={tf.faturaRef} hint={tf.faturaAjuda}>
-          <input
-            className={inputClass}
-            value={fatura}
-            onChange={(e) => setFatura(e.target.value)}
-            maxLength={60}
-            placeholder="FT 2026/123"
-          />
-        </Field>
-      </div>
-      <div className="mt-3">
-        <Field label={tf.nota}>
-          <input
-            className={inputClass}
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-            maxLength={500}
-          />
-        </Field>
-      </div>
-      {erro && (
-        <p role="alert" className="mt-3 text-sm text-state-alert">
-          {erro}
-        </p>
+    <SimpleModal
+      open={consulta !== null}
+      onClose={recibo ? onGuardado : onClose}
+      title={recibo ? t.reciboVerde.titulo : tf.pagamentoTitulo}
+      width="sm"
+    >
+      {recibo ? (
+        <ReciboVerde dados={recibo} onFeito={onGuardado} />
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={tf.valor}>
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                value={valor}
+                onChange={(e) => setValor(e.target.value)}
+                autoFocus
+              />
+            </Field>
+            <Field label={tf.recebidoEm}>
+              <input
+                className={inputClass}
+                type="date"
+                value={data}
+                onChange={(e) => setData(e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="mt-3">
+            <Field label={tf.metodo}>
+              <select
+                className={inputClass}
+                value={metodo}
+                onChange={(e) => setMetodo(e.target.value)}
+              >
+                {Object.entries(tf.metodos).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="mt-3">
+            <Field
+              label={individual && semPrograma ? tf.faturaRefInd : tf.faturaRef}
+              hint={individual && semPrograma ? tf.faturaAjudaInd : tf.faturaAjuda}
+            >
+              <input
+                className={inputClass}
+                value={fatura}
+                onChange={(e) => setFatura(e.target.value)}
+                maxLength={60}
+                placeholder="FT 2026/123"
+              />
+            </Field>
+          </div>
+          <div className="mt-3">
+            <Field label={tf.nota}>
+              <input
+                className={inputClass}
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+                maxLength={500}
+              />
+            </Field>
+          </div>
+          {erro && (
+            <p role="alert" className="mt-3 text-sm text-state-alert">
+              {erro}
+            </p>
+          )}
+          <ModalActions>
+            <SecondaryButton onClick={onClose}>{tf.cancelar}</SecondaryButton>
+            <PrimaryButton onClick={() => void guardar()}>
+              {aGuardar ? "…" : tf.guardar}
+            </PrimaryButton>
+          </ModalActions>
+        </>
       )}
-      <ModalActions>
-        <SecondaryButton onClick={onClose}>{tf.cancelar}</SecondaryButton>
-        <PrimaryButton onClick={() => void guardar()}>{aGuardar ? "…" : tf.guardar}</PrimaryButton>
-      </ModalActions>
     </SimpleModal>
   );
 }

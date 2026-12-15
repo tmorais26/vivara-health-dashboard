@@ -20,7 +20,7 @@ async function papel(context: Ctx, espacoId: string): Promise<"admin" | "faturac
     funcao: string | null;
     espacos: { tipo: string } | null;
   } | null;
-  if (!m || m.estado !== "ativo" || m.espacos?.tipo !== "clinica") return null;
+  if (!m || m.estado !== "ativo") return null;
   if (m.papel_admin) return "admin";
   return m.funcao === "administrativo" ? "faturacao" : null;
 }

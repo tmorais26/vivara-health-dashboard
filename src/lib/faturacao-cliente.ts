@@ -6,6 +6,6 @@ import { processarFaturacao } from "@/lib/faturacao-programa.functions";
 export async function emitirFaturasEmFila(
   espaco: { espaco_id: string; espaco: { tipo: string } } | null,
 ) {
-  if (!espaco || espaco.espaco.tipo !== "clinica") return;
+  if (!espaco) return;
   await processarFaturacao({ data: { espacoId: espaco.espaco_id } }).catch(() => null);
 }

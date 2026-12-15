@@ -711,6 +711,9 @@ const pt = {
     recebidoEm: "Data",
     faturaRef: "N.º da fatura (opcional)",
     faturaAjuda: "O número da fatura emitida no seu programa certificado.",
+    faturaRefInd: "N.º do recibo verde (se já o passou)",
+    faturaAjudaInd:
+      "Se ainda não passou, deixe em branco: a seguir mostramos os dados para o Portal das Finanças.",
     nota: "Nota (opcional)",
     guardar: "Guardar",
     cancelar: "Cancelar",
@@ -1195,6 +1198,33 @@ const pt = {
     gestaoVazio: "Não há consultas com acordo neste período.",
     aFaturarEntidades: "A faturar a seguradoras",
   },
+  reciboVerde: {
+    titulo: "Recibo verde",
+    registado: "Pagamento registado. Falta passar o recibo verde.",
+    explica:
+      "Abra o Portal das Finanças e copie estes dados para «Emitir fatura-recibo». Passa-se recibo em todos os pagamentos: com NIF, ou como consumidor final.",
+    nome: "Nome do adquirente",
+    nif: "NIF do adquirente",
+    valor: "Valor base (€)",
+    dataPrestacao: "Data da prestação do serviço",
+    descricao: "Descrição",
+    iva: "Regime de IVA",
+    ivaIsento: "Isento — artigo 9.º do CIVA",
+    consulta: "Consulta",
+    semNif: "Sem NIF na ficha: no Portal escolha «Consumidor final», ou escreva o NIF aqui.",
+    nifPlaceholder: "123456789",
+    guardarNif: "Guardar na ficha",
+    nifInvalido: "O NIF tem 9 dígitos.",
+    copiar: "Copiar",
+    copiado: "Copiado",
+    abrirPortal: "Abrir o Portal das Finanças",
+    portalAjuda:
+      "Abre numa janela nova. O Portal pede primeiro a entrada com o seu NIF ou a Chave Móvel Digital.",
+    numero: "N.º do recibo verde emitido",
+    depois: "Fazer depois",
+    guardarNumero: "Guardar número",
+    erro: "Não foi possível guardar.",
+  },
   progFat: {
     titulo: "Programa de faturação",
     sub: "As faturas são emitidas no programa certificado da clínica, com o NIF e a série da clínica. A Vivara só envia os dados de cada pagamento e guarda o número da fatura.",
@@ -1206,6 +1236,12 @@ const pt = {
     } as Record<string, string>,
     manualAjuda:
       "Sem ligação: emite as faturas no seu programa e escreve o número ao registar o pagamento. Pode também exportar os pagamentos para importar no seu programa (Gestão → Pagamentos).",
+    tituloInd: "Recibos e faturas",
+    subInd:
+      "Escolha como passa o documento de cada pagamento. A recibos verdes, faz-se no Portal das Finanças; com empresa, ou se já usa um programa certificado, ligue-o e as faturas-recibo saem sozinhas.",
+    manualInd: "Recibos verdes no Portal das Finanças",
+    manualAjudaInd:
+      "Ao cobrar uma consulta, a Vivara abre a página «Emitir fatura-recibo» do Portal das Finanças e deixa os dados prontos a copiar (nome, NIF, valor, descrição). Depois escreve o número do recibo, que fica no pagamento. Lembre-se: passa-se recibo em todos os pagamentos, com NIF ou como consumidor final.",
     conta: "Nome da conta",
     contaAjuda: "O que aparece antes de .app.invoicexpress.com (Definições da conta → API).",
     apiKey: "Chave da API",
@@ -2928,6 +2964,9 @@ const en: Dicionario = {
     recebidoEm: "Date",
     faturaRef: "Invoice no. (optional)",
     faturaAjuda: "The number of the invoice issued in your certified software.",
+    faturaRefInd: "Freelance receipt number (if already issued)",
+    faturaAjudaInd:
+      "If not issued yet, leave it blank: next we show the details for the Portal das Finanças.",
     nota: "Note (optional)",
     guardar: "Save",
     cancelar: "Cancel",
@@ -3395,6 +3434,34 @@ const en: Dicionario = {
     gestaoVazio: "No agreement appointments in this period.",
     aFaturarEntidades: "To bill insurers",
   },
+  reciboVerde: {
+    titulo: "Freelance receipt",
+    registado: "Payment recorded. The freelance receipt is still to issue.",
+    explica:
+      "Open the Portal das Finanças and copy these details into “Emitir fatura-recibo”. A receipt is issued for every payment: with a tax number, or as final consumer.",
+    nome: "Customer name",
+    nif: "Customer tax number (NIF)",
+    valor: "Base amount (€)",
+    dataPrestacao: "Date of service",
+    descricao: "Description",
+    iva: "VAT regime",
+    ivaIsento: "Exempt — article 9 of the VAT Code (CIVA)",
+    consulta: "Appointment",
+    semNif:
+      "No tax number on file: on the Portal choose “Consumidor final”, or type the number here.",
+    nifPlaceholder: "123456789",
+    guardarNif: "Save to record",
+    nifInvalido: "The tax number has 9 digits.",
+    copiar: "Copy",
+    copiado: "Copied",
+    abrirPortal: "Open the Portal das Finanças",
+    portalAjuda:
+      "Opens in a new window. The Portal asks you to sign in first with your tax number or Chave Móvel Digital.",
+    numero: "Number of the issued receipt",
+    depois: "Do it later",
+    guardarNumero: "Save number",
+    erro: "Couldn't save.",
+  },
   progFat: {
     titulo: "Invoicing software",
     sub: "Invoices are issued in the clinic's own certified software, with the clinic's tax number and series. Vivara only sends each payment's details and stores the invoice number.",
@@ -3406,6 +3473,12 @@ const en: Dicionario = {
     } as Record<string, string>,
     manualAjuda:
       "Not connected: issue invoices in your software and type the number when recording the payment. You can also export payments to import into your software (Management → Payments).",
+    tituloInd: "Receipts and invoices",
+    subInd:
+      "Choose how you issue the document for each payment. As a freelancer, it's done on the Portal das Finanças; with a company, or if you already use certified software, connect it and invoice-receipts are issued automatically.",
+    manualInd: "Freelance receipts on the Portal das Finanças",
+    manualAjudaInd:
+      'When you charge an appointment, Vivara opens the Portal das Finanças "Issue invoice-receipt" page and has the details ready to copy (name, tax number, amount, description). Then type the receipt number and it\'s stored with the payment. Remember: a receipt is issued for every payment, with a tax number or as final consumer.',
     conta: "Account name",
     contaAjuda: "What comes before .app.invoicexpress.com (Account settings → API).",
     apiKey: "API key",
