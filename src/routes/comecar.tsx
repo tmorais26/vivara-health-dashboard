@@ -4,6 +4,8 @@ import { Building2, Mail, Stethoscope } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/i18n";
 import { nomeAtual, useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
+import { Field } from "@/components/portal/SimpleModal";
 
 export const Route = createFileRoute("/comecar")({
   head: () => ({ meta: [{ title: "Começar — Vivara Health" }] }),
@@ -19,6 +21,8 @@ const inputClass =
 function Comecar() {
   const t = useT().comecar;
   const tc = useT().conta;
+  const tv = useT().validacao;
+  const ec = useErrosCampo();
   const sessao = useSessao();
   const navigate = useNavigate();
   const [modo, setModo] = useState<Modo>("escolher");
@@ -97,10 +101,17 @@ function Comecar() {
     setErro(null);
     const tipo = modo === "individual" ? "individual" : "clinica";
     const nomeEspaco = nome.trim() || (tipo === "individual" ? nomePessoa : "");
-    if (!nomeEspaco || !nomeExibicao.trim() || (funcao === "profissional" && !profissao.trim())) {
-      setErro(tc.erroObrigatorio);
+    if (
+      ec.mostrar({
+        nome: nomeEspaco ? undefined : tv.obrigatorio,
+        nomeExibicao: nomeExibicao.trim() ? undefined : tv.obrigatorio,
+        profissao:
+          tipo === "clinica" && funcao === "profissional" && !profissao.trim()
+            ? tv.obrigatorio
+            : undefined,
+      })
+    )
       return;
-    }
     setAGuardar(true);
     const { error } = await supabase.rpc("criar_espaco", {
       p_tipo: tipo,
@@ -178,23 +189,24 @@ function Comecar() {
 
           {(modo === "individual" || modo === "clinica") && (
             <form onSubmit={criar} noValidate className="mt-5 space-y-3">
-              <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
-                {modo === "individual" ? t.nomeConsultorio : t.nomeClinica}
+              <Field
+                label={modo === "individual" ? t.nomeConsultorio : t.nomeClinica}
+                {...ec.campo("nome")}
+              >
                 <input
                   className={inputClass}
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
                   placeholder={modo === "individual" ? nomePessoa : ""}
                 />
-              </label>
-              <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
-                {t.nomeExibicao}
+              </Field>
+              <Field label={t.nomeExibicao} {...ec.campo("nomeExibicao")}>
                 <input
                   className={inputClass}
                   value={nomeExibicao}
                   onChange={(e) => setNomeExibicao(e.target.value)}
                 />
-              </label>
+              </Field>
               {modo === "clinica" && (
                 <fieldset>
                   <legend className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -224,15 +236,16 @@ function Comecar() {
                     ))}
                   </div>
                   {funcao === "profissional" && (
-                    <label className="mt-2 block text-[11px] uppercase tracking-wider text-muted-foreground">
-                      {t.profissao}
-                      <input
-                        className={inputClass}
-                        value={profissao}
-                        onChange={(e) => setProfissao(e.target.value)}
-                        placeholder={t.profissaoPlaceholder}
-                      />
-                    </label>
+                    <div className="mt-2">
+                      <Field label={t.profissao} {...ec.campo("profissao")}>
+                        <input
+                          className={inputClass}
+                          value={profissao}
+                          onChange={(e) => setProfissao(e.target.value)}
+                          placeholder={t.profissaoPlaceholder}
+                        />
+                      </Field>
+                    </div>
                   )}
                 </fieldset>
               )}

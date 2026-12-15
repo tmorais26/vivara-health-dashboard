@@ -17,6 +17,7 @@ import { soData, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
 import { envioRotulo } from "@/components/pagamentos/PagamentosEmAberto";
+import { useErrosCampo } from "@/lib/validacao";
 
 type Pedido = Tables<"pedidos_pagamento">;
 
@@ -187,6 +188,8 @@ function NovoPedido({
   onClose: () => void;
   onCriado: (id: string) => void;
 }) {
+  const ec = useErrosCampo();
+  const tv = useT().validacao;
   const tp = useT().pagOnline;
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -197,11 +200,20 @@ function NovoPedido({
     setValor(sugerido ? String(sugerido).replace(".", ",") : "");
     setDescricao(tp.descricaoPadrao);
     setErro(null);
+    ec.limpar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, sugerido, tp.descricaoPadrao]);
 
   async function criar() {
     const v = lerNumero(valor);
-    if (!descricao.trim() || v == null || !(v > 0) || v > 10000) return setErro(tp.erroValor);
+    if (
+      ec.mostrar({
+        descricao: descricao.trim() ? undefined : tv.obrigatorio,
+        valor: v == null || !(v > 0) || v > 10000 ? tp.erroValor : undefined,
+      }) ||
+      v == null
+    )
+      return;
     setAGuardar(true);
     const { data, error } = await supabase.rpc("criar_pedido_pagamento", {
       p_utente: utente.id,
@@ -218,7 +230,7 @@ function NovoPedido({
   return (
     <SimpleModal open={open} onClose={onClose} title={tp.novo}>
       <div className="space-y-3">
-        <Field label={tp.descricao}>
+        <Field label={tp.descricao} {...ec.campo("descricao")}>
           <input
             className={inputClass}
             maxLength={120}
@@ -226,7 +238,7 @@ function NovoPedido({
             onChange={(e) => setDescricao(e.target.value)}
           />
         </Field>
-        <Field label={tp.valor}>
+        <Field label={tp.valor} {...ec.campo("valor")}>
           <input
             className={inputClass}
             inputMode="decimal"

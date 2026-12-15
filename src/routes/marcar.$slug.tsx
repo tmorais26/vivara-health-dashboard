@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { euros } from "@/lib/faturacao";
 import { atualizarCalendariosPublicos } from "@/lib/calendario-externo.functions";
 import { useIdioma, useT } from "@/lib/i18n";
+import { useErrosCampo } from "@/lib/validacao";
+import { ComErro } from "@/components/portal/SimpleModal";
 
 // Página pública de marcação online de um consultório/clínica. Sem sessão.
 export const Route = createFileRoute("/marcar/$slug")({
@@ -40,6 +42,7 @@ function MarcarPage() {
   const { slug } = Route.useParams();
   const t = useT();
   const tm = t.marcarOnline;
+  const ec = useErrosCampo();
   const idioma = useIdioma();
   const local = idioma === "pt" ? "pt-PT" : "en-GB";
   const [pagina, setPagina] = useState<Pagina | null | undefined>(undefined);
@@ -118,10 +121,17 @@ function MarcarPage() {
   async function enviar() {
     setErro(null);
     if (f.site) return; // armadilha para robôs
-    if (f.nome.trim().length < 2 || !/^[0-9 +()-]{9,20}$/.test(f.telefone.trim()))
-      return setErro(tm.erroDados);
-    if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErro(tm.erroEmail);
-    if (!consent) return setErro(tm.erroConsent);
+    if (
+      ec.mostrar({
+        nome: f.nome.trim().length < 2 ? t.validacao.obrigatorio : undefined,
+        telefone: /^[0-9 +()-]{9,20}$/.test(f.telefone.trim())
+          ? undefined
+          : t.validacao.telefoneInvalido,
+        email: f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim()) ? tm.erroEmail : undefined,
+        consent: consent ? undefined : tm.erroConsent,
+      })
+    )
+      return;
     setAEnviar(true);
     const { data, error } = await supabase.rpc("marcar_online", {
       p_slug: slug,
@@ -337,30 +347,39 @@ function MarcarPage() {
                   void enviar();
                 }}
               >
-                <input
-                  className={input}
-                  placeholder={`${tm.nome} *`}
-                  autoComplete="name"
-                  value={f.nome}
-                  onChange={(e) => setF({ ...f, nome: e.target.value })}
-                />
+                <ComErro error={ec.erros.nome} onEditar={() => ec.limpar("nome")}>
+                  <input
+                    className={input}
+                    placeholder={`${tm.nome} *`}
+                    aria-label={tm.nome}
+                    autoComplete="name"
+                    value={f.nome}
+                    onChange={(e) => setF({ ...f, nome: e.target.value })}
+                  />
+                </ComErro>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    className={input}
-                    type="tel"
-                    placeholder={`${tm.telefone} *`}
-                    autoComplete="tel"
-                    value={f.telefone}
-                    onChange={(e) => setF({ ...f, telefone: e.target.value })}
-                  />
-                  <input
-                    className={input}
-                    type="email"
-                    placeholder={tm.email}
-                    autoComplete="email"
-                    value={f.email}
-                    onChange={(e) => setF({ ...f, email: e.target.value })}
-                  />
+                  <ComErro error={ec.erros.telefone} onEditar={() => ec.limpar("telefone")}>
+                    <input
+                      className={input}
+                      type="tel"
+                      placeholder={`${tm.telefone} *`}
+                      aria-label={tm.telefone}
+                      autoComplete="tel"
+                      value={f.telefone}
+                      onChange={(e) => setF({ ...f, telefone: e.target.value })}
+                    />
+                  </ComErro>
+                  <ComErro error={ec.erros.email} onEditar={() => ec.limpar("email")}>
+                    <input
+                      className={input}
+                      type="email"
+                      placeholder={tm.email}
+                      aria-label={tm.email}
+                      autoComplete="email"
+                      value={f.email}
+                      onChange={(e) => setF({ ...f, email: e.target.value })}
+                    />
+                  </ComErro>
                 </div>
                 <label className="block text-xs text-muted-foreground">
                   {tm.nascimento}
@@ -388,15 +407,17 @@ function MarcarPage() {
                   value={f.site}
                   onChange={(e) => setF({ ...f, site: e.target.value })}
                 />
-                <label className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-foreground"
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
-                  />
-                  <span>{tm.consentimento(pagina.espaco)}</span>
-                </label>
+                <ComErro error={ec.erros.consent} onEditar={() => ec.limpar("consent")}>
+                  <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-foreground"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                    />
+                    <span>{tm.consentimento(pagina.espaco)}</span>
+                  </label>
+                </ComErro>
                 {erro && (
                   <p role="alert" className="text-sm text-state-alert">
                     {erro}

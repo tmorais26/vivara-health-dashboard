@@ -3,12 +3,14 @@ import { Download, Settings2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import {
+  CAMPO_COM_ERRO,
+  ErroCampo,
   Field,
+  inputClass,
   ModalActions,
   PrimaryButton,
   SecondaryButton,
   SimpleModal,
-  inputClass,
 } from "@/components/portal/SimpleModal";
 import { descarregarCsv, hojeIso, intervaloGestao, type PeriodoGestao } from "@/lib/gestao";
 import { lerNumero } from "@/lib/marcadores";
@@ -16,6 +18,7 @@ import { euros } from "@/lib/faturacao";
 import { membrosDoEspaco, soData, type MembroDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 type Linha = {
   membro_id: string;
@@ -262,6 +265,7 @@ function RegrasModal({
   onClose: () => void;
   onGuardado: () => void;
 }) {
+  const ec = useErrosCampo();
   const tc = useT().comissoes;
   const { atual } = useSessao();
   const [servicos, setServicos] = useState<Tables<"servicos">[]>([]);
@@ -301,14 +305,16 @@ function RegrasModal({
         tipo: v.tipo,
         valor: lerNumero(v.valor),
       }));
-    if (
-      novas.some(
-        (n) => n.valor === null || n.valor < 0 || (n.tipo === "percentagem" && n.valor > 100),
-      ) ||
-      ret < 0 ||
-      ret > 50
-    )
-      return setErro(tc.erroRegra);
+    const invalida = (n: { valor: number | null; tipo: string }) =>
+      n.valor === null || n.valor < 0 || (n.tipo === "percentagem" && n.valor > 100);
+    const errosRegra: Record<string, string | undefined> = Object.fromEntries(
+      Object.entries(linhas)
+        .filter(([, v]) => v.valor.trim() !== "")
+        .filter(([, v]) => invalida({ valor: lerNumero(v.valor), tipo: v.tipo }))
+        .map(([k]) => [k, tc.erroRegra]),
+    );
+    if (ret < 0 || ret > 50) errosRegra.retencao = tc.erroRegra;
+    if (ec.mostrar(errosRegra)) return;
     const { error: e1 } = await supabase
       .from("comissoes_regras")
       .delete()
@@ -334,7 +340,11 @@ function RegrasModal({
   const linha = (chave: string, rotulo: string) => {
     const v = linhas[chave] ?? { tipo: "percentagem", valor: "" };
     return (
-      <li key={chave} className="flex flex-wrap items-center gap-2 py-2">
+      <li
+        key={chave}
+        data-erro-campo={ec.erros[chave] ? "true" : undefined}
+        className={`flex flex-wrap items-center gap-2 py-2 ${ec.erros[chave] ? CAMPO_COM_ERRO : ""}`}
+      >
         <span className="min-w-[10rem] flex-1 text-sm">{rotulo}</span>
         <select
           className={`${inputClass} w-36 py-1`}
@@ -349,11 +359,19 @@ function RegrasModal({
           inputMode="decimal"
           placeholder={chave === "geral" ? "40" : "—"}
           value={v.valor}
-          onChange={(e) => setLinhas({ ...linhas, [chave]: { ...v, valor: e.target.value } })}
+          onChange={(e) => {
+            ec.limpar(chave);
+            setLinhas({ ...linhas, [chave]: { ...v, valor: e.target.value } });
+          }}
         />
         <span className="w-4 text-xs text-muted-foreground">
           {v.tipo === "percentagem" ? "%" : "€"}
         </span>
+        {ec.erros[chave] && (
+          <span className="basis-full">
+            <ErroCampo texto={ec.erros[chave]} />
+          </span>
+        )}
       </li>
     );
   };
@@ -371,7 +389,7 @@ function RegrasModal({
         {servicos.map((s) => linha(s.id, s.nome))}
       </ul>
       <div className="mt-4 border-t border-border pt-4">
-        <Field label={tc.retencaoPct} hint={tc.retencaoAjuda}>
+        <Field label={tc.retencaoPct} hint={tc.retencaoAjuda} {...ec.campo("retencao")}>
           <input
             className={`${inputClass} w-24`}
             inputMode="decimal"
@@ -406,6 +424,8 @@ function PagarPrestador({
   onClose: () => void;
   onGuardado: () => void;
 }) {
+  const tvp = useT().validacao;
+  const ec2 = useErrosCampo();
   const tc = useT().comissoes;
   const { atual } = useSessao();
   const [bruto, setBruto] = useState("");
@@ -429,7 +449,16 @@ function PagarPrestador({
   const l = b === null ? null : Math.round((b - r) * 100) / 100;
 
   async function guardar() {
-    if (!linha || !atual || b === null || l === null || l < 0) return setErro(tc.erroValores);
+    if (!linha || !atual) return;
+    if (
+      ec2.mostrar({
+        bruto: b === null || b <= 0 ? tvp.valorMaiorZero : undefined,
+        retencao: l !== null && l < 0 ? tc.erroValores : undefined,
+      }) ||
+      b === null ||
+      l === null
+    )
+      return;
     const { error } = await supabase.from("pagamentos_prestadores").insert({
       espaco_id: atual.espaco_id,
       membro_id: linha.membro_id,
@@ -454,7 +483,7 @@ function PagarPrestador({
       width="sm"
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={tc.bruto}>
+        <Field label={tc.bruto} {...ec2.campo("bruto")}>
           <input
             className={inputClass}
             inputMode="decimal"
@@ -462,7 +491,7 @@ function PagarPrestador({
             onChange={(e) => setBruto(e.target.value)}
           />
         </Field>
-        <Field label={tc.retencao}>
+        <Field label={tc.retencao} {...ec2.campo("retencao")}>
           <input
             className={inputClass}
             inputMode="decimal"

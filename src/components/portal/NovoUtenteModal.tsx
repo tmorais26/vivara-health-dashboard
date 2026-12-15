@@ -56,12 +56,18 @@ export function NovoUtenteModal({
 
   function validar() {
     const e: typeof erros = {};
-    if (!f.nome.trim()) e.nome = t.conta.erroObrigatorio;
-    if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = t.conta.erroEmail;
+    if (!f.nome.trim()) e.nome = t.validacao.obrigatorio;
+    if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim()))
+      e.email = t.validacao.emailInvalido;
     if (f.data_nascimento && new Date(f.data_nascimento) > new Date())
-      e.data_nascimento = t.conta.erroGenerico;
+      e.data_nascimento = t.validacao.dataNascimento;
     setErros(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-erro-campo="true"] input')?.focus(),
+      );
+      return;
+    }
     setErroGravar(null);
     setPendente({
       id: crypto.randomUUID(),
@@ -105,22 +111,11 @@ export function NovoUtenteModal({
         }}
         className="space-y-4"
       >
-        <Field label={`${tu.nomeCompleto} *`}>
-          <input
-            className={inputClass}
-            value={f.nome}
-            onChange={set("nome")}
-            autoComplete="off"
-            aria-invalid={!!erros.nome}
-          />
-          {erros.nome && (
-            <span role="alert" className="mt-1 block text-xs text-state-alert">
-              {erros.nome}
-            </span>
-          )}
+        <Field label={`${tu.nomeCompleto} *`} error={erros.nome}>
+          <input className={inputClass} value={f.nome} onChange={set("nome")} autoComplete="off" />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={tu.dataNascimento}>
+          <Field label={tu.dataNascimento} error={erros.data_nascimento}>
             <input
               type="date"
               className={inputClass}
@@ -172,20 +167,14 @@ export function NovoUtenteModal({
               autoComplete="off"
             />
           </Field>
-          <Field label={tu.email}>
+          <Field label={tu.email} error={erros.email}>
             <input
               type="email"
               className={inputClass}
               value={f.email}
               onChange={set("email")}
               autoComplete="off"
-              aria-invalid={!!erros.email}
             />
-            {erros.email && (
-              <span role="alert" className="mt-1 block text-xs text-state-alert">
-                {erros.email}
-              </span>
-            )}
           </Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">

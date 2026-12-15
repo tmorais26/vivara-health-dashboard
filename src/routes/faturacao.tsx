@@ -31,6 +31,7 @@ import { Comissoes } from "@/components/gestao/Comissoes";
 import { Relatorios } from "@/components/gestao/Relatorios";
 import type { PeriodoGestao } from "@/lib/gestao";
 import { e_clinico } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 export const Route = createFileRoute("/faturacao")({
   head: () => ({ meta: [{ title: "Faturação — Vivara Health" }] }),
@@ -651,6 +652,8 @@ function Servicos() {
   const [duracao, setDuracao] = useState(30);
   const [iva, setIva] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
+  const ec = useErrosCampo();
+  const tv = useT().validacao;
   // Serviço a editar (null = criar um novo).
   const [editarId, setEditarId] = useState<string | null>(null);
 
@@ -674,6 +677,7 @@ function Servicos() {
     setDuracao(30);
     setIva(0);
     setErro(null);
+    ec.limpar();
     setEditarId(null);
     setACriar(false);
   }
@@ -691,7 +695,14 @@ function Servicos() {
   async function guardar() {
     if (!atual) return;
     const p = lerNumero(preco);
-    if (!nome.trim() || p === null || p < 0) return setErro(tf.valorInvalido);
+    if (
+      ec.mostrar({
+        nome: nome.trim() ? undefined : tv.obrigatorio,
+        preco: p === null || p < 0 ? tv.valorInvalido : undefined,
+      }) ||
+      p === null
+    )
+      return;
     const dados = {
       nome: nome.trim(),
       preco: Math.round(p * 100) / 100,
@@ -729,7 +740,7 @@ function Servicos() {
       {aCriar && (
         <div className="mb-4 rounded-2xl border border-border bg-surface-raised p-4">
           <div className="grid gap-3 sm:grid-cols-[1.6fr_0.7fr_0.7fr_1fr]">
-            <Field label={tf.nome}>
+            <Field label={tf.nome} {...ec.campo("nome")}>
               <input
                 className={inputClass}
                 value={nome}
@@ -739,7 +750,7 @@ function Servicos() {
                 autoFocus
               />
             </Field>
-            <Field label={tf.preco}>
+            <Field label={tf.preco} {...ec.campo("preco")}>
               <input
                 className={inputClass}
                 inputMode="decimal"

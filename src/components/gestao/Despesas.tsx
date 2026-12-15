@@ -22,6 +22,7 @@ import { euros } from "@/lib/faturacao";
 import { soData } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 type Despesa = Tables<"despesas">;
 type Fornecedor = Tables<"fornecedores">;
@@ -258,6 +259,8 @@ function NovaDespesa({
   onGuardada: () => void;
 }) {
   const t = useT();
+  const ec = useErrosCampo();
+  const tv = t.validacao;
   const td = t.despesas;
   const tf = t.faturacao;
   const { atual } = useSessao();
@@ -279,6 +282,7 @@ function NovaDespesa({
     if (open) {
       setF(vazio);
       setErro(null);
+      ec.limpar();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -290,8 +294,16 @@ function NovaDespesa({
 
   async function guardar() {
     if (!atual) return;
-    if (!f.descricao.trim() || total === null || total <= 0 || base === null || iva === null)
-      return setErro(td.erroCampos);
+    if (
+      ec.mostrar({
+        descricao: f.descricao.trim() ? undefined : tv.obrigatorio,
+        total: total === null || total <= 0 ? tv.valorMaiorZero : undefined,
+      }) ||
+      total === null ||
+      base === null ||
+      iva === null
+    )
+      return;
     const { error } = await supabase.from("despesas").insert({
       espaco_id: atual.espaco_id,
       fornecedor_id: f.fornecedor || null,
@@ -342,7 +354,7 @@ function NovaDespesa({
             />
           </Field>
         </div>
-        <Field label={`${td.descricao} *`}>
+        <Field label={`${td.descricao} *`} {...ec.campo("descricao")}>
           <input
             className={inputClass}
             maxLength={200}
@@ -365,7 +377,7 @@ function NovaDespesa({
               ))}
             </select>
           </Field>
-          <Field label={`${td.totalComIva} *`}>
+          <Field label={`${td.totalComIva} *`} {...ec.campo("total")}>
             <input
               className={inputClass}
               inputMode="decimal"
@@ -526,6 +538,8 @@ function PagarDespesa({
 }
 
 export function Fornecedores() {
+  const ec = useErrosCampo();
+  const tv = useT().validacao;
   const td = useT().despesas;
   const { atual } = useSessao();
   const [lista, setLista] = useState<Fornecedor[] | null>(null);
@@ -547,7 +561,8 @@ export function Fornecedores() {
 
   async function guardar() {
     if (!atual || !editar) return;
-    if (!editar.nome?.trim()) return setErro(td.erroCampos);
+    if (ec.mostrar({ nome: editar.nome?.trim() ? undefined : tv.obrigatorio }) || !editar.nome)
+      return;
     const campos = {
       nome: editar.nome.trim(),
       nif: editar.nif?.trim() || null,
@@ -623,7 +638,7 @@ export function Fornecedores() {
       >
         {editar && (
           <div className="space-y-3">
-            <Field label={`${td.nome} *`}>
+            <Field label={`${td.nome} *`} {...ec.campo("nome")}>
               <input
                 className={inputClass}
                 maxLength={120}

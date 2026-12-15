@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  CAMPO_COM_ERRO,
+  ErroCampo,
   Field,
   ModalActions,
   PrimaryButton,
@@ -14,6 +16,7 @@ import { isoDia, type AusenciaDb } from "@/lib/agenda";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
 import { e_rececao } from "@/lib/faturacao";
+import { useErrosCampo } from "@/lib/validacao";
 
 type Intervalo = { inicio: string; fim: string };
 
@@ -31,6 +34,7 @@ export function HorariosModal({
 }) {
   const t = useT();
   const th = t.horarios;
+  const ec = useErrosCampo();
   const idioma = useIdioma();
   const { atual } = useSessao();
   const rececao = e_rececao(atual);
@@ -78,19 +82,25 @@ export function HorariosModal({
     if (open) void carregar();
   }, [open, carregar]);
 
-  const mudar = (dia: number, i: number, campo: keyof Intervalo, v: string) =>
+  const mudar = (dia: number, i: number, campo: keyof Intervalo, v: string) => {
+    ec.limpar(`dia-${dia}`);
     setDias((d) => ({
       ...d,
       [dia]: (d[dia] ?? []).map((x, j) => (j === i ? { ...x, [campo]: v } : x)),
     }));
+  };
 
   async function guardar() {
     if (!atual || !membroId) return;
     const linhas = Object.entries(dias).flatMap(([dia, xs]) =>
       xs.map((x) => ({ dia_semana: Number(dia), inicio: x.inicio, fim: x.fim })),
     );
-    if (linhas.some((l) => !l.inicio || !l.fim || l.fim <= l.inicio))
-      return setErro(th.intervaloInvalido);
+    const errados = Object.fromEntries(
+      linhas
+        .filter((l) => !l.inicio || !l.fim || l.fim <= l.inicio)
+        .map((l) => [`dia-${l.dia_semana}`, th.intervaloInvalido]),
+    );
+    if (ec.mostrar(errados)) return;
     setAGuardar(true);
     setErro(null);
     const { error: e1 } = await supabase.from("horarios").delete().eq("membro_id", membroId);
@@ -108,7 +118,7 @@ export function HorariosModal({
   async function adicionarAusencia() {
     if (!atual || !membroId || !nova.de) return;
     const ate = nova.ate || nova.de;
-    if (ate < nova.de) return setErro(th.ausenciaInvalida);
+    if (ate < nova.de) return void ec.mostrar({ ate: th.ausenciaInvalida });
     const [a, m, d] = ate.split("-").map(Number);
     const { error } = await supabase.from("ausencias").insert({
       espaco_id: atual.espaco_id,
@@ -162,7 +172,11 @@ export function HorariosModal({
               </h4>
               <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
                 {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
-                  <li key={dia} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <li
+                    key={dia}
+                    data-erro-campo={ec.erros[`dia-${dia}`] ? "true" : undefined}
+                    className={`flex flex-wrap items-center gap-2 px-3 py-2 ${ec.erros[`dia-${dia}`] ? CAMPO_COM_ERRO : ""}`}
+                  >
                     <span className="w-20 text-sm text-foreground">{th.dias[dia - 1]}</span>
                     {(dias[dia] ?? []).length === 0 && (
                       <span className="text-xs text-muted-foreground">{th.fechado}</span>
@@ -218,6 +232,11 @@ export function HorariosModal({
                       <Plus className="h-3 w-3" />
                       {th.adicionarPeriodo}
                     </button>
+                    {ec.erros[`dia-${dia}`] && (
+                      <span className="basis-full">
+                        <ErroCampo texto={ec.erros[`dia-${dia}`]} />
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -275,7 +294,7 @@ export function HorariosModal({
                     onChange={(e) => setNova({ ...nova, de: e.target.value })}
                   />
                 </Field>
-                <Field label={th.ate}>
+                <Field label={th.ate} {...ec.campo("ate")}>
                   <input
                     type="date"
                     className={`${inputClass} w-auto`}

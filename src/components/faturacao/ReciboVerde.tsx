@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { inputClass } from "@/components/portal/SimpleModal";
+import { ErroCampo, inputClass } from "@/components/portal/SimpleModal";
+import { nifValido } from "@/components/ficha/EditarUtenteModal";
 import { useIdioma, useT } from "@/lib/i18n";
 
 export const URL_PORTAL_RECIBOS =
@@ -29,6 +30,7 @@ export function ReciboVerde({ dados, onFeito }: { dados: DadosRecibo; onFeito: (
   const [numero, setNumero] = useState("");
   const [copiado, setCopiado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroNif, setErroNif] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
 
   useEffect(() => {
@@ -61,7 +63,8 @@ export function ReciboVerde({ dados, onFeito }: { dados: DadosRecibo; onFeito: (
 
   async function guardarNif() {
     const limpo = nif.replace(/\D/g, "");
-    if (!/^\d{9}$/.test(limpo)) return setErro(t.nifInvalido);
+    if (!nifValido(limpo)) return setErroNif(t.nifInvalido);
+    setErroNif(null);
     const { error } = await supabase
       .from("utentes")
       .update({ nif: limpo })
@@ -120,11 +123,15 @@ export function ReciboVerde({ dados, onFeito }: { dados: DadosRecibo; onFeito: (
             <p className="text-xs text-foreground">{t.semNif}</p>
             <div className="mt-2 flex gap-2">
               <input
-                className={`${inputClass} max-w-[10rem]`}
+                className={`${inputClass} max-w-[10rem] ${erroNif ? "border-state-alert" : ""}`}
                 inputMode="numeric"
                 placeholder={t.nifPlaceholder}
                 value={nif}
-                onChange={(e) => setNif(e.target.value)}
+                aria-invalid={!!erroNif}
+                onChange={(e) => {
+                  setNif(e.target.value);
+                  setErroNif(null);
+                }}
               />
               <button
                 type="button"
@@ -134,6 +141,7 @@ export function ReciboVerde({ dados, onFeito }: { dados: DadosRecibo; onFeito: (
                 {t.guardarNif}
               </button>
             </div>
+            <ErroCampo texto={erroNif ?? undefined} />
           </li>
         )}
       </ul>

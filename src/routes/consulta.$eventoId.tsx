@@ -305,10 +305,14 @@ function VideoConsulta({
           <input
             type="url"
             value={valor}
-            onChange={(e) => setValor(e.target.value)}
+            onChange={(e) => {
+              setValor(e.target.value);
+              setErro(null);
+            }}
             placeholder="https://meet.google.com/…"
             aria-label={tv.linkConsulta}
-            className="min-w-[260px] flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-foreground"
+            aria-invalid={!!erro}
+            className={`min-w-[260px] flex-1 rounded-xl border bg-background px-3 py-1.5 text-sm text-foreground ${erro ? "border-state-alert" : "border-border"}`}
             autoFocus
           />
           <button

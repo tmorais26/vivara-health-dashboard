@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { inputClass } from "@/components/portal/SimpleModal";
+import { CAMPO_COM_ERRO, ErroCampo, inputClass } from "@/components/portal/SimpleModal";
 import { membrosDoEspaco, rotuloMembro, type MembroDb } from "@/lib/dados";
 import { euros } from "@/lib/faturacao";
 import { useT } from "@/lib/i18n";
 import { e_admin, e_clinico, useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 const SLUG = /^[a-z0-9]([a-z0-9-]{1,48}[a-z0-9])$/;
 const sugerir = (nome: string) =>
@@ -22,6 +23,8 @@ const sugerir = (nome: string) =>
 export function MarcacaoOnlineCard() {
   const t = useT();
   const tm = t.marcacaoConfig;
+  const tv = t.validacao;
+  const ec = useErrosCampo();
   const sessao = useSessao();
   const atual = sessao.atual;
   const admin = e_admin(atual);
@@ -100,12 +103,18 @@ export function MarcacaoOnlineCard() {
   async function guardar() {
     if (!atual) return;
     setMsg(null);
-    if (!SLUG.test(f.slug)) return setMsg({ ok: false, texto: tm.slugInvalido });
     const ant = Number(f.antecedencia);
     const dias = Number(f.dias);
     const alt = Number(f.alteracao);
-    if (!(ant >= 0 && ant <= 168) || !(dias >= 1 && dias <= 180) || !(alt >= 0 && alt <= 168))
-      return setMsg({ ok: false, texto: tm.valoresInvalidos });
+    if (
+      ec.mostrar({
+        slug: SLUG.test(f.slug) ? undefined : tm.slugInvalido,
+        antecedencia: ant >= 0 && ant <= 168 ? undefined : tv.entre(0, 168),
+        dias: dias >= 1 && dias <= 180 ? undefined : tv.entre(1, 180),
+        alteracao: alt >= 0 && alt <= 168 ? undefined : tv.entre(0, 168),
+      })
+    )
+      return;
     const { data: gravado, error } = await supabase
       .from("espacos")
       .update({
@@ -189,7 +198,11 @@ export function MarcacaoOnlineCard() {
           {tm.ligar}
         </label>
 
-        <div>
+        <div
+          data-erro-campo={ec.erros.slug ? "true" : undefined}
+          className={ec.erros.slug ? CAMPO_COM_ERRO : ""}
+          onChangeCapture={() => ec.limpar("slug")}
+        >
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             {tm.endereco}
           </span>
@@ -202,6 +215,7 @@ export function MarcacaoOnlineCard() {
               onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })}
             />
           </div>
+          <ErroCampo texto={ec.erros.slug} />
         </div>
 
         <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -232,7 +246,11 @@ export function MarcacaoOnlineCard() {
               <option value="auto">{tm.modoAuto}</option>
             </select>
           </label>
-          <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
+          <label
+            data-erro-campo={ec.erros.antecedencia ? "true" : undefined}
+            onChangeCapture={() => ec.limpar("antecedencia")}
+            className={`${ec.erros.antecedencia ? CAMPO_COM_ERRO : ""} block text-[11px] uppercase tracking-wider text-muted-foreground`}
+          >
             {tm.antecedencia}
             <input
               className={`${inputClass} mt-1`}
@@ -240,8 +258,13 @@ export function MarcacaoOnlineCard() {
               value={f.antecedencia}
               onChange={(e) => setF({ ...f, antecedencia: e.target.value })}
             />
+            <ErroCampo texto={ec.erros.antecedencia} />
           </label>
-          <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
+          <label
+            data-erro-campo={ec.erros.dias ? "true" : undefined}
+            onChangeCapture={() => ec.limpar("dias")}
+            className={`${ec.erros.dias ? CAMPO_COM_ERRO : ""} block text-[11px] uppercase tracking-wider text-muted-foreground`}
+          >
             {tm.janela}
             <input
               className={`${inputClass} mt-1`}
@@ -249,9 +272,14 @@ export function MarcacaoOnlineCard() {
               value={f.dias}
               onChange={(e) => setF({ ...f, dias: e.target.value })}
             />
+            <ErroCampo texto={ec.erros.dias} />
           </label>
         </div>
-        <label className="block text-[11px] uppercase tracking-wider text-muted-foreground sm:w-1/3">
+        <label
+          data-erro-campo={ec.erros.alteracao ? "true" : undefined}
+          onChangeCapture={() => ec.limpar("alteracao")}
+          className={`${ec.erros.alteracao ? CAMPO_COM_ERRO : ""} block text-[11px] uppercase tracking-wider text-muted-foreground sm:w-1/3`}
+        >
           {tm.alteracao}
           <input
             className={`${inputClass} mt-1`}
@@ -259,6 +287,7 @@ export function MarcacaoOnlineCard() {
             value={f.alteracao}
             onChange={(e) => setF({ ...f, alteracao: e.target.value })}
           />
+          <ErroCampo texto={ec.erros.alteracao} />
         </label>
         <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
           {tm.mensagem}

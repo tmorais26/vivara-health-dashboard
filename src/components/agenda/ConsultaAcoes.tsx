@@ -12,7 +12,12 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { SimpleModal, inputClass } from "@/components/portal/SimpleModal";
+import {
+  CAMPO_COM_ERRO,
+  ErroCampo,
+  inputClass,
+  SimpleModal,
+} from "@/components/portal/SimpleModal";
 import { RegistarPagamento } from "@/components/faturacao/RegistarPagamento";
 import { RegimeConsultaModal } from "@/components/seguros/RegimeConsultaModal";
 import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
@@ -59,6 +64,8 @@ export function ConsultaAcoes({
   const [erro, setErro] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
   const [cobrar, setCobrar] = useState(false);
+  // Erro da nova data/hora ao reagendar: fica junto desses campos.
+  const [erroHora, setErroHora] = useState<string | null>(null);
   const [proxima, setProxima] = useState(false);
   const [regimeAberto, setRegimeAberto] = useState(false);
   const [entidadeNome, setEntidadeNome] = useState<string | null>(null);
@@ -104,8 +111,11 @@ export function ConsultaAcoes({
       .select("*")
       .single();
     setAGuardar(false);
-    if (error || !nova)
+    if (error || !nova) {
+      if (/sobreposi/i.test(error?.message ?? "") && reagendar)
+        return setErroHora(t.marcar.sobreposicao);
       return setErro(/sobreposi/i.test(error?.message ?? "") ? t.marcar.sobreposicao : ta.erro);
+    }
     setC(nova);
     setReagendar(false);
     onMudou();
@@ -114,7 +124,8 @@ export function ConsultaAcoes({
   async function guardarNovaHora() {
     const inicio = new Date(`${data}T${hora}:00`);
     if (Number.isNaN(inicio.getTime()) || inicio.getTime() < Date.now())
-      return setErro(t.marcar.passado);
+      return setErroHora(t.validacao.dataFutura);
+    setErroHora(null);
     await atualizar({ inicio: inicio.toISOString() });
   }
 
@@ -246,9 +257,14 @@ export function ConsultaAcoes({
                 <CopiarLigacaoConfirmacao c={c} />
               </>
             ) : (
-              <div className="flex w-full flex-wrap items-end gap-2">
+              <div
+                data-erro-campo={erroHora ? "true" : undefined}
+                onChangeCapture={() => setErroHora(null)}
+                className={`flex w-full flex-wrap items-end gap-2 ${erroHora ? CAMPO_COM_ERRO : ""}`}
+              >
                 <input
                   type="date"
+                  aria-invalid={!!erroHora}
                   className={`${inputClass} w-auto`}
                   value={data}
                   min={isoDia(new Date())}
@@ -256,6 +272,7 @@ export function ConsultaAcoes({
                 />
                 <input
                   type="time"
+                  aria-invalid={!!erroHora}
                   step={300}
                   className={`${inputClass} w-auto`}
                   value={hora}
@@ -272,6 +289,11 @@ export function ConsultaAcoes({
                 <button type="button" className={botao} onClick={() => setReagendar(false)}>
                   {ta.voltar}
                 </button>
+                {erroHora && (
+                  <span className="basis-full">
+                    <ErroCampo texto={erroHora} />
+                  </span>
+                )}
               </div>
             )}
           </div>

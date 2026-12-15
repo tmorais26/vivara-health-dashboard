@@ -11,6 +11,7 @@ import {
 } from "@/lib/calendario-externo.functions";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
+import { ErroCampo } from "@/components/portal/SimpleModal";
 
 type Calendario = Pick<
   Tables<"calendarios_externos">,
@@ -32,6 +33,7 @@ export function CalendarioExternoCard() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [erroUrl, setErroUrl] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     if (!atual) return;
@@ -64,7 +66,7 @@ export function CalendarioExternoCard() {
     if (r.estado === "ok") {
       setUrl("");
       setMsg({ ok: true, texto: t.ligado(r.n) });
-    } else setMsg({ ok: false, texto: t.erros[r.estado] });
+    } else setErroUrl(t.erros[r.estado]);
     void carregar();
   }
 
@@ -189,10 +191,14 @@ export function CalendarioExternoCard() {
           <div className="mt-3 flex gap-2">
             <input
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setErroUrl(null);
+              }}
               placeholder={t.placeholder}
               aria-label={t.endereco}
-              className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
+              aria-invalid={!!erroUrl}
+              className={`min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-xs text-foreground ${erroUrl ? "border-state-alert" : "border-border"}`}
             />
             <button
               type="button"
@@ -204,6 +210,7 @@ export function CalendarioExternoCard() {
               {ocupado === "ligar" ? t.aLigar : t.ligar}
             </button>
           </div>
+          <ErroCampo texto={erroUrl ?? undefined} />
           <button
             type="button"
             onClick={() => setAjuda((x) => !x)}

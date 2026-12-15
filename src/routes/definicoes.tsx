@@ -340,7 +340,8 @@ function VideoCard() {
               setMsg(null);
             }}
             placeholder="https://meet.google.com/abc-defg-hij"
-            className="min-w-[240px] flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+            aria-invalid={msg ? !msg.ok : undefined}
+            className={`min-w-[240px] flex-1 rounded-xl border bg-background px-3 py-2 text-sm text-foreground ${msg && !msg.ok ? "border-state-alert" : "border-border"}`}
           />
           <button
             type="button"

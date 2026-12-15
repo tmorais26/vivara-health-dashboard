@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Euro } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { inputClass } from "@/components/portal/SimpleModal";
+import { CAMPO_COM_ERRO, ErroCampo, inputClass } from "@/components/portal/SimpleModal";
 import { useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
+import { useErrosCampo } from "@/lib/validacao";
 
 const METODOS = ["mbw", "mb", "cc"] as const;
 
@@ -11,6 +12,13 @@ const METODOS = ["mbw", "mb", "cc"] as const;
 // é guardada cifrada e só o servidor a lê.
 export function PagamentosOnlineCard() {
   const tp = useT().pagOnline;
+  const tv = useT().validacao;
+  const ec = useErrosCampo();
+  // Marca um campo com erro: borda vermelha e texto por baixo (ver ErroCampo).
+  const marca = (nome: string) => ({
+    "data-erro-campo": ec.erros[nome] ? "true" : undefined,
+    onChangeCapture: () => ec.limpar(nome),
+  });
   const { atual } = useSessao();
   const espacoId = atual?.espaco_id;
   const [f, setF] = useState({
@@ -60,10 +68,21 @@ export function PagamentosOnlineCard() {
     if (!espacoId) return;
     setMsg(null);
     const validade = Number(f.validade);
-    if (!(validade >= 1 && validade <= 60) || f.metodos.length === 0)
-      return setMsg({ ok: false, texto: tp.erro });
-    if (f.ativo && (!f.accountId.trim() || (!temChave && !f.apiKey.trim())))
-      return setMsg({ ok: false, texto: tp.faltaChave });
+    const espera = Number(f.espera);
+    const l1 = Number(f.l1);
+    const l2 = Number(f.l2);
+    if (
+      ec.mostrar({
+        accountId: f.ativo && !f.accountId.trim() ? tv.obrigatorio : undefined,
+        apiKey: f.ativo && !temChave && !f.apiKey.trim() ? tv.obrigatorio : undefined,
+        metodos: f.metodos.length === 0 ? tp.escolherMetodo : undefined,
+        validade: validade >= 1 && validade <= 60 ? undefined : tv.entre(1, 60),
+        espera: !f.auto || (espera >= 0 && espera <= 72) ? undefined : tv.entre(0, 72),
+        l1: !f.auto || (l1 >= 1 && l1 <= 60) ? undefined : tv.entre(1, 60),
+        l2: !f.auto || (l2 > l1 && l2 <= 90) ? undefined : tp.lembrete2Depois,
+      })
+    )
+      return;
     const { error } = await supabase.rpc("definir_pagamentos_online", {
       p_espaco: espacoId,
       p_ativo: f.ativo,
@@ -74,11 +93,6 @@ export function PagamentosOnlineCard() {
       p_validade_dias: validade,
     });
     if (error) return setMsg({ ok: false, texto: tp.erro });
-    const espera = Number(f.espera);
-    const l1 = Number(f.l1);
-    const l2 = Number(f.l2);
-    if (!(espera >= 0 && espera <= 72) || !(l1 >= 1 && l1 <= 60) || !(l2 > l1 && l2 <= 90))
-      return setMsg({ ok: false, texto: tp.erroLembretes });
     const { error: e2 } = await supabase.rpc("definir_cobranca_auto", {
       p_espaco: espacoId,
       p_ligar: f.auto,
@@ -125,7 +139,10 @@ export function PagamentosOnlineCard() {
               <option value="producao">{tp.producao}</option>
             </select>
           </label>
-          <label className={`${rotulo} sm:col-span-2`}>
+          <label
+            {...marca("accountId")}
+            className={`${rotulo} sm:col-span-2 ${ec.erros.accountId ? CAMPO_COM_ERRO : ""}`}
+          >
             {tp.accountId}
             <input
               className={`${inputClass} mt-1 normal-case tracking-normal`}
@@ -133,9 +150,13 @@ export function PagamentosOnlineCard() {
               autoComplete="off"
               onChange={(e) => setF({ ...f, accountId: e.target.value })}
             />
+            <ErroCampo texto={ec.erros.accountId} />
           </label>
         </div>
-        <label className={rotulo}>
+        <label
+          {...marca("apiKey")}
+          className={`${rotulo} ${ec.erros.apiKey ? CAMPO_COM_ERRO : ""}`}
+        >
           {tp.apiKey}
           <input
             type="password"
@@ -145,9 +166,10 @@ export function PagamentosOnlineCard() {
             value={f.apiKey}
             onChange={(e) => setF({ ...f, apiKey: e.target.value })}
           />
+          <ErroCampo texto={ec.erros.apiKey} />
         </label>
         <div className="grid gap-3 sm:grid-cols-3">
-          <fieldset className="sm:col-span-2">
+          <fieldset className="sm:col-span-2" {...marca("metodos")}>
             <legend className={rotulo}>{tp.metodos}</legend>
             <div className="mt-1 flex flex-wrap gap-3">
               {METODOS.map((m) => (
@@ -169,8 +191,12 @@ export function PagamentosOnlineCard() {
                 </label>
               ))}
             </div>
+            <ErroCampo texto={ec.erros.metodos} />
           </fieldset>
-          <label className={rotulo}>
+          <label
+            {...marca("validade")}
+            className={`${rotulo} ${ec.erros.validade ? CAMPO_COM_ERRO : ""}`}
+          >
             {tp.validade}
             <input
               className={`${inputClass} mt-1`}
@@ -178,6 +204,7 @@ export function PagamentosOnlineCard() {
               value={f.validade}
               onChange={(e) => setF({ ...f, validade: e.target.value })}
             />
+            <ErroCampo texto={ec.erros.validade} />
           </label>
         </div>
         <fieldset className="rounded-xl border border-border px-4 py-3">
@@ -199,7 +226,11 @@ export function PagamentosOnlineCard() {
                 ["l2", tp.lembrete2],
               ] as const
             ).map(([k, rot]) => (
-              <label key={k} className={rotulo}>
+              <label
+                key={k}
+                {...marca(k)}
+                className={`${rotulo} ${ec.erros[k] ? CAMPO_COM_ERRO : ""}`}
+              >
                 {rot}
                 <input
                   className={`${inputClass} mt-1`}
@@ -208,6 +239,7 @@ export function PagamentosOnlineCard() {
                   value={f[k]}
                   onChange={(e) => setF({ ...f, [k]: e.target.value })}
                 />
+                <ErroCampo texto={ec.erros[k]} />
               </label>
             ))}
           </div>

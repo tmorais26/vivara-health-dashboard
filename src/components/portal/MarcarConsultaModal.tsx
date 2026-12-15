@@ -9,6 +9,7 @@ import {
   SimpleModal,
   inputClass,
 } from "@/components/portal/SimpleModal";
+import { useErrosCampo } from "@/lib/validacao";
 import { useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
 import { membrosDoEspaco, rotuloMembro, type MembroDb, type UtenteDb } from "@/lib/dados";
@@ -52,6 +53,8 @@ export function MarcarConsultaModal({
   const t = useT();
   const tm = t.marcar;
   const tce = t.calendarioExterno;
+  const tv = t.validacao;
+  const ec = useErrosCampo();
   const { atual } = useSessao();
   const [profissionais, setProfissionais] = useState<MembroDb[]>([]);
   const [utentes, setUtentes] = useState<Pick<UtenteDb, "id" | "nome">[]>([]);
@@ -84,6 +87,8 @@ export function MarcarConsultaModal({
     if (inicial?.duracao) setDuracao(inicial.duracao);
     setErro(null);
     setSemVaga(false);
+    ec.limpar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, inicial?.data, inicial?.hora, inicial?.profissionalId, inicial?.duracao]);
 
   // Horários, ausências e consultas dos próximos 30 dias (para avisos e "próxima vaga").
@@ -192,11 +197,22 @@ export function MarcarConsultaModal({
     if (!atual) return;
     setErro(null);
     const uid = utenteFixo?.id ?? utenteId;
-    if (!uid || !profissionalId) return setErro(t.conta.erroObrigatorio);
-    if (tipo === "video" && videoLink.trim() && !LINK_VALIDO.test(videoLink.trim()))
-      return setErro(t.video.linkInvalido);
     const inicio = new Date(`${data}T${hora}:00`);
-    if (Number.isNaN(inicio.getTime()) || inicio.getTime() < Date.now()) return setErro(tm.passado);
+    if (
+      ec.mostrar({
+        utente: uid ? undefined : tv.escolherUtente,
+        profissional: profissionalId ? undefined : tv.escolherProfissional,
+        video:
+          tipo === "video" && videoLink.trim() && !LINK_VALIDO.test(videoLink.trim())
+            ? t.video.linkInvalido
+            : undefined,
+        hora:
+          Number.isNaN(inicio.getTime()) || inicio.getTime() < Date.now()
+            ? tv.dataFutura
+            : undefined,
+      })
+    )
+      return;
     const fim = new Date(inicio.getTime() + duracao * 60000);
 
     setAGuardar(true);
@@ -212,7 +228,7 @@ export function MarcarConsultaModal({
     );
     if (conflito) {
       setAGuardar(false);
-      return setErro(tm.sobreposicao);
+      return ec.mostrar({ hora: tm.sobreposicao });
     }
     const { error } = await supabase.from("consultas").insert({
       espaco_id: atual.espaco_id,
@@ -244,7 +260,7 @@ export function MarcarConsultaModal({
     >
       <form onSubmit={marcar} noValidate className="space-y-4">
         {!utenteFixo && (
-          <Field label={tm.utente}>
+          <Field label={tm.utente} {...ec.campo("utente")}>
             <select
               className={inputClass}
               value={utenteId}
@@ -259,7 +275,7 @@ export function MarcarConsultaModal({
             </select>
           </Field>
         )}
-        <Field label={tm.profissional}>
+        <Field label={tm.profissional} {...ec.campo("profissional")}>
           {profissionais.length === 0 ? (
             <p className="text-sm text-muted-foreground">{tm.semProfissionais}</p>
           ) : (
@@ -305,7 +321,7 @@ export function MarcarConsultaModal({
               onChange={(e) => setData(e.target.value)}
             />
           </Field>
-          <Field label={tm.hora}>
+          <Field label={tm.hora} {...ec.campo("hora")}>
             <input
               type="time"
               step={300}
@@ -341,7 +357,11 @@ export function MarcarConsultaModal({
           </Field>
         </div>
         {tipo === "video" && (
-          <Field label={t.video.linkConsulta} hint={videoLink ? undefined : t.video.semLink}>
+          <Field
+            label={t.video.linkConsulta}
+            hint={videoLink ? undefined : t.video.semLink}
+            {...ec.campo("video")}
+          >
             <input
               className={inputClass}
               type="url"

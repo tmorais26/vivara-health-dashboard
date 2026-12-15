@@ -30,6 +30,7 @@ import { dataHora, type ConsultaDb, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
 import { identidadeParaPdf, sha256Hex } from "@/lib/identidade-profissional";
+import { useErrosCampo } from "@/lib/validacao";
 
 const botao =
   "inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:bg-accent";
@@ -140,6 +141,7 @@ function EmitirDocumento({
 }) {
   const t = useT();
   const td = t.documentos;
+  const ec = useErrosCampo();
   const idioma = useIdioma();
   const { atual, perfil, user } = useSessao();
   const clinico = e_clinico(atual);
@@ -243,8 +245,21 @@ function EmitirDocumento({
   async function emitir() {
     if (!atual || !opcao) return;
     setErro(null);
-    if (!titulo.trim() || !corpo.trim()) return setErro(td.erro);
-    if (temPorPreencher(corpo) || temPorPreencher(titulo)) return setErro(td.porPreencher);
+    if (
+      ec.mostrar({
+        titulo: !titulo.trim()
+          ? t.validacao.obrigatorio
+          : temPorPreencher(titulo)
+            ? td.porPreencher
+            : undefined,
+        texto: !corpo.trim()
+          ? t.validacao.obrigatorio
+          : temPorPreencher(corpo)
+            ? td.porPreencher
+            : undefined,
+      })
+    )
+      return;
     setAEmitir(true);
     try {
       const id = crypto.randomUUID();
@@ -378,7 +393,7 @@ function EmitirDocumento({
             ))}
           </select>
         </Field>
-        <Field label={td.titulo}>
+        <Field label={td.titulo} {...ec.campo("titulo")}>
           <input
             className={inputClass}
             value={titulo}
@@ -396,7 +411,7 @@ function EmitirDocumento({
         </Field>
       </div>
       <div className="mt-3">
-        <Field label={td.texto} hint={td.textoAjuda}>
+        <Field label={td.texto} hint={td.textoAjuda} {...ec.campo("texto")}>
           <textarea
             className={`${textareaClass} min-h-[220px]`}
             value={corpo}

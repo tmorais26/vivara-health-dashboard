@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ShieldPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { inputClass } from "@/components/portal/SimpleModal";
+import { ErroCampo, inputClass } from "@/components/portal/SimpleModal";
 import { useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
 import { PrecosEntidade } from "@/components/seguros/PrecosEntidade";
@@ -19,6 +19,7 @@ export function EntidadesCard() {
   const [lista, setLista] = useState<Entidade[]>([]);
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState<"acordo" | "reembolso">("acordo");
+  const [erroNome, setErroNome] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
@@ -43,7 +44,11 @@ export function EntidadesCard() {
     const { error } = await supabase
       .from("entidades")
       .insert({ espaco_id: espacoId, nome: nome.trim(), tipo });
-    if (error) return setErro(/duplicate|unique/i.test(error.message) ? ts.duplicada : ts.erro);
+    if (error) {
+      if (/duplicate|unique/i.test(error.message)) return setErroNome(ts.duplicada);
+      return setErro(ts.erro);
+    }
+    setErroNome(null);
     setNome("");
     void carregar();
   }
@@ -110,12 +115,17 @@ export function EntidadesCard() {
           <label className="block flex-1 text-[11px] uppercase tracking-wider text-muted-foreground">
             {ts.nome}
             <input
-              className={`${inputClass} mt-1 normal-case tracking-normal`}
+              className={`${inputClass} mt-1 normal-case tracking-normal ${erroNome ? "border-state-alert" : ""}`}
               maxLength={80}
               placeholder={ts.nomeExemplo}
               value={nome}
-              onChange={(e) => setNome(e.target.value)}
+              aria-invalid={!!erroNome}
+              onChange={(e) => {
+                setNome(e.target.value);
+                setErroNome(null);
+              }}
             />
+            <ErroCampo texto={erroNome ?? undefined} />
           </label>
           <label className="block text-[11px] uppercase tracking-wider text-muted-foreground">
             {ts.tipo}
