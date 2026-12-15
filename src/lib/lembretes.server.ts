@@ -112,6 +112,10 @@ export async function enviarLembretesDeAmanha(origem?: string) {
   const remetente = process.env.EMAIL_REMETENTE;
   if (!chave || !remetente) return { estado: "nao_configurado" as const, enviados: 0, falhados: 0 };
 
+  // Videoconsultas sem sala (por exemplo, marcadas pela app): cria-se antes de lembrar.
+  const { garantirSalasProximas } = await import("@/lib/video.server");
+  await garantirSalasProximas(2).catch(() => 0);
+
   const { de, ate } = amanhaEmLisboa();
   const { data, error } = await supabaseAdmin.rpc("consultas_para_lembrete", {
     p_de: de.toISOString(),

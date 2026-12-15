@@ -35,6 +35,7 @@ import { definirMarketing, estadoConsentimento } from "@/lib/consent.functions";
 import { formatarData } from "@/data/mock-utente";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { setIdioma, useIdioma, useT, type Idioma } from "@/lib/i18n";
+import { useVideoAutomatico } from "@/lib/video";
 
 export const Route = createFileRoute("/definicoes")({
   head: () => ({
@@ -307,6 +308,7 @@ function VideoCard() {
   const atual = sessao.atual;
   const [link, setLink] = useState(atual?.video_link_padrao ?? "");
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const auto = useVideoAutomatico();
 
   useEffect(() => setLink(atual?.video_link_padrao ?? ""), [atual?.video_link_padrao]);
   if (!atual || !e_clinico(atual)) return null;
@@ -323,6 +325,13 @@ function VideoCard() {
     setMsg({ ok: true, texto: tv.guardado });
     await sessao.recarregar();
   }
+
+  if (auto)
+    return (
+      <Card icon={<Video className="h-4 w-4" />} title={tv.titulo} sub={tv.sub}>
+        <p className="px-5 py-4 text-sm text-foreground">{tv.automaticaDef}</p>
+      </Card>
+    );
 
   return (
     <Card icon={<Video className="h-4 w-4" />} title={tv.titulo} sub={tv.sub}>

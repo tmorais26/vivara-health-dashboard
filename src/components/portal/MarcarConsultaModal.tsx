@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarSearch, TriangleAlert } from "lucide-react";
+import { CalendarSearch, TriangleAlert, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Field,
@@ -27,6 +27,8 @@ import {
   type OcupacaoDb,
   type HorarioDb,
 } from "@/lib/agenda";
+import { useVideoAutomatico } from "@/lib/video";
+import { garantirVideoConsulta } from "@/lib/video.functions";
 
 const DURACOES = [15, 20, 30, 45, 60, 75, 90, 105, 120, 150, 180];
 const LINK_VALIDO = /^https:\/\/\S{4,500}$/;
@@ -55,6 +57,8 @@ export function MarcarConsultaModal({
   const tce = t.calendarioExterno;
   const tv = t.validacao;
   const ec = useErrosCampo();
+  // Sala de videoconsulta criada automaticamente (sem ligações escritas à mão).
+  const videoAuto = useVideoAutomatico();
   const { atual } = useSessao();
   const [profissionais, setProfissionais] = useState<MembroDb[]>([]);
   const [utentes, setUtentes] = useState<Pick<UtenteDb, "id" | "nome">[]>([]);
@@ -203,7 +207,7 @@ export function MarcarConsultaModal({
         utente: uid ? undefined : tv.escolherUtente,
         profissional: profissionalId ? undefined : tv.escolherProfissional,
         video:
-          tipo === "video" && videoLink.trim() && !LINK_VALIDO.test(videoLink.trim())
+          tipo === "video" && !videoAuto && videoLink.trim() && !LINK_VALIDO.test(videoLink.trim())
             ? t.video.linkInvalido
             : undefined,
         hora:
@@ -230,19 +234,25 @@ export function MarcarConsultaModal({
       setAGuardar(false);
       return ec.mostrar({ hora: tm.sobreposicao });
     }
-    const { error } = await supabase.from("consultas").insert({
-      espaco_id: atual.espaco_id,
-      utente_id: uid,
-      profissional_id: profissionalId,
-      inicio: inicio.toISOString(),
-      duracao_min: duracao,
-      tipo,
-      motivo: motivo.trim() || null,
-      criado_por: atual.id,
-      servico_id: servicoId || null,
-      valor: servicos.find((x) => x.id === servicoId)?.preco ?? null,
-      video_link: tipo === "video" ? videoLink.trim() || null : null,
-    });
+    const { data: nova, error } = await supabase
+      .from("consultas")
+      .insert({
+        espaco_id: atual.espaco_id,
+        utente_id: uid,
+        profissional_id: profissionalId,
+        inicio: inicio.toISOString(),
+        duracao_min: duracao,
+        tipo,
+        motivo: motivo.trim() || null,
+        criado_por: atual.id,
+        servico_id: servicoId || null,
+        valor: servicos.find((x) => x.id === servicoId)?.preco ?? null,
+        video_link: tipo === "video" && !videoAuto ? videoLink.trim() || null : null,
+      })
+      .select("id")
+      .single();
+    if (!error && nova && tipo === "video" && videoAuto)
+      await garantirVideoConsulta({ data: { consultaId: nova.id } }).catch(() => null);
     setAGuardar(false);
     if (error)
       return setErro(/sobreposi/i.test(error.message) ? tm.sobreposicao : t.conta.erroGenerico);
@@ -356,7 +366,13 @@ export function MarcarConsultaModal({
             </select>
           </Field>
         </div>
-        {tipo === "video" && (
+        {tipo === "video" && videoAuto && (
+          <p className="flex items-start gap-1.5 rounded-xl bg-accent px-3 py-2 text-xs text-foreground">
+            <Video className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {t.video.automatica}
+          </p>
+        )}
+        {tipo === "video" && videoAuto === false && (
           <Field
             label={t.video.linkConsulta}
             hint={videoLink ? undefined : t.video.semLink}
