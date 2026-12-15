@@ -762,6 +762,13 @@ const pt = {
     semDados: "Sem dados neste período.",
   },
   video: {
+    automatica:
+      "A sala desta videoconsulta é criada automaticamente. O link aparece na consulta e vai no lembrete ao utente.",
+    automaticaDef:
+      "Cada videoconsulta tem uma sala própria, criada automaticamente quando é marcada. Não precisa de configurar nada. O utente entra pelo browser, sem instalar nada.",
+    aCriar: "A criar a sala…",
+    erroCriar: "Não foi possível criar a sala agora. Tente de novo daqui a pouco.",
+    tentarDeNovo: "Tentar de novo",
     titulo: "Videoconsulta",
     sub: "A sua sala de videoconsulta",
     linkPadrao: "Link da sua sala (Google Meet, Zoom, Teams…)",
@@ -3029,6 +3036,13 @@ const en: Dicionario = {
     semDados: "No data in this period.",
   },
   video: {
+    automatica:
+      "This video appointment's room is created automatically. The link shows on the appointment and goes in the reminder to the patient.",
+    automaticaDef:
+      "Each video appointment has its own room, created automatically when it's booked. Nothing to set up. Patients join from the browser, with nothing to install.",
+    aCriar: "Creating the room…",
+    erroCriar: "Couldn't create the room right now. Try again shortly.",
+    tentarDeNovo: "Try again",
     titulo: "Video consultation",
     sub: "Your video consultation room",
     linkPadrao: "Your room link (Google Meet, Zoom, Teams…)",

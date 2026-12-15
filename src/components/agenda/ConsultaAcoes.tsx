@@ -27,6 +27,7 @@ import { hhmm, isoDia, minutosDoDia } from "@/lib/agenda";
 import { euros, gestaoCompleta, podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
+import { garantirVideoConsulta } from "@/lib/video.functions";
 
 const botao =
   "inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50";
@@ -118,6 +119,9 @@ export function ConsultaAcoes({
     }
     setC(nova);
     setReagendar(false);
+    // Videoconsulta: a sala automática acompanha a nova hora.
+    if (nova.tipo === "video" && "inicio" in campos)
+      void garantirVideoConsulta({ data: { consultaId: nova.id } }).catch(() => null);
     onMudou();
   }
 

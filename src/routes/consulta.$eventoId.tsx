@@ -18,6 +18,8 @@ import {
   type MembroDb,
   type UtenteDb,
 } from "@/lib/dados";
+import { useVideoAutomatico } from "@/lib/video";
+import { garantirVideoConsulta } from "@/lib/video.functions";
 
 export const Route = createFileRoute("/consulta/$eventoId")({
   head: () => ({ meta: [{ title: "Consulta — Vivara Health" }] }),
@@ -263,6 +265,22 @@ function VideoConsulta({
   const [aEditar, setAEditar] = useState(false);
   const [valor, setValor] = useState(link ?? "");
   const [erro, setErro] = useState<string | null>(null);
+  const auto = useVideoAutomatico();
+  const [aCriar, setACriar] = useState(false);
+
+  // Sala automática: se ainda não tem (por exemplo, marcada antes ou pela app), cria-se já.
+  async function criarSala() {
+    setACriar(true);
+    setErro(null);
+    const r = await garantirVideoConsulta({ data: { consultaId } }).catch(() => null);
+    setACriar(false);
+    if (r?.estado === "ok") onGuardado();
+    else setErro(tv.erroCriar);
+  }
+  useEffect(() => {
+    if (auto && !link && podeEditar) void criarSala();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, link, podeEditar]);
 
   async function guardar() {
     const v = valor.trim();
@@ -290,8 +308,27 @@ function VideoConsulta({
           {tv.entrar}
         </a>
       )}
-      {!link && !aEditar && <span className="text-xs text-muted-foreground">{tv.semLink}</span>}
-      {podeEditar && !aEditar && (
+      {!link && !aEditar && !auto && (
+        <span className="text-xs text-muted-foreground">{tv.semLink}</span>
+      )}
+      {!link && auto && aCriar && (
+        <span className="text-xs text-muted-foreground">{tv.aCriar}</span>
+      )}
+      {!link && auto && !aCriar && erro && (
+        <>
+          <span role="alert" className="text-xs text-state-alert">
+            {erro}
+          </span>
+          <button
+            type="button"
+            onClick={() => void criarSala()}
+            className="rounded-full border border-border px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
+          >
+            {tv.tentarDeNovo}
+          </button>
+        </>
+      )}
+      {podeEditar && !aEditar && auto === false && (
         <button
           type="button"
           onClick={() => setAEditar(true)}
