@@ -7156,6 +7156,12 @@ function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => voi
           </div>
         </>
       )}
+      {!connected && real && status?.reautorizar && (
+        <div className="rv-whoop-actions">
+          <button className="rv-device-btn" data-tone="primary" onClick={() => go("data")}>{L("Ver o histórico", "View history")}</button>
+          <button className="rv-device-btn" data-tone="ghost" disabled={busy} onClick={() => setConfirmarDesligar(true)}>{L("Desligar","Disconnect")}</button>
+        </div>
+      )}
       {asking && (
         <WearableConsentModal name="Whoop" metrics={WHOOP_DADOS_TXT[lang]} tint="#f5f6f7" initials="W" naConta={real}
           onCancel={() => setAsking(false)} onConfirm={() => void afterConsent()}/>
