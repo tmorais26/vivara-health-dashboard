@@ -1710,8 +1710,12 @@ function BarrasDia({ serie, max, cor = "var(--lime)", label, fmt }: {
   );
 }
 
-function WStat({ label, valor, unidade, media, nota }: { label: string; valor: number | string | null; unidade?: string; media?: number | string | null; nota?: string }) {
-  const { L } = useLang();
+const fmtW = (v: number | string | null | undefined, lang: Lang): string | null =>
+  v == null ? null : typeof v === "number" ? v.toLocaleString(lang === "en" ? "en-GB" : "pt-PT", { maximumFractionDigits: 1 }) : v;
+
+function WStat({ label, valor: v0, unidade, media: m0, nota }: { label: string; valor: number | string | null; unidade?: string; media?: number | string | null; nota?: string }) {
+  const { L, lang } = useLang();
+  const valor = fmtW(v0, lang), media = m0 === undefined ? undefined : fmtW(m0, lang);
   return (
     <div className="rv-wd-stat">
       <span className="rv-wd-stat-label">{label}</span>
@@ -1901,10 +1905,10 @@ function WTreinosScreen() {
             <PeriodoWhoop dias={dias} onChange={setDias}/>
             <div className="rv-wd-hero">
               <span className="rv-wd-hero-label">{L("Strain de hoje", "Today's strain")}</span>
-              <span className="rv-wd-hero-val">{hojeStrain ?? "—"}{hojeStrain != null && <small>/ 21</small>}</span>
-              <span className="rv-wd-stat-sub">{L(`Média de ${dias} dias`, `${dias}-day average`)}: {media(serie.map((x) => x.v), 1) ?? "—"} · {L("acumula ao longo do dia", "builds up through the day")}</span>
+              <span className="rv-wd-hero-val">{fmtW(hojeStrain, lang) ?? "—"}{hojeStrain != null && <small>/ 21</small>}</span>
+              <span className="rv-wd-stat-sub">{L(`Média de ${dias} dias`, `${dias}-day average`)}: {fmtW(media(serie.map((x) => x.v), 1), lang) ?? "—"} · {L("acumula ao longo do dia", "builds up through the day")}</span>
             </div>
-            <BarrasDia serie={serie} max={21} label={L("Strain por dia", "Strain per day")} fmt={(x) => `${x}`}/>
+            <BarrasDia serie={serie} max={21} label={L("Strain por dia", "Strain per day")} fmt={(x) => fmtW(x, lang) ?? ""}/>
             <div className="rv-sub-section-head">{L("Treinos", "Workouts")} · {treinos.length}</div>
             {!v.treinos ? (
               <div className="rv-empty-card" style={{margin: "0 20px"}}>
@@ -1920,7 +1924,7 @@ function WTreinosScreen() {
                   <li key={w.id} className="rv-wd-treino">
                     <div className="rv-wd-treino-head">
                       <span className="rv-wd-treino-nome">{nomeDesporto(w.sport, lang)}</span>
-                      <span className="rv-wd-treino-strain">{w.strain ?? "—"}</span>
+                      <span className="rv-wd-treino-strain">{fmtW(w.strain, lang) ?? "—"}</span>
                     </div>
                     <div className="rv-wd-treino-sub">
                       {fmtData(w.start)} · {fmtMin(dur(w), lang)}
@@ -1944,7 +1948,7 @@ function WTreinosScreen() {
 /** Secção da Whoop no separador Dados: os números de hoje, e a entrada para cada ecrã. */
 function WhoopDadosSecao() {
   const { go } = useNav();
-  const { L } = useLang();
+  const { L, lang } = useLang();
   const { status } = useWhoopStatus();
   if (!status) return null;
   if (!status.connected && !status.metrics) {
@@ -1963,10 +1967,10 @@ function WhoopDadosSecao() {
     );
   }
   const m = status.metrics;
-  const tile = (to: NavRoute, nome: string, val: ReactNode, unid: string, sub: string) => (
+  const tile = (to: NavRoute, nome: string, v: number | null, unid: string, sub: string) => (
     <button type="button" className="rv-mon-tile" onClick={() => go(to)}>
       <span className="rv-mon-head"><span className="rv-mon-name">{nome}</span></span>
-      <span className="rv-mon-val">{val ?? "—"}{val != null && <small>{unid}</small>}</span>
+      <span className="rv-mon-val">{fmtW(v, lang) ?? "—"}{v != null && <small>{unid}</small>}</span>
       <span className="rv-mon-chip" data-tone="none">{sub}</span>
     </button>
   );
@@ -1988,8 +1992,8 @@ function WhoopDadosSecao() {
       {m?.body && (m.body.heightCm != null || m.body.weightKg != null) && (
         <div className="rv-wd-corpo">
           <span>{L("Altura", "Height")} <b>{m.body.heightCm ?? "—"}{m.body.heightCm != null && " cm"}</b></span>
-          <span>{L("Peso", "Weight")} <b>{m.body.weightKg ?? "—"}{m.body.weightKg != null && " kg"}</b></span>
-          <span>{L("IMC", "BMI")} <b>{m.body.imc ?? "—"}</b></span>
+          <span>{L("Peso", "Weight")} <b>{fmtW(m.body.weightKg, lang) ?? "—"}{m.body.weightKg != null && " kg"}</b></span>
+          <span>{L("IMC", "BMI")} <b>{fmtW(m.body.imc, lang) ?? "—"}</b></span>
           <small>{L("Introduzidos na app da Whoop", "Entered in the Whoop app")}</small>
         </div>
       )}
@@ -8129,7 +8133,7 @@ function AssistantFAB() {
   const currentRoute = typeof current === "string" ? current : current.route;
   // Ecrãs com o seu próprio FAB local (mesma posição) escondem o FAB global,
   // caso contrário o assistente fica por cima e bloqueia o botão do ecrã.
-  if (currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas" || currentRoute === "ciclo" || currentRoute === "levar" || currentRoute === "bloqueio") return null;
+  if (currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas" || currentRoute === "ciclo" || currentRoute === "levar" || currentRoute === "bloqueio" || currentRoute.startsWith("w-")) return null;
   return (
     <button className="rv-fab-global" onClick={() => go("assistente")} aria-label={L("Assistente Vivara", "Vivara Assistant")}>
       {Icon.sparkle}

@@ -2455,7 +2455,7 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-wd-fases { margin: 4px 20px 6px; }
 .rv-wd-fases-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--fg-10); }
 .rv-wd-fases-bar span { min-width: 3px; }
-.rv-wd-legend { list-style: none; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.rv-wd-legend { list-style: none; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: 1fr; gap: 6px; }
 .rv-wd-legend li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-70); }
 .rv-wd-legend b { margin-left: auto; color: var(--fg); font-weight: 600; }
 .rv-wd-legend small { color: var(--fg-50); min-width: 30px; text-align: right; }
