@@ -2435,3 +2435,41 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-lock-tempos button { padding: 10px 0; border-radius: 999px; border: 1px solid var(--fg-10); background: transparent; color: var(--fg); font: 500 14px "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer; }
 .rv-lock-tempos button[data-on] { background: var(--lime-fill, var(--lime)); border-color: transparent; color: var(--on-lime, #1B1D1C); }
 @media (max-height: 640px) { .rv-lock-pad { grid-template-columns: repeat(3, 64px); gap: 10px 22px; } .rv-lock-key { width: 64px; height: 64px; font-size: 24px; } .rv-lock-logo { display: none; } }
+
+/* ─── Whoop em Dados ─────────────────────────────── */
+.rv-wd-periodo { margin: 4px 20px 14px; }
+.rv-wd-hero { display: flex; flex-direction: column; gap: 4px; margin: 0 20px 12px; }
+.rv-wd-hero-label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-50); }
+.rv-wd-hero-val { font-family: "DM Serif Display", serif; font-size: 52px; line-height: 1; color: var(--fg); }
+.rv-wd-hero-val small { font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 16px; color: var(--fg-50); margin-left: 4px; }
+.rv-wd-hero-txt { font-size: 40px; }
+.rv-wd-chart { margin: 0 20px 6px; }
+.rv-wd-chart svg { display: block; }
+.rv-wd-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--fg-50); margin-top: 4px; }
+.rv-wd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 16px 6px; }
+.rv-wd-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 16px; background: var(--card-bg, var(--bg-elev-1)); border: 1px solid var(--line); min-width: 0; }
+.rv-wd-stat-label { font-size: 12px; color: var(--fg-70); }
+.rv-wd-stat-val { font-size: 22px; font-weight: 600; color: var(--fg); }
+.rv-wd-stat-val small { font-size: 12px; font-weight: 500; color: var(--fg-50); margin-left: 3px; }
+.rv-wd-stat-sub { font-size: 11.5px; color: var(--fg-50); }
+.rv-wd-fases { margin: 4px 20px 6px; }
+.rv-wd-fases-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--fg-10); }
+.rv-wd-fases-bar span { min-width: 3px; }
+.rv-wd-legend { list-style: none; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.rv-wd-legend li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-70); }
+.rv-wd-legend b { margin-left: auto; color: var(--fg); font-weight: 600; }
+.rv-wd-legend small { color: var(--fg-50); min-width: 30px; text-align: right; }
+.rv-wd-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.rv-wd-treinos { list-style: none; padding: 0; margin: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.rv-wd-treino { padding: 12px; border-radius: 16px; background: var(--card-bg, var(--bg-elev-1)); border: 1px solid var(--line); }
+.rv-wd-treino-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rv-wd-treino-nome { font-weight: 600; color: var(--fg); }
+.rv-wd-treino-strain { font-family: "DM Serif Display", serif; font-size: 22px; color: var(--fg); }
+.rv-wd-treino-sub { font-size: 12.5px; color: var(--fg-50); margin-top: 3px; line-height: 1.45; }
+.rv-wd-zonas { display: flex; height: 6px; border-radius: 999px; overflow: hidden; gap: 1px; margin-top: 9px; background: var(--fg-10); }
+.rv-wd-corpo { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin: -6px 20px 18px; font-size: 13px; color: var(--fg-70); }
+.rv-wd-corpo b { color: var(--fg); font-weight: 600; }
+.rv-wd-corpo small { flex-basis: 100%; font-size: 11px; color: var(--fg-50); }
+.rv-wd-sync { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--fg-50); }
+.rv-cyc-whoop { font-size: 12.5px; color: var(--fg-70); margin: -2px 0 10px; line-height: 1.45; }
+.rv-cyc-whoop b { color: var(--fg); }

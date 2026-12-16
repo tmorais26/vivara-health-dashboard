@@ -2,6 +2,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { wrap } from "./clinic.pdf";
 import { fmtVal, type ResumoMarcador } from "./levar-consulta";
+import { fmtMin, type Resumo30 } from "./whoop.dados";
 
 export interface LevarPdfItem { resumo: ResumoMarcador; nota: string }
 
@@ -11,7 +12,7 @@ const M = 56;
 const dia = (iso: string, lang: "pt" | "en") =>
   new Intl.DateTimeFormat(lang === "pt" ? "pt-PT" : "en-GB", { timeZone: "Europe/Lisbon", day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
 
-export async function buildLevarPdf(items: LevarPdfItem[], opts: { nome?: string | null; quando: Date; lang: "pt" | "en" }): Promise<Uint8Array> {
+export async function buildLevarPdf(items: LevarPdfItem[], opts: { nome?: string | null; quando: Date; lang: "pt" | "en"; whoop?: Resumo30 | null }): Promise<Uint8Array> {
   const { lang } = opts;
   const T = (pt: string, en: string) => (lang === "pt" ? pt : en);
   const doc = await PDFDocument.create();
@@ -45,6 +46,27 @@ export async function buildLevarPdf(items: LevarPdfItem[], opts: { nome?: string
     }
     if (r.ref) text(`${T("Referência impressa no laboratório", "Reference printed by the lab")}: ${r.ref}`, 9.5, regular, muted, 2);
     if (nota.trim()) { y -= 2; text(`${T("Nota minha", "My note")}: ${nota.trim()}`, 10, regular, ink, 3); }
+    y -= 12;
+  }
+
+  const w = opts.whoop;
+  if (w) {
+    const n = (v: number | null, u: string) => (v == null ? "—" : `${fmtVal(v, lang)} ${u}`.trim());
+    ensure(110);
+    text(T(`Medido pela Whoop · médias dos últimos ${w.dias} dias`, `Measured by Whoop · ${w.dias}-day averages`), 13, bold, ink, 6);
+    const linhas: Array<[string, string]> = [
+      [T("Recuperação", "Recovery"), n(w.recovery, "%")],
+      ["HRV", n(w.hrv, "ms")],
+      [T("FC em repouso", "Resting heart rate"), n(w.rhr, "bpm")],
+      ["SpO2", n(w.spo2, "%")],
+      [T("Temperatura da pele", "Skin temperature"), n(w.skinTemp, "°C")],
+      [T("Sono por noite", "Sleep per night"), w.sonoMin == null ? "—" : fmtMin(w.sonoMin, lang)],
+      [T("Frequência respiratória (sono)", "Respiratory rate (sleep)"), n(w.respRate, T("/min", "/min"))],
+      [T("Strain por dia", "Strain per day"), n(w.strain, "/ 21")],
+      [T("Treinos registados", "Workouts recorded"), String(w.treinos)],
+    ];
+    for (const [k, v] of linhas) text(`${k}:  ${v}`, 10, regular, ink, 3);
+    text(T("Valores do wearable da própria pessoa; não são medições clínicas.", "Values from the person's own wearable; not clinical measurements."), 9, regular, muted, 2);
     y -= 12;
   }
 

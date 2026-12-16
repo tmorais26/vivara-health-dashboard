@@ -4,6 +4,7 @@
 // ficheiro órfão. Por isso o servidor apaga-os antes de apagar o utilizador.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { pararCobranca } from "./subscricao.server";
+import { apagarWhoop } from "./whoop.conta.server";
 
 const BUCKET = "app-analises";
 
@@ -31,6 +32,7 @@ export async function purgeDueAccounts(): Promise<{ apagadas: number; erros: num
     try {
       await pararCobranca(c.user_id, "conta_apagada");
       await removeAnaliseFiles(c.user_id);
+      await apagarWhoop(c.user_id).catch((e) => console.error("[purge] whoop", e instanceof Error ? e.message : e));
       const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(c.user_id);
       if (delErr && !/not.?found/i.test(delErr.message)) throw new Error(delErr.message);
       await supabaseAdmin.from("account_closures").update({ deleted_at: new Date().toISOString() }).eq("id", c.id);

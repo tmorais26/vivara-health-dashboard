@@ -35,6 +35,7 @@ const levar = await bundle("src/lib/levar-consulta.ts", "levar.mjs");
 const store = await bundle("src/lib/patient.store.ts", "patient-store.mjs");
 const ciclo = await bundle("src/lib/ciclo.ts", "ciclo.mjs");
 const lock = await bundle("src/lib/bloqueio.ts", "bloqueio.mjs");
+const wd = await bundle("src/lib/whoop.dados.ts", "whoop-dados.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -575,6 +576,47 @@ console.log("Ciclo menstrual");
     assert.deepEqual(ciclo.ciclos(ps), []);
   });
 }
+
+console.log("Whoop: dados guardados");
+test("registos da Whoop ficam só com os números precisos", () => {
+  const rec = wd.compactar("recovery", { cycle_id: 93845, sleep_id: "a", created_at: "2026-12-10T07:12:00Z", score_state: "SCORED", user_calibrating: false,
+    score: { recovery_score: 61.4, resting_heart_rate: 54.6, hrv_rmssd_milli: 41.27, spo2_percentage: 95.64, skin_temp_celsius: 33.71 } });
+  assert.deepEqual(rec, { id: "93845", t: "2026-12-10T07:12:00.000Z", recovery: 61, hrv: 41, rhr: 55, spo2: 95.6, skinTemp: 33.7 });
+  const sono = wd.compactar("sleep", { id: "s1", start: "2026-12-09T23:10:00Z", end: "2026-12-10T07:00:00Z", nap: false, user_id: 9,
+    score: { stage_summary: { total_in_bed_time_milli: 28200000, total_awake_time_milli: 1800000, total_light_sleep_time_milli: 13200000, total_slow_wave_sleep_time_milli: 6000000, total_rem_sleep_time_milli: 7200000, disturbance_count: 7 },
+      sleep_needed: { baseline_milli: 27000000, need_from_sleep_debt_milli: 1200000, need_from_recent_strain_milli: 300000, need_from_recent_nap_milli: 0 },
+      respiratory_rate: 15.62, sleep_performance_percentage: 88, sleep_consistency_percentage: 71, sleep_efficiency_percentage: 93.6 } });
+  assert.equal(sono.light, 220); assert.equal(sono.deep, 100); assert.equal(sono.rem, 120); assert.equal(sono.need, 475); assert.equal(sono.respRate, 15.6);
+  assert.equal(wd.sonoTotal(sono), 440); assert.equal("user_id" in sono, false);
+  const w = wd.compactar("workout", { id: "w1", start: "2026-12-10T18:00:00Z", end: "2026-12-10T18:45:00Z", sport_name: "running",
+    score: { strain: 11.26, average_heart_rate: 151, max_heart_rate: 178, kilojoule: 2100.4, distance_meter: 7012.3, zone_durations: { zone_zero_milli: 0, zone_one_milli: 300000, zone_two_milli: 900000, zone_three_milli: 1200000, zone_four_milli: 300000, zone_five_milli: 0 } } });
+  assert.deepEqual(w.zones, [0, 5, 15, 20, 5, 0]); assert.equal(w.strain, 11.3);
+  assert.equal(wd.compactar("cycle", { id: 1, start: "2026-12-10T07:00:00Z", end: null, score_state: "PENDING_SCORE" }).strain, null);
+  assert.equal(wd.compactar("sleep", { id: "x" }), null);
+});
+test("cada registo conta no dia certo (fuso de Lisboa)", () => {
+  assert.equal(wd.diaLisboa("2026-07-14T23:30:00Z"), "2026-07-15"); // verão: UTC+1
+  assert.equal(wd.diaLisboa("2026-12-14T23:30:00Z"), "2026-12-14");
+  const s = { id: "s", start: "2026-12-09T23:10:00Z", end: "2026-12-10T07:00:00Z", nap: false };
+  assert.equal(wd.diaDe(s), "2026-12-10");
+});
+test("séries por dia, médias e resumo de 30 dias", () => {
+  const recs = [
+    { id: "1", t: "2026-12-14T07:00:00Z", recovery: 60, hrv: 40, rhr: 55, spo2: 96, skinTemp: 33.5 },
+    { id: "2", t: "2026-12-12T07:00:00Z", recovery: 80, hrv: 50, rhr: 51, spo2: null, skinTemp: 33.9 },
+    { id: "0", t: "2026-10-01T07:00:00Z", recovery: 10, hrv: 10, rhr: 90, spo2: 90, skinTemp: 30 },
+  ];
+  const serie = wd.seriePorDia(recs, (x) => x.hrv, 3, "2026-12-14");
+  assert.deepEqual(serie, [{ dia: "2026-12-12", v: 50 }, { dia: "2026-12-13", v: null }, { dia: "2026-12-14", v: 40 }]);
+  assert.equal(wd.media([1, null, 2]), 2); assert.equal(wd.media([null]), null);
+  const r = wd.resumo({ recovery: recs, sleep: [], cycle: [], workout: [{ id: "w", start: "2026-12-13T18:00:00Z", end: "2026-12-13T19:00:00Z", sport: "running", strain: 10, avgHr: 1, maxHr: 1, kj: 1, distM: null, zones: [] }] }, "2026-12-14");
+  assert.equal(r.hrv, 45); assert.equal(r.rhr, 53); assert.equal(r.spo2, 96); assert.equal(r.treinos, 1); assert.equal(r.sonoMin, null);
+  assert.deepEqual(wd.doDia({ recovery: recs, sleep: [], cycle: [], workout: [] }, "2026-12-12"), { hrv: 50, rhr: 51, skinTemp: 33.9, sonoMin: null });
+});
+test("nomes de desporto e durações", () => {
+  assert.equal(wd.nomeDesporto("running"), "Corrida"); assert.equal(wd.nomeDesporto("ice-hockey"), "Ice hockey"); assert.equal(wd.nomeDesporto("running", "en"), "Running");
+  assert.equal(wd.fmtMin(445), "7 h 25 min"); assert.equal(wd.fmtMin(65, "en"), "1h 5m"); assert.equal(wd.fmtMin(null), "—");
+});
 
 console.log("Bloqueio da app");
 test("código: 6 dígitos, nem repetidos nem sequências", () => {

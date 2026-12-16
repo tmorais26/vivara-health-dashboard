@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useContext, createContext, useRef, useCallback, useEffect, useId, useMemo, Fragment, type ReactNode } from "react";
-import { whoopAuthUrl, whoopExchange, whoopStatus, whoopDisconnect, type WhoopStatus } from "@/lib/whoop.server";
+import { whoopAuthUrl, whoopExchange, whoopStatus, whoopDisconnect, type WhoopStatus, whoopDados } from "@/lib/whoop.server";
+import { diaLisboa, diaDe, seriePorDia, media, sonosPrincipais, sonoTotal, fmtMin, nomeDesporto, doDia, resumo, type WhoopDados, type WRecovery, type WSleep, type WWorkout } from "@/lib/whoop.dados";
 import { translate, LANG_STORAGE_KEY, type Lang } from "@/lib/app-v2-i18n";
 import type { ExtractedDoc, ParsedValue } from "@/lib/lab-parse";
 import { toCanonical, fmtNum } from "@/lib/lab-units";
@@ -83,7 +84,7 @@ export const Route = createFileRoute("/app-v2")({
 type RouteId =
   | "home" | "data" | "upload" | "messages" | "alerts"
   | "diary" | "consultas" | "profile" | "marker" | "summary" | "schedule" | "devices" | "assistente"
-  | "recomendar" | "bloqueio" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
+  | "recomendar" | "bloqueio" | "w-recuperacao" | "w-sono" | "w-treinos" | "subscricao" | "orientacao" | "pesquisa" | "notificacoes" | "privacidade" | "equipa" | "laboratorios" | "farmacia" | "exportar"
   | "sintomas" | "nutricao" | "registos" | "documento" | "guardadas" | "calendario" | "condicoes"
   | "exames" | "documentos" | "meusdados" | "pagamentos" | "planos" | "levar" | "ciclo";
 
@@ -624,7 +625,7 @@ function WhoopHomeCard({ status }: { status: WhoopStatus | null }) {
   const m = status.metrics;
 
   return (
-    <button type="button" className="rv-whoop-card rv-whoop-home" data-connected="true" onClick={() => go("devices")}>
+    <button type="button" className="rv-whoop-card rv-whoop-home" data-connected="true" onClick={() => go("w-recuperacao")}>
       <div className="rv-whoop-head">
         <div className="rv-whoop-logo">W</div>
         <div className="rv-whoop-meta">
@@ -1641,6 +1642,355 @@ function PeriodChips({ className = "rv-dados-period" }: { className?: string }) 
 }
 
 // ─── 01 Dados ────────────────────────────────────────
+// ─── Whoop em Dados: Recuperação, Sono, Esforço e treinos ─────────
+// Só valores medidos pela Whoop e tendências. Sem interpretação médica.
+type WhoopDadosResp = { dados: WhoopDados; ligada: boolean; treinos: boolean; sincronizadaEm: string | null };
+let whoopDadosCache: { dias: number; at: number; v: WhoopDadosResp } | null = null;
+const WHOOP_PERIODOS = [7, 30, 90] as const;
+
+function useWhoopDados(dias: number) {
+  const fn = useServerFn(whoopDados);
+  const { mode } = useAccount();
+  const [st, setSt] = useState<{ loading: boolean; v: WhoopDadosResp | null; erro: boolean }>(() => {
+    const c = whoopDadosCache;
+    return c && c.dias >= dias && Date.now() - c.at < 120_000 ? { loading: false, v: c.v, erro: false } : { loading: true, v: null, erro: false };
+  });
+  useEffect(() => {
+    if (mode !== "real") { setSt({ loading: false, v: null, erro: false }); return; }
+    const c = whoopDadosCache;
+    if (c && c.dias >= dias && Date.now() - c.at < 120_000) { setSt({ loading: false, v: c.v, erro: false }); return; }
+    let alive = true;
+    setSt((s) => ({ ...s, loading: true }));
+    fn({ data: { dias: Math.max(dias, 30) } })
+      .then((v) => { whoopDadosCache = { dias: Math.max(dias, 30), at: Date.now(), v }; if (alive) setSt({ loading: false, v, erro: false }); })
+      .catch(() => { if (alive) setSt({ loading: false, v: null, erro: true }); });
+    return () => { alive = false; };
+  }, [fn, dias, mode]);
+  return st;
+}
+
+function useHojeLisboa(): string {
+  const hoje = useAppToday();
+  return diaLisboa(hoje.toISOString());
+}
+
+function PeriodoWhoop({ dias, onChange }: { dias: number; onChange: (d: number) => void }) {
+  const { L } = useLang();
+  return (
+    <div className="rv-view-toggle rv-wd-periodo" role="group" aria-label={L("Período", "Period")}>
+      {WHOOP_PERIODOS.map((d) => (
+        <button key={d} type="button" data-active={dias === d || undefined} onClick={() => onChange(d)}>{L(`${d} dias`, `${d} days`)}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Barras por dia (um valor por dia; dias sem valor ficam vazios). */
+function BarrasDia({ serie, max, cor = "var(--lime)", label, fmt }: {
+  serie: Array<{ dia: string; v: number | null }>; max?: number; cor?: string; label: string; fmt: (v: number) => string;
+}) {
+  const { lang } = useLang();
+  const vals = serie.map((s) => s.v).filter((v): v is number => v != null);
+  const top = max ?? Math.max(1, ...vals);
+  const w = 320, h = 96, n = serie.length, gap = n > 40 ? 1 : 3, bw = Math.max(1, (w - gap * (n - 1)) / n);
+  const primeiro = serie[0]?.dia, ultimo = serie[n - 1]?.dia;
+  const d = (k?: string) => k ? new Date(`${k}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { day: "numeric", month: "short" }) : "";
+  return (
+    <figure className="rv-wd-chart">
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img" aria-label={`${label}: ${vals.length ? `${fmt(Math.min(...vals))}–${fmt(Math.max(...vals))}` : "—"}`}>
+        {serie.map((s, i) => {
+          const bh = s.v == null ? 0 : Math.max(2, (s.v / top) * (h - 4));
+          return s.v == null
+            ? <rect key={s.dia} x={i * (bw + gap)} y={h - 2} width={bw} height={2} rx={1} fill="var(--fg-10)"><title>{`${d(s.dia)}: —`}</title></rect>
+            : <rect key={s.dia} x={i * (bw + gap)} y={h - bh} width={bw} height={bh} rx={Math.min(3, bw / 2)} fill={cor}><title>{`${d(s.dia)}: ${fmt(s.v)}`}</title></rect>;
+        })}
+      </svg>
+      <figcaption className="rv-wd-axis"><span>{d(primeiro)}</span><span>{d(ultimo)}</span></figcaption>
+    </figure>
+  );
+}
+
+function WStat({ label, valor, unidade, media, nota }: { label: string; valor: number | string | null; unidade?: string; media?: number | string | null; nota?: string }) {
+  const { L } = useLang();
+  return (
+    <div className="rv-wd-stat">
+      <span className="rv-wd-stat-label">{label}</span>
+      <span className="rv-wd-stat-val">{valor ?? "—"}{valor != null && unidade && <small>{unidade}</small>}</span>
+      {media !== undefined && <span className="rv-wd-stat-sub">{L("Média", "Average")} {media ?? "—"}{media != null && unidade ? ` ${unidade}` : ""}</span>}
+      {nota && <span className="rv-wd-stat-sub">{nota}</span>}
+    </div>
+  );
+}
+
+function WhoopNotaFonte({ sinc }: { sinc: string | null }) {
+  const { L } = useLang();
+  return (
+    <div className="rv-src-note" style={{margin: "18px 20px 0"}}>
+      {L("Valores medidos pela Whoop e guardados na sua conta (até 12 meses). Não são um diagnóstico; fale com o seu médico se tiver dúvidas.",
+         "Values measured by Whoop and kept in your account (up to 12 months). They're not a diagnosis; talk to your doctor if you have questions.")}
+      {sinc && <> {L("Sincronizado", "Synced")} {formatRelative(Date.parse(sinc))}.</>}
+    </div>
+  );
+}
+
+/** Estados comuns: demonstração, a carregar, sem ligação, sem dados. */
+function WhoopEstado({ st, onBack, titulo, children }: { st: ReturnType<typeof useWhoopDados>; onBack: () => void; titulo: string; children: (v: WhoopDadosResp) => ReactNode }) {
+  const { go } = useNav();
+  const { L } = useLang();
+  const { mode } = useAccount();
+  let body: ReactNode;
+  if (mode !== "real") body = <div className="rv-src-note" style={{margin: "16px 20px"}}>{L("Disponível na sua conta, com a Whoop ligada.", "Available on your account, with Whoop connected.")}</div>;
+  else if (st.loading && !st.v) body = <div className="rv-login" style={{minHeight: 240}}><div className="rv-modal-spinner" role="status" aria-label={L("A carregar", "Loading")}/></div>;
+  else if (st.erro || !st.v) body = <div className="rv-src-note" style={{margin: "16px 20px"}} role="alert">{L("Não foi possível carregar os dados da Whoop. Tente de novo daqui a pouco.", "Couldn't load your Whoop data. Please try again shortly.")}</div>;
+  else if (!st.v.ligada) body = (
+    <div className="rv-empty-card" style={{margin: "16px 20px"}}>
+      <div className="rv-empty-title">{L("A Whoop não está ligada", "Whoop isn't connected")}</div>
+      <div className="rv-empty-text">{L("Ligue-a em Perfil › Dispositivos para ver aqui a recuperação, o sono e os treinos.", "Connect it in Profile › Devices to see recovery, sleep and workouts here.")}</div>
+      <button className="rv-cta-ghost" style={{margin: "12px 0 0", width: "100%"}} onClick={() => go("devices")}>{L("Ligar a Whoop", "Connect Whoop")}</button>
+    </div>
+  );
+  else body = children(st.v);
+  return <SubScreen title={titulo} onBack={onBack}>{body}</SubScreen>;
+}
+
+function WRecuperacaoScreen() {
+  const { back } = useNav();
+  const { L } = useLang();
+  const [dias, setDias] = useState(30);
+  const st = useWhoopDados(dias);
+  const hoje = useHojeLisboa();
+  return (
+    <WhoopEstado st={st} titulo={L("Recuperação", "Recovery")} onBack={() => back("data")}>
+      {(v) => {
+        const d = v.dados;
+        const ult = [...d.recovery].sort((a, b) => Date.parse(b.t) - Date.parse(a.t))[0];
+        const s = (p: (x: WRecovery) => number | null) => seriePorDia(d.recovery, p, dias, hoje);
+        const m = (p: (x: WRecovery) => number | null, c = 0) => media(s(p).map((x) => x.v), c);
+        const serieRec = s((x) => x.recovery);
+        return (
+          <>
+            <PeriodoWhoop dias={dias} onChange={setDias}/>
+            <div className="rv-wd-hero">
+              <span className="rv-wd-hero-label">{ult && diaDe(ult) === hoje ? L("Hoje", "Today") : L("Última", "Latest")}</span>
+              <span className="rv-wd-hero-val">{ult?.recovery ?? "—"}{ult?.recovery != null && <small>%</small>}</span>
+              <span className="rv-wd-stat-sub">{L(`Média de ${dias} dias`, `${dias}-day average`)}: {m((x) => x.recovery) ?? "—"}{m((x) => x.recovery) != null ? "%" : ""}</span>
+            </div>
+            <BarrasDia serie={serieRec} max={100} label={L("Recuperação por dia", "Recovery per day")} fmt={(x) => `${x}%`}/>
+            <div className="rv-wd-grid">
+              <WStat label="HRV" valor={ult?.hrv ?? null} unidade="ms" media={m((x) => x.hrv)}/>
+              <WStat label={L("FC em repouso", "Resting HR")} valor={ult?.rhr ?? null} unidade="bpm" media={m((x) => x.rhr)}/>
+              <WStat label="SpO2" valor={ult?.spo2 ?? null} unidade="%" media={m((x) => x.spo2, 1)}/>
+              <WStat label={L("Temperatura da pele", "Skin temperature")} valor={ult?.skinTemp ?? null} unidade="°C" media={m((x) => x.skinTemp, 1)}/>
+            </div>
+            <div className="rv-sub-section-head">HRV</div>
+            <BarrasDia serie={s((x) => x.hrv)} label="HRV" fmt={(x) => `${x} ms`} cor="var(--ring2a, var(--lime))"/>
+            <div className="rv-sub-section-head">{L("FC em repouso", "Resting HR")}</div>
+            <BarrasDia serie={s((x) => x.rhr)} label={L("FC em repouso", "Resting HR")} fmt={(x) => `${x} bpm`} cor="var(--ring3a, var(--lime))"/>
+            <WhoopNotaFonte sinc={v.sincronizadaEm}/>
+          </>
+        );
+      }}
+    </WhoopEstado>
+  );
+}
+
+function FasesSono({ s }: { s: WSleep }) {
+  const { L, lang } = useLang();
+  const partes = [
+    { k: "deep", label: L("Profundo", "Deep"), v: s.deep ?? 0, cor: "var(--ring1a, #284C29)" },
+    { k: "rem", label: "REM", v: s.rem ?? 0, cor: "var(--ring2a, #CBDD8D)" },
+    { k: "light", label: L("Leve", "Light"), v: s.light ?? 0, cor: "var(--ring3a, #8F8A82)" },
+    { k: "awake", label: L("Acordado", "Awake"), v: s.awake ?? 0, cor: "var(--fg-30)" },
+  ];
+  const tot = partes.reduce((a, p) => a + p.v, 0) || 1;
+  return (
+    <div className="rv-wd-fases">
+      <div className="rv-wd-fases-bar" role="img" aria-label={partes.map((p) => `${p.label} ${fmtMin(p.v, lang)}`).join(", ")}>
+        {partes.map((p) => p.v > 0 && <span key={p.k} style={{flexGrow: p.v, background: p.cor}}/>)}
+      </div>
+      <ul className="rv-wd-legend">
+        {partes.map((p) => (
+          <li key={p.k}><span className="rv-wd-dot" style={{background: p.cor}}/>{p.label}<b>{fmtMin(p.v, lang)}</b><small>{Math.round((p.v / tot) * 100)}%</small></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function WSonoScreen() {
+  const { back } = useNav();
+  const { L, lang } = useLang();
+  const [dias, setDias] = useState(30);
+  const st = useWhoopDados(dias);
+  const hoje = useHojeLisboa();
+  return (
+    <WhoopEstado st={st} titulo={L("Sono", "Sleep")} onBack={() => back("data")}>
+      {(v) => {
+        const sonos = sonosPrincipais(v.dados);
+        const ult = sonos[0];
+        const serie = seriePorDia(sonos, sonoTotal, dias, hoje);
+        const mm = (p: (x: WSleep) => number | null, c = 0) => media(seriePorDia(sonos, p, dias, hoje).map((x) => x.v), c);
+        const sestas = v.dados.sleep.filter((x) => x.nap && diaDe(x) >= (serie[0]?.dia ?? hoje)).length;
+        const tot = ult ? sonoTotal(ult) : null;
+        return (
+          <>
+            <PeriodoWhoop dias={dias} onChange={setDias}/>
+            {ult ? (
+              <>
+                <div className="rv-wd-hero">
+                  <span className="rv-wd-hero-label">{diaDe(ult) === hoje ? L("Esta noite", "Last night") : new Date(ult.end).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { day: "numeric", month: "long" })}</span>
+                  <span className="rv-wd-hero-val rv-wd-hero-txt">{fmtMin(tot, lang)}</span>
+                  {ult.need != null && <span className="rv-wd-stat-sub">{L("Sono de que precisava, segundo a Whoop", "Sleep needed, according to Whoop")}: {fmtMin(ult.need, lang)}</span>}
+                </div>
+                <FasesSono s={ult}/>
+                <div className="rv-wd-grid">
+                  <WStat label={L("Desempenho", "Performance")} valor={ult.performance} unidade="%" media={mm((x) => x.performance)}/>
+                  <WStat label={L("Eficiência", "Efficiency")} valor={ult.efficiency} unidade="%" media={mm((x) => x.efficiency)}/>
+                  <WStat label={L("Consistência", "Consistency")} valor={ult.consistency} unidade="%" media={mm((x) => x.consistency)}/>
+                  <WStat label={L("Freq. respiratória", "Respiratory rate")} valor={ult.respRate} unidade={L("/min", "/min")} media={mm((x) => x.respRate, 1)}/>
+                  <WStat label={L("Interrupções", "Disturbances")} valor={ult.disturbances} media={mm((x) => x.disturbances)}/>
+                  <WStat label={L("Na cama", "In bed")} valor={fmtMin(ult.inBed, lang)} media={(() => { const a = mm((x) => x.inBed); return a == null ? null : fmtMin(a, lang); })()}/>
+                </div>
+              </>
+            ) : <div className="rv-src-note" style={{margin: "16px 20px"}}>{L("Ainda não há noites registadas.", "No nights recorded yet.")}</div>}
+            <div className="rv-sub-section-head">{L(`Sono por noite · média ${fmtMin(mm(sonoTotal), lang)}`, `Sleep per night · average ${fmtMin(mm(sonoTotal), lang)}`)}</div>
+            <BarrasDia serie={serie} label={L("Sono por noite", "Sleep per night")} fmt={(x) => fmtMin(x, lang)}/>
+            {sestas > 0 && <div className="rv-src-note" style={{margin: "8px 20px 0"}}>{sestas === 1 ? L("1 sesta neste período (não entra na média).", "1 nap in this period (not in the average).") : L(`${sestas} sestas neste período (não entram na média).`, `${sestas} naps in this period (not in the average).`)}</div>}
+            <WhoopNotaFonte sinc={v.sincronizadaEm}/>
+          </>
+        );
+      }}
+    </WhoopEstado>
+  );
+}
+
+function ZonasFc({ zones }: { zones: number[] }) {
+  const { L } = useLang();
+  const tot = zones.reduce((a, b) => a + b, 0);
+  if (!tot) return null;
+  const cores = ["var(--fg-10)", "#8F8A82", "#CBDD8D", "#E8B04B", "#D9783A", "#B4380A"];
+  return (
+    <div className="rv-wd-zonas" role="img" aria-label={L("Tempo por zona de FC", "Time per HR zone") + ": " + zones.map((z, i) => `Z${i} ${z} min`).join(", ")}>
+      {zones.map((z, i) => z > 0 && <span key={i} style={{flexGrow: z, background: cores[i]}} title={`Z${i}: ${z} min`}/>)}
+    </div>
+  );
+}
+
+function WTreinosScreen() {
+  const { back, showToast } = useNav();
+  const { L, lang } = useLang();
+  const [dias, setDias] = useState(30);
+  const st = useWhoopDados(dias);
+  const hoje = useHojeLisboa();
+  const getAuthUrl = useServerFn(whoopAuthUrl);
+  const reautorizar = async () => {
+    try { const r = await getAuthUrl(); if (r.configured && r.url) { window.location.href = r.url; return; } } catch { /* abaixo */ }
+    showToast(L("Não foi possível abrir a Whoop agora", "Couldn't open Whoop right now"));
+  };
+  return (
+    <WhoopEstado st={st} titulo={L("Esforço e treinos", "Strain & workouts")} onBack={() => back("data")}>
+      {(v) => {
+        const serie = seriePorDia(v.dados.cycle, (x) => x.strain, dias, hoje);
+        const ini = serie[0]?.dia ?? hoje;
+        const treinos = [...v.dados.workout].filter((w) => diaDe(w) >= ini).sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
+        const hojeStrain = serie[serie.length - 1]?.v ?? null;
+        const fmtData = (iso: string) => new Date(iso).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { weekday: "short", day: "numeric", month: "short" });
+        const dur = (w: WWorkout) => Math.round((Date.parse(w.end) - Date.parse(w.start)) / 60000);
+        return (
+          <>
+            <PeriodoWhoop dias={dias} onChange={setDias}/>
+            <div className="rv-wd-hero">
+              <span className="rv-wd-hero-label">{L("Strain de hoje", "Today's strain")}</span>
+              <span className="rv-wd-hero-val">{hojeStrain ?? "—"}{hojeStrain != null && <small>/ 21</small>}</span>
+              <span className="rv-wd-stat-sub">{L(`Média de ${dias} dias`, `${dias}-day average`)}: {media(serie.map((x) => x.v), 1) ?? "—"} · {L("acumula ao longo do dia", "builds up through the day")}</span>
+            </div>
+            <BarrasDia serie={serie} max={21} label={L("Strain por dia", "Strain per day")} fmt={(x) => `${x}`}/>
+            <div className="rv-sub-section-head">{L("Treinos", "Workouts")} · {treinos.length}</div>
+            {!v.treinos ? (
+              <div className="rv-empty-card" style={{margin: "0 20px"}}>
+                <div className="rv-empty-title">{L("Falta autorizar os treinos", "Workouts need authorising")}</div>
+                <div className="rv-empty-text">{L("A sua ligação à Whoop foi feita antes de a Vivara ler os treinos. Autorize de novo na Whoop para os ver aqui.", "Your Whoop connection was made before Vivara read workouts. Authorise again in Whoop to see them here.")}</div>
+                <button className="rv-cta-ghost" style={{margin: "12px 0 0", width: "100%"}} onClick={() => void reautorizar()}>{L("Autorizar na Whoop", "Authorise in Whoop")}</button>
+              </div>
+            ) : treinos.length === 0 ? (
+              <div className="rv-src-note" style={{margin: "0 20px"}}>{L("Sem treinos registados neste período.", "No workouts in this period.")}</div>
+            ) : (
+              <ul className="rv-wd-treinos">
+                {treinos.map((w) => (
+                  <li key={w.id} className="rv-wd-treino">
+                    <div className="rv-wd-treino-head">
+                      <span className="rv-wd-treino-nome">{nomeDesporto(w.sport, lang)}</span>
+                      <span className="rv-wd-treino-strain">{w.strain ?? "—"}</span>
+                    </div>
+                    <div className="rv-wd-treino-sub">
+                      {fmtData(w.start)} · {fmtMin(dur(w), lang)}
+                      {w.avgHr != null && <> · {L("FC média", "Avg HR")} {w.avgHr}{w.maxHr != null ? ` / ${L("máx.", "max")} ${w.maxHr}` : ""} bpm</>}
+                      {w.kj != null && <> · {Math.round(w.kj / 4.184)} kcal</>}
+                      {w.distM != null && w.distM > 0 && <> · {(w.distM / 1000).toLocaleString(lang === "en" ? "en-GB" : "pt-PT", { maximumFractionDigits: 1 })} km</>}
+                    </div>
+                    <ZonasFc zones={w.zones}/>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <WhoopNotaFonte sinc={v.sincronizadaEm}/>
+          </>
+        );
+      }}
+    </WhoopEstado>
+  );
+}
+
+/** Secção da Whoop no separador Dados: os números de hoje, e a entrada para cada ecrã. */
+function WhoopDadosSecao() {
+  const { go } = useNav();
+  const { L } = useLang();
+  const { status } = useWhoopStatus();
+  if (!status) return null;
+  if (!status.connected) {
+    if (!status.configured) return null;
+    return (
+      <div className="rv-list">
+        <a className="rv-list-row" style={{cursor: "pointer"}} onClick={() => go("devices")}>
+          <div className="rv-list-icon">{Icon.watch}</div>
+          <div className="rv-list-text">
+            <span className="rv-list-name">{status.reautorizar ? L("Volte a ligar a Whoop", "Reconnect Whoop") : L("Ligar um wearable", "Connect a wearable")}</span>
+            <span className="rv-list-sub">{L("Recuperação, sono e treinos da Whoop aparecem aqui", "Whoop recovery, sleep and workouts appear here")}</span>
+          </div>
+          <span className="rv-chev">{Icon.chev}</span>
+        </a>
+      </div>
+    );
+  }
+  const m = status.metrics;
+  const tile = (to: NavRoute, nome: string, val: ReactNode, unid: string, sub: string) => (
+    <button type="button" className="rv-mon-tile" onClick={() => go(to)}>
+      <span className="rv-mon-head"><span className="rv-mon-name">{nome}</span></span>
+      <span className="rv-mon-val">{val ?? "—"}{val != null && <small>{unid}</small>}</span>
+      <span className="rv-mon-chip" data-tone="none">{sub}</span>
+    </button>
+  );
+  return (
+    <>
+      <div className="rv-bio-section-head"><span className="rv-dot"/>Whoop{m?.lastSyncISO ? <span className="rv-wd-sync"> · {L("sincronizado", "synced")} {formatRelative(Date.parse(m.lastSyncISO))}</span> : null}</div>
+      <div className="rv-mon-grid">
+        {tile("w-recuperacao", L("Recuperação", "Recovery"), m?.recovery ?? null, "%", L("HRV, FC, SpO2, temperatura", "HRV, HR, SpO2, temperature"))}
+        {tile("w-sono", L("Sono", "Sleep"), m?.sleepHours ?? null, "h", L("Fases e regularidade", "Stages and consistency"))}
+        {tile("w-treinos", L("Esforço", "Strain"), m?.strain ?? null, "/21", L("Strain e treinos", "Strain and workouts"))}
+        {tile("w-recuperacao", "HRV", m?.hrv ?? null, "ms", L("Variabilidade da FC", "Heart rate variability"))}
+      </div>
+      {m?.body && (m.body.heightCm != null || m.body.weightKg != null) && (
+        <div className="rv-wd-corpo">
+          <span>{L("Altura", "Height")} <b>{m.body.heightCm ?? "—"}{m.body.heightCm != null && " cm"}</b></span>
+          <span>{L("Peso", "Weight")} <b>{m.body.weightKg ?? "—"}{m.body.weightKg != null && " kg"}</b></span>
+          <span>{L("IMC", "BMI")} <b>{m.body.imc ?? "—"}</b></span>
+          <small>{L("Introduzidos na app da Whoop", "Entered in the Whoop app")}</small>
+        </div>
+      )}
+    </>
+  );
+}
+
 function DadosScreen() {
   const { go } = useNav();
   const { t, L } = useLang();
@@ -1689,6 +2039,8 @@ function DadosScreen() {
             </button>
           ))}
         </div>
+
+        {panelId === null && <WhoopDadosSecao />}
 
         {markers.length === 0 ? (
           <div className="rv-empty-card">
@@ -1824,6 +2176,22 @@ const FLUXO_TXT: Record<Fluxo, { pt: string; en: string }> = {
   spotting: { pt: "Spotting", en: "Spotting" }, leve: { pt: "Leve", en: "Light" }, medio: { pt: "Médio", en: "Medium" }, abundante: { pt: "Abundante", en: "Heavy" },
 };
 
+/** Valores da Whoop no dia escolhido do ciclo (só leitura). */
+function CicloWhoopDia({ dia }: { dia: string }) {
+  const { L, lang } = useLang();
+  const st = useWhoopDados(90);
+  if (!st.v?.ligada) return null;
+  const d = doDia(st.v.dados, dia);
+  const partes = [
+    d.hrv != null ? `HRV ${d.hrv} ms` : null,
+    d.rhr != null ? `${L("FC repouso", "Resting HR")} ${d.rhr} bpm` : null,
+    d.skinTemp != null ? `${L("temp. da pele", "skin temp.")} ${d.skinTemp.toLocaleString(lang === "en" ? "en-GB" : "pt-PT")} °C` : null,
+    d.sonoMin != null ? `${L("sono", "sleep")} ${fmtMin(d.sonoMin, lang)}` : null,
+  ].filter(Boolean);
+  if (!partes.length) return null;
+  return <div className="rv-cyc-whoop"><b>Whoop</b> · {partes.join(" · ")}</div>;
+}
+
 function CicloScreen() {
   const { showToast, back } = useNav();
   const { L, lang } = useLang();
@@ -1923,6 +2291,7 @@ function CicloScreen() {
 
       <div className="rv-cyc-editor">
         <div className="rv-cyc-editor-head">{sel === todayKey ? L("Hoje", "Today") : fmtK(sel)}{diaDoCiclo(ps, sel) ? ` · ${L("dia", "day")} ${diaDoCiclo(ps, sel)}` : ""}</div>
+        <CicloWhoopDia dia={sel}/>
         {futuro ? (
           <div className="rv-src-note" style={{margin: 0}}>{L("Só pode registar até hoje.", "You can only log up to today.")}</div>
         ) : (
@@ -2053,6 +2422,12 @@ function LevarConsultaScreen() {
   const ciclo = useCiclo();
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  // Médias da Whoop (30 dias): só entram se a pessoa escolher.
+  const wst = useWhoopDados(30);
+  const hojeW = useHojeLisboa();
+  const [comWhoop, setComWhoop] = useState(false);
+  const wres = wst.v?.ligada ? resumo(wst.v.dados, hojeW, 30) : null;
+  const whoopNaFolha = comWhoop && wres ? wres : null;
 
   const rows = levar.items.map((it) => {
     const m = markers.find((x) => x.name === it.marker);
@@ -2065,15 +2440,15 @@ function LevarConsultaScreen() {
   });
   const comDados = rows.filter((r) => r.resumo);
   // Qualquer mudança invalida o PDF já preparado.
-  const sig = JSON.stringify(rows.map((r) => [r.it.marker, r.it.nota, r.resumo?.seq]));
+  const sig = JSON.stringify([rows.map((r) => [r.it.marker, r.it.nota, r.resumo?.seq]), whoopNaFolha]);
   useEffect(() => { setFile(null); }, [sig, lang]);
 
   const prepare = async (): Promise<File | null> => {
     if (file) return file;
-    if (comDados.length === 0) return null;
+    if (comDados.length === 0 && !whoopNaFolha) return null;
     const { buildLevarPdf, levarPdfName } = await import("@/lib/levar-consulta.pdf");
     const quando = new Date();
-    const bytes = await buildLevarPdf(comDados.map((r) => ({ resumo: r.resumo!, nota: r.it.nota })), { nome: firstName || null, quando, lang });
+    const bytes = await buildLevarPdf(comDados.map((r) => ({ resumo: r.resumo!, nota: r.it.nota })), { nome: firstName || null, quando, lang, whoop: whoopNaFolha });
     const f = new File([bytes as BlobPart], levarPdfName(quando), { type: "application/pdf" });
     setFile(f);
     return f;
@@ -2134,11 +2509,29 @@ function LevarConsultaScreen() {
               </div>
             ))}
           </div>
+          {wres && (
+            <div className="rv-toggle-list" style={{marginTop: 0}}>
+              <button type="button" className="rv-toggle-row" role="switch" aria-checked={comWhoop} onClick={() => setComWhoop(!comWhoop)}>
+                <div className="rv-toggle-meta">
+                  <div className="rv-toggle-label">{L("Incluir as médias da Whoop", "Include Whoop averages")}</div>
+                  <div className="rv-toggle-sub">
+                    {L("Últimos 30 dias", "Last 30 days")}: {[
+                      wres.hrv != null ? `HRV ${wres.hrv} ms` : null,
+                      wres.rhr != null ? `${L("FC repouso", "resting HR")} ${wres.rhr} bpm` : null,
+                      wres.sonoMin != null ? `${L("sono", "sleep")} ${fmtMin(wres.sonoMin, lang)}` : null,
+                      `${wres.treinos} ${L("treinos", "workouts")}`,
+                    ].filter(Boolean).join(" · ")}
+                  </div>
+                </div>
+                <div className="rv-toggle-switch" data-on={comWhoop}><span/></div>
+              </button>
+            </div>
+          )}
           <div style={{padding: "4px 20px 0", display: "flex", gap: 8}}>
-            <button type="button" className="rv-device-btn" data-tone="primary" style={{flex: 1, minHeight: 44}} disabled={busy || comDados.length === 0} onClick={share}>
+            <button type="button" className="rv-device-btn" data-tone="primary" style={{flex: 1, minHeight: 44}} disabled={busy || (comDados.length === 0 && !whoopNaFolha)} onClick={share}>
               {ShareIcon} {L("Partilhar PDF", "Share PDF")}
             </button>
-            <button type="button" className="rv-device-btn" data-tone="ghost" style={{flex: 1, minHeight: 44}} disabled={busy || comDados.length === 0} onClick={download}>
+            <button type="button" className="rv-device-btn" data-tone="ghost" style={{flex: 1, minHeight: 44}} disabled={busy || (comDados.length === 0 && !whoopNaFolha)} onClick={download}>
               {L("Descarregar", "Download")}
             </button>
           </div>
@@ -6113,11 +6506,6 @@ function PerfilScreen() {
   const { tema, setTema } = useTema();
   const { go, logout } = useNav();
   const { t, lang, setLang, L } = useLang();
-  const { status: whoop } = useWhoopStatus();
-  const body = whoop?.connected ? whoop.metrics?.body : null;
-  const liveHeight = body?.heightCm ?? null;
-  const liveWeight = body?.weightKg ?? null;
-  const liveImc = body?.imc ?? null;
   const { mode, status: account } = useAccount();
   const copiaPerfil = useCopiaAnalises();
   const real = mode === "real";
@@ -6153,15 +6541,13 @@ function PerfilScreen() {
           </div>
         </div>
 
-        <div className="rv-stats">
-          <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">{liveHeight ?? (real ? dash : 168)}{(liveHeight != null || !real) && <span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span>}</div></div>
-          <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">{liveWeight ?? (real ? dash : 71.2)}{(liveWeight != null || !real) && <span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span>}</div></div>
-          <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">{liveImc ?? (real ? dash : 25.2)}</div></div>
-          <div className="rv-stat"><div className="rv-stat-label">{t("profile.waist")}</div><div className="rv-stat-value">{real ? dash : <>82<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></>}</div></div>
-        </div>
-        {liveHeight != null && (
-          <div style={{margin: "-6px 20px 14px", fontSize: 10.5, color: "var(--fg-50)"}}>
-            {L("Altura e peso via Whoop · cintura continua estimada","Height and weight via Whoop · waist is still an estimate")}
+        {/* Medidas: só na demonstração. Numa conta real, as que vêm da Whoop estão em Dados. */}
+        {!real && (
+          <div className="rv-stats">
+            <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">168<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></div></div>
+            <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">71.2<span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span></div></div>
+            <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">25.2</div></div>
+            <div className="rv-stat"><div className="rv-stat-label">{t("profile.waist")}</div><div className="rv-stat-value">82<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></div></div>
           </div>
         )}
 
@@ -6655,15 +7041,24 @@ function WhoopMetric({ label, value, unit }: { label: string; value: number | nu
   );
 }
 
+// Texto da autorização da Whoop (aprovado): o que chega e onde fica.
+const WHOOP_DADOS_TXT = {
+  pt: "recuperação, HRV, FC em repouso, SpO2, temperatura da pele, sono e fases, frequência respiratória, strain e treinos",
+  en: "recovery, HRV, resting HR, SpO2, skin temperature, sleep and stages, respiratory rate, strain and workouts",
+};
+
 function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => void) => void }) {
-  const { showToast } = useNav();
+  const { showToast, go } = useNav();
   const { L } = useLang();
   const { devices } = useDevices();
   const getAuthUrl = useServerFn(whoopAuthUrl);
   const doDisconnect = useServerFn(whoopDisconnect);
   const { status, refresh } = useWhoopStatus();
+  const { lang } = useLang();
+  const { mode } = useAccount();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [confirmarDesligar, setConfirmarDesligar] = useState(false);
   const recordConsentFor = useRecordConsent();
 
   // Primeiro pergunta-se se autoriza; depois, com outro wearable ligado, a
@@ -6695,9 +7090,11 @@ function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => voi
   };
 
   const disconnect = async () => {
+    setConfirmarDesligar(false);
     setBusy(true);
     try {
       await doDisconnect();
+      whoopDadosCache = null;
       await recordConsentFor({ kind: "wearable", id: "whoop", name: "Whoop", granted: false });
       showToast(L("Whoop desligado","Whoop disconnected"));
     } finally {
@@ -6708,6 +7105,9 @@ function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => voi
 
   const connected = status?.connected;
   const m = status?.metrics ?? null;
+  const real = mode === "real";
+  // Ligação antiga (antes dos treinos e de guardar na conta): rever a autorização uma vez.
+  const rever = real && connected && status?.treinos === false;
 
   return (
     <div className="rv-whoop-card" data-connected={connected || undefined}>
@@ -6717,8 +7117,11 @@ function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => voi
           <div className="rv-whoop-name">Whoop</div>
           <div className="rv-whoop-sub">
             {connected
-              ? L("Ligado","Connected")
-              : L("Recovery · strain · sono · HRV","Recovery · strain · sleep · HRV")}
+              ? (real ? L("Ligada à sua conta", "Connected to your account") : L("Ligado neste navegador", "Connected in this browser"))
+                + (m?.lastSyncISO ? ` · ${L("sincronizado", "synced")} ${formatRelative(Date.parse(m.lastSyncISO))}` : "")
+              : status?.reautorizar
+                ? L("A Whoop pediu para ligar de novo", "Whoop asked to connect again")
+                : L("Recuperação · sono · treinos", "Recovery · sleep · workouts")}
           </div>
         </div>
         {connected
@@ -6728,32 +7131,33 @@ function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => voi
 
       {connected && (
         <>
-          <div className="rv-whoop-metrics">
-            <WhoopMetric label={L("Recuperação","Recovery")} value={m?.recovery ?? null} unit="%" />
-            <WhoopMetric label="HRV" value={m?.hrv ?? null} unit="ms" />
-            <WhoopMetric label={L("FC repouso","Resting HR")} value={m?.restingHr ?? null} unit="bpm" />
-            <WhoopMetric label={L("Sono","Sleep")} value={m?.sleepHours ?? null} unit="h" />
-          </div>
-          {m?.strain != null && (
-            <div className="rv-strain">
-              <div className="rv-strain-head">
-                <span className="rv-strain-label">{L("Strain de hoje","Today's strain")}</span>
-                <span className="rv-strain-val">{m.strain}<span className="rv-strain-max"> / 21</span></span>
-              </div>
-              <div className="rv-strain-bar"><div className="rv-strain-fill" style={{width: `${Math.min(100, (m.strain / 21) * 100)}%`}}/></div>
-              <div className="rv-strain-note">{L("Acumula ao longo do dia — de manhã começa perto de zero.","Accumulates through the day — starts near zero each morning.")}</div>
+          {rever && (
+            <div className="rv-whoop-note">
+              {L("A Vivara passou a receber também os treinos e a guardar o histórico na sua conta. Reveja a autorização na Whoop.",
+                 "Vivara now also receives workouts and keeps the history in your account. Please review the authorisation in Whoop.")}
+              <button type="button" className="rv-link-btn" style={{marginLeft: 6}} onClick={connect}>{L("Rever", "Review")}</button>
             </div>
           )}
           {status?.error && <div className="rv-whoop-note">{L("Sem dados recentes do Whoop.","No recent Whoop data.")}</div>}
           <div className="rv-whoop-actions">
-            <button className="rv-device-btn" disabled={busy} onClick={refresh}>{L("Sincronizar","Sync")}</button>
-            <button className="rv-device-btn" data-tone="ghost" disabled={busy} onClick={disconnect}>{L("Desligar","Disconnect")}</button>
+            <button className="rv-device-btn" data-tone="primary" onClick={() => go("data")}>{L("Ver em Dados", "View in Data")}</button>
+            <button className="rv-device-btn" disabled={busy} onClick={() => { whoopDadosCache = null; void refresh(); }}>{L("Sincronizar","Sync")}</button>
+            <button className="rv-device-btn" data-tone="ghost" disabled={busy} onClick={() => setConfirmarDesligar(true)}>{L("Desligar","Disconnect")}</button>
           </div>
         </>
       )}
       {asking && (
-        <WearableConsentModal name="Whoop" metrics={L("Recovery · strain · sono · HRV","Recovery · strain · sleep · HRV")} tint="#f5f6f7" initials="W"
+        <WearableConsentModal name="Whoop" metrics={WHOOP_DADOS_TXT[lang]} tint="#f5f6f7" initials="W" naConta={real}
           onCancel={() => setAsking(false)} onConfirm={() => void afterConsent()}/>
+      )}
+      {confirmarDesligar && (
+        <ConfirmDialog title={L("Desligar a Whoop?", "Disconnect Whoop?")} danger confirmLabel={L("Desligar e apagar", "Disconnect and delete")}
+          onCancel={() => setConfirmarDesligar(false)} onConfirm={() => void disconnect()}>
+          {real
+            ? L("A Vivara deixa de receber dados da Whoop e apaga da sua conta o histórico guardado. Os dados continuam na sua conta Whoop.",
+                "Vivara stops receiving Whoop data and deletes the stored history from your account. The data stays in your Whoop account.")
+            : L("A Vivara deixa de receber dados da Whoop neste navegador.", "Vivara stops receiving Whoop data in this browser.")}
+        </ConfirmDialog>
       )}
     </div>
   );
@@ -7684,6 +8088,9 @@ function renderScreen(route: NavRoute): ReactNode {
     case "notificacoes": return <NotificacoesScreen />;
     case "privacidade":  return <PrivacidadeScreen />;
     case "bloqueio":     return <BloqueioScreen />;
+    case "w-recuperacao": return <WRecuperacaoScreen />;
+    case "w-sono":       return <WSonoScreen />;
+    case "w-treinos":    return <WTreinosScreen />;
     case "equipa":       return <EquipaScreen />;
     case "laboratorios": return <LaboratoriosScreen />;
     case "farmacia":     return <FarmaciaScreen />;
@@ -8124,15 +8531,18 @@ function ConfirmDialog({ title, children, confirmLabel, danger, busy, onCancel, 
 }
 
 /** Pergunta antes de ligar um wearable: «Autoriza a Vivara a receber os dados do […]?» */
-function WearableConsentModal({ name, metrics, tint, initials, onCancel, onConfirm }: {
-  name: string; metrics: string; tint: string; initials?: string; onCancel: () => void; onConfirm: () => void;
+function WearableConsentModal({ name, metrics, tint, initials, naConta, onCancel, onConfirm }: {
+  name: string; metrics: string; tint: string; initials?: string; naConta?: boolean; onCancel: () => void; onConfirm: () => void;
 }) {
   const { L, lang } = useLang();
   return (
     <ConfirmDialog title={wearablePrompt(name, lang)} confirmLabel={L("Autorizar", "Authorise")} onCancel={onCancel} onConfirm={onConfirm}>
       <span className="rv-modal-logo" style={{background: tint, color: "#0b0d0f", margin: "6px auto 10px"}} aria-hidden="true">{initials || "•"}</span>
-      {L("Dados que passam a chegar à Vivara:", "Data Vivara will receive:")}<br/>
-      <span style={{color: "var(--fg-70)"}}>{metrics}</span><br/>
+      {naConta
+        ? L("Dados que passam a chegar à Vivara e ficam guardados na sua conta:", "Data Vivara will receive and keep in your account:")
+        : L("Dados que passam a chegar à Vivara:", "Data Vivara will receive:")}<br/>
+      <span style={{color: "var(--fg-70)"}}>{metrics}.</span><br/>
+      {naConta && <>{L("Não são enviados à clínica.", "They aren't sent to the clinic.")}<br/></>}
       <span style={{display: "block", marginTop: 8}}>{L("Pode desligar quando quiser, em Perfil › Dispositivos.", "You can disconnect at any time in Profile › Devices.")}</span>
     </ConfirmDialog>
   );

@@ -4,7 +4,12 @@ import {
   setCookie,
   deleteCookie,
   getRequestUrl,
+  getRequest,
 } from "@tanstack/react-start/server";
+import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { acessoValido, apagarWhoop, guardarLigacao, lerDados, ligacaoDe, sincronizar, type Tokens } from "./whoop.conta.server";
+import { DADOS_VAZIOS, sonosPrincipais, sonoTotal, type WhoopDados } from "./whoop.dados";
 
 // ─── Whoop OAuth + Data (API v2) ─────────────────────
 // Ativa-se quando WHOOP_CLIENT_ID / WHOOP_CLIENT_SECRET estiverem definidos.
@@ -15,11 +20,11 @@ import {
 const AUTH_URL = "https://api.prod.whoop.com/oauth/oauth2/auth";
 const TOKEN_URL = "https://api.prod.whoop.com/oauth/oauth2/token";
 const API_BASE = "https://api.prod.whoop.com/developer/v2";
-// "read:profile" é propositadamente omitido: a app usa uma identidade
-// fictícia ("Maria Antunes") para demonstração, e trazer o nome/perfil real
-// da tua conta Whoop misturaria dados reais dentro dessa persona — decisão
-// de produto, não limitação técnica (o scope já está habilitado na tua app).
-const SCOPES = "read:recovery read:sleep read:cycles read:body_measurement offline";
+// "read:profile" é propositadamente omitido: a Vivara não precisa do nome nem
+// do email da conta Whoop. "read:workout" traz os treinos.
+const SCOPES = "read:recovery read:sleep read:cycles read:workout read:body_measurement offline";
+// O que pediam as ligações feitas antes dos treinos (cookies antigos).
+const SCOPES_ANTIGOS = "read:recovery read:sleep read:cycles read:body_measurement offline";
 
 const C_ACCESS = "whoop_at";
 const C_REFRESH = "whoop_rt";
@@ -51,8 +56,14 @@ interface WhoopMetrics {
 
 export interface WhoopStatus {
   configured: boolean;      // credenciais presentes no servidor
-  connected: boolean;       // utilizador autorizou (cookie válido)
+  connected: boolean;       // utilizador autorizou (na conta, ou cookie na demonstração)
   metrics: WhoopMetrics | null;
+  /** Ligação guardada na conta (e não num cookie deste navegador). */
+  conta?: boolean;
+  /** A autorização inclui os treinos. Ligações antigas precisam de autorizar de novo. */
+  treinos?: boolean;
+  /** A Whoop deixou de aceitar a ligação: é preciso ligar de novo. */
+  reautorizar?: boolean;
   error?: string;
 }
 
@@ -105,7 +116,78 @@ async function exchangeToken(params: Record<string, string>) {
     access_token: string;
     refresh_token?: string;
     expires_in: number;
+    scope?: string;
   };
+}
+
+const paraTokens = (t: { access_token: string; refresh_token?: string; expires_in: number; scope?: string }, scopePorOmissao = SCOPES): Tokens => ({
+  access: t.access_token, refresh: t.refresh_token ?? null, exp: Date.now() + (t.expires_in - 60) * 1000, scope: t.scope || scopePorOmissao,
+});
+const renovar = async (refresh: string) => paraTokens(await exchangeToken({ grant_type: "refresh_token", refresh_token: refresh, scope: SCOPES }));
+
+/** Utente com sessão (conta real), ou null (demonstração / sem sessão). */
+async function utenteDoPedido(): Promise<string | null> {
+  try {
+    const h = getRequest()?.headers.get("authorization") ?? "";
+    if (!h.startsWith("Bearer ")) return null;
+    const { data, error } = await supabaseAdmin.auth.getUser(h.slice(7));
+    return error ? null : data.user?.id ?? null;
+  } catch { return null; }
+}
+
+function apagarCookies() {
+  deleteCookie(C_ACCESS, cookieBase());
+  deleteCookie(C_REFRESH, cookieBase());
+  deleteCookie(C_EXPIRES, cookieBase());
+}
+
+/** Métricas do cartão (hoje + 7 dias) a partir do histórico guardado. */
+function metricasDe(d: WhoopDados, corpo: Record<string, unknown> | null, sincronizadaEm: string | null): WhoopMetrics {
+  const rec = [...d.recovery].sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+  const sonos = sonosPrincipais(d);
+  const ciclo = [...d.cycle].sort((a, b) => Date.parse(b.start) - Date.parse(a.start))[0];
+  const ult7 = <T,>(xs: T[], pick: (x: T) => number | null) => xs.slice(0, 7).reverse().map(pick).filter((v): v is number => typeof v === "number");
+  const tot = sonos[0] ? sonoTotal(sonos[0]) : null;
+  const heightM = typeof corpo?.height_meter === "number" ? corpo.height_meter : null;
+  const weightKg = typeof corpo?.weight_kilogram === "number" ? corpo.weight_kilogram : null;
+  return {
+    recovery: rec[0]?.recovery ?? null, hrv: rec[0]?.hrv ?? null, restingHr: rec[0]?.rhr ?? null,
+    sleepHours: tot != null ? Math.round((tot / 60) * 10) / 10 : null,
+    strain: ciclo?.strain ?? null,
+    lastSyncISO: sincronizadaEm ?? new Date().toISOString(),
+    history: { hrv: ult7(rec, (x) => x.hrv), restingHr: ult7(rec, (x) => x.rhr), deepSleepMin: ult7(sonos, (x) => x.deep) },
+    body: {
+      heightCm: heightM != null ? Math.round(heightM * 100) : null,
+      weightKg: weightKg != null ? Math.round(weightKg * 10) / 10 : null,
+      imc: heightM && weightKg ? Math.round((weightKg / (heightM * heightM)) * 10) / 10 : null,
+    },
+  };
+}
+
+/** Estado na conta: passa o cookie antigo para a conta, renova, sincroniza e lê. */
+async function estadoNaConta(uid: string): Promise<WhoopStatus> {
+  let l = await ligacaoDe(uid);
+  if (!l) {
+    const access = getCookie(C_ACCESS), refresh = getCookie(C_REFRESH);
+    if (!access && !refresh) return { configured: true, connected: false, metrics: null, conta: true };
+    await guardarLigacao(uid, { access: access ?? "", refresh: refresh ?? null, exp: Number(getCookie(C_EXPIRES) || 0), scope: SCOPES_ANTIGOS });
+    apagarCookies();
+    l = await ligacaoDe(uid);
+    if (!l) return { configured: true, connected: false, metrics: null, conta: true };
+  }
+  const token = await acessoValido(uid, l, renovar);
+  const treinos = /\bread:workout\b/.test(l.scopes);
+  if (!token) return { configured: true, connected: false, metrics: null, conta: true, treinos, reautorizar: true };
+  let erro: string | undefined;
+  try { await sincronizar(uid, l, token); }
+  catch (e) {
+    erro = e instanceof Error ? e.message : "sync_failed";
+    console.warn("[whoop] sincronizar", erro);
+    if ((e as { status?: number }).status === 401) return { configured: true, connected: false, metrics: null, conta: true, treinos, reautorizar: true };
+  }
+  const l2 = (await ligacaoDe(uid)) ?? l;
+  const dados = await lerDados(uid, 10);
+  return { configured: true, connected: true, metrics: metricasDe(dados, l2.corpo, l2.sincronizada_em), conta: true, treinos, error: erro };
 }
 
 function persistTokens(t: { access_token: string; refresh_token?: string; expires_in: number }) {
@@ -254,6 +336,7 @@ const validateExchange = (input: unknown) => {
 };
 
 export const whoopExchange = createServerFn({ method: "POST" })
+  .middleware([attachSupabaseAuth])
   .inputValidator(validateExchange)
   .handler(async ({ data }) => {
     if (!isConfigured()) return { ok: false, error: "not_configured" };
@@ -269,15 +352,23 @@ export const whoopExchange = createServerFn({ method: "POST" })
         redirect_uri: redirectUri(),
         scope: SCOPES,
       });
-      persistTokens(t);
+      const uid = await utenteDoPedido();
+      if (uid) { await guardarLigacao(uid, paraTokens(t)); apagarCookies(); }
+      else persistTokens(t);
       return { ok: true };
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "exchange_failed" };
     }
   });
 
-export const whoopStatus = createServerFn({ method: "GET" }).handler(async (): Promise<WhoopStatus> => {
+export const whoopStatus = createServerFn({ method: "GET" }).middleware([attachSupabaseAuth]).handler(async (): Promise<WhoopStatus> => {
   if (!isConfigured()) return { configured: false, connected: false, metrics: null };
+  const uid = await utenteDoPedido();
+  if (uid) {
+    try { return await estadoNaConta(uid); }
+    catch (e) { return { configured: true, connected: false, metrics: null, conta: true, error: e instanceof Error ? e.message : "conta_failed" }; }
+  }
+  // Demonstração (sem conta): ligação neste navegador, como antes.
   const token = await validAccessToken();
   if (!token) return { configured: true, connected: false, metrics: null };
   try {
@@ -288,9 +379,24 @@ export const whoopStatus = createServerFn({ method: "GET" }).handler(async (): P
   }
 });
 
-export const whoopDisconnect = createServerFn({ method: "POST" }).handler(async () => {
-  deleteCookie(C_ACCESS, cookieBase());
-  deleteCookie(C_REFRESH, cookieBase());
-  deleteCookie(C_EXPIRES, cookieBase());
+export const whoopDisconnect = createServerFn({ method: "POST" }).middleware([attachSupabaseAuth]).handler(async () => {
+  const uid = await utenteDoPedido();
+  if (uid) await apagarWhoop(uid);
+  apagarCookies();
   return { ok: true };
 });
+
+/** Histórico guardado na conta, para os ecrãs de Dados (até 12 meses). */
+export const whoopDados = createServerFn({ method: "GET" })
+  .middleware([attachSupabaseAuth])
+  .inputValidator((raw: unknown) => {
+    const d = Number((raw as { dias?: unknown })?.dias);
+    return { dias: Number.isFinite(d) ? Math.min(Math.max(Math.round(d), 1), 366) : 30 };
+  })
+  .handler(async ({ data }): Promise<{ dados: WhoopDados; ligada: boolean; treinos: boolean; sincronizadaEm: string | null }> => {
+    const uid = await utenteDoPedido();
+    if (!uid) return { dados: DADOS_VAZIOS, ligada: false, treinos: false, sincronizadaEm: null };
+    const l = await ligacaoDe(uid);
+    if (!l) return { dados: DADOS_VAZIOS, ligada: false, treinos: false, sincronizadaEm: null };
+    return { dados: await lerDados(uid, data.dias), ligada: true, treinos: /\bread:workout\b/.test(l.scopes), sincronizadaEm: l.sincronizada_em };
+  });

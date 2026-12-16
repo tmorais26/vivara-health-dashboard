@@ -11,6 +11,7 @@ import { clientIp, userAgent, sha256 } from "./request-info.server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { removeAnaliseFiles } from "./account-purge.server";
+import { apagarWhoop, lerDados } from "./whoop.conta.server";
 import { pararCobranca } from "./subscricao.server";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -258,6 +259,8 @@ export const deleteAccountNow = createServerFn({ method: "POST" })
     // Originais da cópia das análises: o armazenamento não apaga em cascata.
     // As linhas (app_analises, app_definicoes) apagam-se com o utilizador.
     await removeAnaliseFiles(uid);
+    // Whoop: revoga o acesso na Whoop (o histórico também se apagaria em cascata).
+    await apagarWhoop(uid).catch((e) => console.error("[deleteAccountNow] whoop", e instanceof Error ? e.message : e));
     // Antes de apagar o utilizador: a Easypay deixa de cobrar.
     await pararCobranca(uid, "conta_apagada");
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(uid);
@@ -277,5 +280,6 @@ export const exportServerData = createServerFn({ method: "GET" })
       supabaseAdmin.from("consent_events").select("consent_type, action, doc_version, checkbox_id, lang, ip, created_at").eq("user_id", uid).order("created_at"),
       supabaseAdmin.from("account_closures").select("reason, requested_at, export_until").eq("user_id", uid),
     ]);
-    return { profile, consents: (consents ?? []).map((c) => ({ ...c, ip: c.ip == null ? null : String(c.ip) })), closures: closures ?? [] };
+    const whoop = await lerDados(uid, 400).catch(() => null);
+    return { profile, consents: (consents ?? []).map((c) => ({ ...c, ip: c.ip == null ? null : String(c.ip) })), closures: closures ?? [], whoop };
   });
