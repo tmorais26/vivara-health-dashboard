@@ -4,7 +4,7 @@
 // Todos os valores aqui são inventados, na estrutura dos documentos reais.
 import { build } from "esbuild";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -616,6 +616,11 @@ test("séries por dia, médias e resumo de 30 dias", () => {
 test("nomes de desporto e durações", () => {
   assert.equal(wd.nomeDesporto("running"), "Corrida"); assert.equal(wd.nomeDesporto("ice-hockey"), "Ice hockey"); assert.equal(wd.nomeDesporto("running", "en"), "Running");
   assert.equal(wd.fmtMin(445), "7 h 25 min"); assert.equal(wd.fmtMin(65, "en"), "1h 5m"); assert.equal(wd.fmtMin(null), "—");
+});
+
+test("partilha da Whoop: o texto aprovado está tal e qual", () => {
+  const src = readFileSync("src/lib/whoop-partilha.ts", "utf8");
+  assert.ok(src.includes("Autoriza ${quem} a ver os dados da sua Whoop (recuperação, HRV, FC em repouso, SpO2, temperatura, sono, strain e treinos)? Pode deixar de partilhar a qualquer momento."));
 });
 
 console.log("Bloqueio da app");

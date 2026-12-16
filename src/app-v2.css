@@ -2473,3 +2473,6 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-wd-sync { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--fg-50); }
 .rv-cyc-whoop { font-size: 12.5px; color: var(--fg-70); margin: -2px 0 10px; line-height: 1.45; }
 .rv-cyc-whoop b { color: var(--fg); }
+.rv-wd-partilha { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rv-wd-partilha-head { font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 6px; }
+.rv-wd-partilha .rv-toggle-row { padding-left: 0; padding-right: 0; }

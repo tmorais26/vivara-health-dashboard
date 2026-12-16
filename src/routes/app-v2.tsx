@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useContext, createContext, useRef, useCallback, useEffect, useId, useMemo, Fragment, type ReactNode } from "react";
@@ -37,6 +38,7 @@ import { gerarOrientacaoNutricional, getOrientacoesNutricionais, pedirValidacaoN
 import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type MarkerReading, type NutritionProfile } from "@/lib/nutrition.rules";
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
 import { clearDeviceHealthData } from "@/lib/device-data";
+import { listarPartilhas, definirPartilha, juntarNomes, textoPartilha, type PartilhaWhoop } from "@/lib/whoop-partilha";
 import { PIN_LEN, MAX_FALHAS, pinFraco, deveBloquear, novaConfig, confere, type LockCfg } from "@/lib/bloqueio";
 import { loadLock, saveLock, clearLock, ofertaRespondida, marcarOferta } from "@/lib/bloqueio.store";
 import { bioDisponivel, registarBio, verificarBio, bioOcupado } from "@/lib/bloqueio.webauthn";
@@ -7057,6 +7059,63 @@ const WHOOP_DADOS_TXT = {
   en: "recovery, HRV, resting HR, SpO2, skin temperature, sleep and stages, respiratory rate, strain and workouts",
 };
 
+/** Partilhar a Whoop com a equipa clínica de cada ficha. Desligado de início. */
+function WhoopPartilhaClinica() {
+  const { showToast } = useNav();
+  const { L, lang } = useLang();
+  const [lista, setLista] = useState<PartilhaWhoop[] | null>(null);
+  const [erro, setErro] = useState(false);
+  const [pedir, setPedir] = useState<PartilhaWhoop | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const carregar = useCallback(() => {
+    listarPartilhas().then((l) => { setLista(l); setErro(false); }).catch(() => setErro(true));
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+  if (erro) return <div className="rv-whoop-note">{L("Não foi possível ver as partilhas com a equipa clínica.", "Couldn't load sharing with your care team.")}</div>;
+  if (!lista || lista.length === 0) return null;
+
+  const mudar = async (p: PartilhaWhoop, ligar: boolean, texto?: string) => {
+    setBusy(p.utente_id);
+    const r = await definirPartilha(p.utente_id, ligar, texto);
+    setBusy(null);
+    if (r === "ok") {
+      showToast(ligar ? L("A partilhar com a equipa clínica", "Sharing with your care team") : L("Deixou de partilhar", "Stopped sharing"));
+      setLista((l) => l?.map((x) => x.utente_id === p.utente_id ? { ...x, partilhada: ligar } : x) ?? l);
+    } else {
+      showToast(r === "nao_ligada" ? L("Esta ficha já não está ligada à sua conta", "This record is no longer linked to your account") : L("Não foi possível guardar. Tente de novo.", "Couldn't save. Please try again."));
+      carregar();
+    }
+  };
+
+  return (
+    <div className="rv-wd-partilha">
+      <div className="rv-wd-partilha-head">{L("Partilhar com a equipa clínica", "Share with your care team")}</div>
+      <div className="rv-toggle-list" style={{margin: 0}}>
+        {lista.map((p) => (
+          <button key={p.utente_id} type="button" className="rv-toggle-row" role="switch" aria-checked={p.partilhada} disabled={busy === p.utente_id}
+            onClick={() => (p.partilhada ? void mudar(p, false) : setPedir(p))}>
+            <div className="rv-toggle-meta">
+              <div className="rv-toggle-label">{p.espaco_nome}</div>
+              <div className="rv-toggle-sub">{p.profissionais ? juntarNomes(p.profissionais, lang) : L("Sem profissional atribuído", "No professional assigned")}</div>
+            </div>
+            <div className="rv-toggle-switch" data-on={p.partilhada}><span/></div>
+          </button>
+        ))}
+      </div>
+      <div className="rv-whoop-note" style={{marginTop: 8}}>{L("Só os profissionais clínicos que seguem a ficha veem os dados. Pode deixar de partilhar a qualquer momento.", "Only the clinicians who follow your record see the data. You can stop sharing at any time.")}</div>
+      {pedir && (() => {
+        const texto = textoPartilha(pedir, lang);
+        return (
+          <ConfirmDialog title={L("Partilhar a Whoop?", "Share Whoop?")} confirmLabel={L("Autorizar", "Authorise")} busy={busy === pedir.utente_id}
+            onCancel={() => setPedir(null)} onConfirm={() => { const p = pedir; setPedir(null); void mudar(p, true, texto); }}>
+            {texto}
+          </ConfirmDialog>
+        );
+      })()}
+    </div>
+  );
+}
+
 function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => void) => void }) {
   const { showToast, go } = useNav();
   const { L } = useLang();
@@ -7149,6 +7208,7 @@ function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => voi
             </div>
           )}
           {status?.error && <div className="rv-whoop-note">{L("Sem dados recentes do Whoop.","No recent Whoop data.")}</div>}
+          {real && <WhoopPartilhaClinica/>}
           <div className="rv-whoop-actions">
             <button className="rv-device-btn" data-tone="primary" onClick={() => go("data")}>{L("Ver em Dados", "View in Data")}</button>
             <button className="rv-device-btn" disabled={busy} onClick={() => { whoopDadosCache = null; void refresh(); }}>{L("Sincronizar","Sync")}</button>
@@ -7478,7 +7538,7 @@ function DispositivosScreen() {
       </div>
 
       {replacing && (
-        <div className="rv-overlay" role="dialog" aria-modal="true">
+        <Overlay role="dialog" aria-modal="true">
           <div className="rv-modal">
             <div className="rv-modal-title">
               {L("Substituir","Replace")} {wearableName(replacing.from)}?
@@ -7492,7 +7552,7 @@ function DispositivosScreen() {
               <button className="rv-device-btn" data-tone="primary" onClick={confirmReplace}>{L("Substituir","Replace")}</button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
 
       {asking && (() => {
@@ -7502,13 +7562,13 @@ function DispositivosScreen() {
       })()}
 
       {authorizing && authorizingDef && (
-        <div className="rv-overlay" role="dialog" aria-modal="true" aria-live="polite">
+        <Overlay role="dialog" aria-modal="true" aria-live="polite">
           <div className="rv-modal">
             <div className="rv-modal-spinner"/>
             <div className="rv-modal-title">{L("A abrir","Opening")} {authorizingDef.vendor}…</div>
             <div className="rv-modal-text">{L("A ligar com a sua conta","Connecting with your")} {authorizingDef.vendor}{L(".", " account.")}</div>
           </div>
-        </div>
+        </Overlay>
       )}
 
       <TabBar active="profile" />
@@ -8533,7 +8593,7 @@ function ConfirmDialog({ title, children, confirmLabel, danger, busy, onCancel, 
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
   return (
-    <div className="rv-overlay" role="dialog" aria-modal="true" aria-labelledby="rv-confirm-title">
+    <Overlay role="dialog" aria-modal="true" aria-labelledby="rv-confirm-title">
       <div className="rv-modal">
         <div className="rv-modal-title" id="rv-confirm-title">{title}</div>
         <div className="rv-modal-text">{children}</div>
@@ -8542,7 +8602,7 @@ function ConfirmDialog({ title, children, confirmLabel, danger, busy, onCancel, 
           <button className="rv-device-btn" data-tone={danger ? "danger" : "primary"} type="button" disabled={busy} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }
 
@@ -9029,6 +9089,14 @@ function SubscricaoScreen() {
 }
 
 /** Aviso simples com um só botão (resultado do código depois do registo). */
+/** Diálogos por cima de toda a app (e não dentro do cartão onde foram abertos). */
+function Overlay({ children, ...rest }: { children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
+  const [alvo, setAlvo] = useState<Element | null>(null);
+  useEffect(() => { setAlvo(document.querySelector(".rv-phone-shell") ?? document.body); }, []);
+  const el = <div className="rv-overlay" {...rest}>{children}</div>;
+  return alvo ? createPortal(el, alvo) : null;
+}
+
 function NoticeDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const { L } = useLang();
   const okRef = useRef<HTMLButtonElement>(null);
@@ -9039,7 +9107,7 @@ function NoticeDialog({ title, children, onClose }: { title: string; children: R
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="rv-overlay" role="dialog" aria-modal="true" aria-labelledby="rv-notice-title">
+    <Overlay role="dialog" aria-modal="true" aria-labelledby="rv-notice-title">
       <div className="rv-modal">
         <div className="rv-modal-title" id="rv-notice-title">{title}</div>
         <div className="rv-modal-text">{children}</div>
@@ -9047,7 +9115,7 @@ function NoticeDialog({ title, children, onClose }: { title: string; children: R
           <button ref={okRef} className="rv-device-btn" data-tone="primary" type="button" onClick={onClose}>{L("Entendido", "OK")}</button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }
 
@@ -9742,7 +9810,7 @@ function BloqueioOferta({ onAtivar, onNao }: { onAtivar: () => void; onNao: () =
   const [bio, setBio] = useState(false);
   useEffect(() => { void bioDisponivel().then(setBio); }, []);
   return (
-    <div className="rv-overlay" role="dialog" aria-modal="true" aria-labelledby="rv-oferta-title">
+    <Overlay role="dialog" aria-modal="true" aria-labelledby="rv-oferta-title">
       <div className="rv-modal">
         <div className="rv-lock-logo rv-lock-logo-sm" aria-hidden="true">{FaceIdIcon}</div>
         <div className="rv-modal-title" id="rv-oferta-title">{L("Proteger a app neste telemóvel?", "Protect the app on this phone?")}</div>
@@ -9758,7 +9826,7 @@ function BloqueioOferta({ onAtivar, onNao }: { onAtivar: () => void; onNao: () =
           <button className="rv-device-btn" data-tone="primary" type="button" onClick={onAtivar}>{L("Ativar", "Turn on")}</button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }
 
