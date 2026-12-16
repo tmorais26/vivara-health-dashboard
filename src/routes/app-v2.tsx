@@ -7208,7 +7208,6 @@ function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => voi
             </div>
           )}
           {status?.error && <div className="rv-whoop-note">{L("Sem dados recentes do Whoop.","No recent Whoop data.")}</div>}
-          {real && <WhoopPartilhaClinica/>}
           <div className="rv-whoop-actions">
             <button className="rv-device-btn" data-tone="primary" onClick={() => go("data")}>{L("Ver em Dados", "View in Data")}</button>
             <button className="rv-device-btn" disabled={busy} onClick={() => { whoopDadosCache = null; void refresh(); }}>{L("Sincronizar","Sync")}</button>
@@ -7222,6 +7221,8 @@ function WhoopCard({ onRequestReplace }: { onRequestReplace: (proceed: () => voi
           <button className="rv-device-btn" data-tone="ghost" disabled={busy} onClick={() => setConfirmarDesligar(true)}>{L("Desligar","Disconnect")}</button>
         </div>
       )}
+      {/* Sempre visível numa conta real: a partilha mantém-se mesmo com a Whoop desligada. */}
+      {real && <WhoopPartilhaClinica/>}
       {asking && (
         <WearableConsentModal name="Whoop" metrics={WHOOP_DADOS_TXT[lang]} tint="#f5f6f7" initials="W" naConta={real}
           onCancel={() => setAsking(false)} onConfirm={() => void afterConsent()}/>
