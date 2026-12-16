@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { ChatUtente } from "@/components/ficha/ChatUtente";
+import { WhoopFicha } from "@/components/ficha/Whoop";
 import { PedirExportacao } from "@/components/ficha/PedirExportacao";
 import { ConvidarApp } from "@/components/ficha/ConvidarApp";
 import { Documentos } from "@/components/ficha/Documentos";
@@ -49,6 +50,7 @@ type Tab =
   | "consultas"
   | "analises"
   | "medicacao"
+  | "whoop"
   | "documentos"
   | "conta";
 type Partilhas = Record<string, string[]>;
@@ -62,6 +64,7 @@ const SEPARADORES: Tab[] = [
   "consultas",
   "analises",
   "medicacao",
+  "whoop",
   "documentos",
 ];
 
@@ -234,6 +237,7 @@ export function FichaUtente({
     { id: "consultas", label: tf.tabConsultas, mostrar: true },
     { id: "analises", label: t.analises.tab, mostrar: sigo },
     { id: "medicacao", label: t.medicacao.tab, mostrar: sigo },
+    { id: "whoop", label: t.whoop.tab, mostrar: sigo && naApp },
     {
       id: "documentos",
       label: t.documentos.tab,
@@ -509,6 +513,7 @@ export function FichaUtente({
           )}
           {tab === "analises" && sigo && <Analises utente={utente} nomeDe={nomeDe} />}
           {tab === "medicacao" && sigo && <Medicacao utente={utente} nomeDe={nomeDe} />}
+          {tab === "whoop" && sigo && <WhoopFicha utenteId={utente.id} />}
           {tab === "documentos" && (
             <Documentos
               utente={utente}
