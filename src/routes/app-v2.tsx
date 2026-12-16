@@ -7473,7 +7473,7 @@ function DispositivosScreen() {
         <div className="rv-consent">
           <div className="rv-consent-title">{L("Os seus dados são seus","Your data is yours")}</div>
           <p className="rv-consent-text">
-            {L("Os dados do dispositivo são lidos para os mostrar aqui, só a si. Não são enviados à clínica. Pode desligar a qualquer momento. ","Device data is read to show it here, only to you. It isn't sent to the clinic. You can disconnect at any time. ")}<a onClick={() => shareNative({ title: L("Privacidade Vivara","Vivara Privacy"), text: L("Como tratamos dados de dispositivos","How we handle device data"), toast: showToast })} style={{cursor:"pointer", color:"var(--accent)"}}>{L("Saber mais","Learn more")}</a>
+            {L("Os dados do dispositivo são lidos para os mostrar aqui, só a si. Só vão para a clínica se ligar a partilha. Pode desligar a qualquer momento. ","Device data is read to show it here, only to you. It only goes to the clinic if you turn on sharing. You can disconnect at any time. ")}<a onClick={() => shareNative({ title: L("Privacidade Vivara","Vivara Privacy"), text: L("Como tratamos dados de dispositivos","How we handle device data"), toast: showToast })} style={{cursor:"pointer", color:"var(--accent)"}}>{L("Saber mais","Learn more")}</a>
           </p>
         </div>
 
@@ -8619,7 +8619,7 @@ function WearableConsentModal({ name, metrics, tint, initials, naConta, onCancel
         ? L("Dados que passam a chegar à Vivara e ficam guardados na sua conta:", "Data Vivara will receive and keep in your account:")
         : L("Dados que passam a chegar à Vivara:", "Data Vivara will receive:")}<br/>
       <span style={{color: "var(--fg-70)"}}>{metrics}.</span><br/>
-      {naConta && <>{L("Não são enviados à clínica.", "They aren't sent to the clinic.")}<br/></>}
+      {naConta && <>{L("Só vão para a clínica se ligar a partilha.", "They only go to the clinic if you turn on sharing.")}<br/></>}
       <span style={{display: "block", marginTop: 8}}>{L("Pode desligar quando quiser, em Perfil › Dispositivos.", "You can disconnect at any time in Profile › Devices.")}</span>
     </ConfirmDialog>
   );
