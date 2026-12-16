@@ -1947,7 +1947,7 @@ function WhoopDadosSecao() {
   const { L } = useLang();
   const { status } = useWhoopStatus();
   if (!status) return null;
-  if (!status.connected) {
+  if (!status.connected && !status.metrics) {
     if (!status.configured) return null;
     return (
       <div className="rv-list">
@@ -1973,6 +1973,12 @@ function WhoopDadosSecao() {
   return (
     <>
       <div className="rv-bio-section-head"><span className="rv-dot"/>Whoop{m?.lastSyncISO ? <span className="rv-wd-sync"> · {L("sincronizado", "synced")} {formatRelative(Date.parse(m.lastSyncISO))}</span> : null}</div>
+      {status.reautorizar && (
+        <div className="rv-src-note" style={{margin: "0 20px 10px"}} role="status">
+          {L("A Whoop pediu para ligar de novo. Mostramos o que já estava guardado.", "Whoop asked to connect again. Showing what was already stored.")}
+          <button type="button" className="rv-link-btn" style={{marginLeft: 6}} onClick={() => go("devices")}>{L("Ligar", "Connect")}</button>
+        </div>
+      )}
       <div className="rv-mon-grid">
         {tile("w-recuperacao", L("Recuperação", "Recovery"), m?.recovery ?? null, "%", L("HRV, FC, SpO2, temperatura", "HRV, HR, SpO2, temperature"))}
         {tile("w-sono", L("Sono", "Sleep"), m?.sleepHours ?? null, "h", L("Fases e regularidade", "Stages and consistency"))}

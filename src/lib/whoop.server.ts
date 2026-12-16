@@ -177,13 +177,18 @@ async function estadoNaConta(uid: string): Promise<WhoopStatus> {
   }
   const token = await acessoValido(uid, l, renovar);
   const treinos = /\bread:workout\b/.test(l.scopes);
-  if (!token) return { configured: true, connected: false, metrics: null, conta: true, treinos, reautorizar: true };
+  // Sem acesso: mostra o que já está guardado e pede para ligar de novo.
+  const soGuardado = async (): Promise<WhoopStatus> => ({
+    configured: true, connected: false, conta: true, treinos, reautorizar: true,
+    metrics: metricasDe(await lerDados(uid, 10), l!.corpo, l!.sincronizada_em),
+  });
+  if (!token) return soGuardado();
   let erro: string | undefined;
   try { await sincronizar(uid, l, token); }
   catch (e) {
     erro = e instanceof Error ? e.message : "sync_failed";
     console.warn("[whoop] sincronizar", erro);
-    if ((e as { status?: number }).status === 401) return { configured: true, connected: false, metrics: null, conta: true, treinos, reautorizar: true };
+    if ((e as { status?: number }).status === 401) return soGuardado();
   }
   const l2 = (await ligacaoDe(uid)) ?? l;
   const dados = await lerDados(uid, 10);
