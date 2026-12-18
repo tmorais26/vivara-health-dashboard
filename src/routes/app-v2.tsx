@@ -1138,6 +1138,27 @@ function HomeScreenV2() {
         <HomePagamentosAviso />
         <HomeNextConsulta />
 
+        {/* O que se observou hoje pertence ao dia (só na demonstração, por agora). */}
+        {!isReal && <section className="rv-section">
+          <div className="rv-section-head">
+            <h3>{t("home.signalTitle")}</h3>
+            <a style={{cursor: "pointer"}} onClick={() => go("diary")}>{t("home.history")}</a>
+          </div>
+          <div className="rv-insight">
+            <div className="rv-insight-head">
+              <span className="rv-insight-head-dot"/>{t("home.observation")}
+            </div>
+            <div className="rv-insight-text">
+              {t("home.insightPre")}<strong>{t("home.insightStrong1")}</strong>{t("home.insightMid")}<strong>{t("home.insightStrong2")}</strong>{t("home.insightPost")}
+            </div>
+            <div className="rv-insight-foot">
+              {hrvSrc
+                ? `${L("Fonte","Source")}: ${hrvSrc} · ${L("sincronizado há 4 min","synced 4 min ago")}`
+                : L("Sem dispositivo ligado","No device connected")}
+            </div>
+          </div>
+        </section>}
+
         <section className="rv-section">
           <div className="rv-diary-prompt" onClick={() => go("diary")}>
             <div className="rv-diary-prompt-text">
@@ -1158,25 +1179,7 @@ function HomeScreenV2() {
         <WhoopHomeCard status={whoop} />
 
 
-        {!isReal && <section className="rv-section">
-          <div className="rv-section-head">
-            <h3>{t("home.signalTitle")}</h3>
-            <a style={{cursor: "pointer"}} onClick={() => go("diary")}>{t("home.history")}</a>
-          </div>
-          <div className="rv-insight">
-            <div className="rv-insight-head">
-              <span className="rv-insight-head-dot"/>{t("home.observation")}
-            </div>
-            <div className="rv-insight-text">
-              {t("home.insightPre")}<strong>{t("home.insightStrong1")}</strong>{t("home.insightMid")}<strong>{t("home.insightStrong2")}</strong>{t("home.insightPost")}
-            </div>
-            <div className="rv-insight-foot">
-              {hrvSrc
-                ? `${L("Fonte","Source")}: ${hrvSrc} · ${L("sincronizado há 4 min","synced 4 min ago")}`
-                : L("Sem dispositivo ligado","No device connected")}
-            </div>
-          </div>
-        </section>}
+
 
         {isReal ? <RealSignals deepSleep={deepSleepLive} deepSleepHist={deepSleepHist} hrv={hrvLive} hrvHist={hrvHist}
             restHr={restHrLive} restHrHist={restHrHist} sleepSrc={sleepSrc} hrvSrc={hrvSrc} restHrSrc={restHrSrc} /> :
