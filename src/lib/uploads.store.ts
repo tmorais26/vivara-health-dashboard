@@ -26,6 +26,8 @@ export interface StoredValue {
   unitAssumed?: boolean;
   /** Página do documento onde o valor foi lido. */
   page?: number;
+  /** Resultados anteriores impressos no próprio documento, se a pessoa os quis guardar. */
+  anteriores?: Array<{ iso: string; value: string }>;
 }
 
 // Como o conteúdo foi lido. Muda o que o ecrã de documento mostra (texto do
@@ -134,8 +136,8 @@ export function makeUpload(
     collectedISO: doc.collectedISO ?? now.toISOString().slice(0, 10),
     lab: doc.lab,
     lines: doc.lines.slice(0, MAX_LINES),
-    values: values.map(({ marker, label, raw, value, unit, ref, origValue, origUnit, origRef, unitAssumed, page }) =>
-      ({ marker, label, raw, value, unit, ref, origValue, origUnit, origRef, unitAssumed, page })),
+    values: values.map(({ marker, label, raw, value, unit, ref, origValue, origUnit, origRef, unitAssumed, page, anteriores }) =>
+      ({ marker, label, raw, value, unit, ref, origValue, origUnit, origRef, unitAssumed, page, ...(anteriores?.length ? { anteriores } : {}) })),
     hasFile: false,
   };
 }

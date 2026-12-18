@@ -2476,3 +2476,9 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-wd-partilha { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 .rv-wd-partilha-head { font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 6px; }
 .rv-wd-partilha .rv-toggle-row { padding-left: 0; padding-right: 0; }
+
+/* Botões com ícone e texto lado a lado (p. ex. «Partilhar PDF»). */
+.rv-device-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.rv-device-btn > svg{flex:none;display:block;}
+.rv-dados-abas { display: flex; margin: 2px 20px 14px; }
+.rv-dados-abas button { flex: 1; }

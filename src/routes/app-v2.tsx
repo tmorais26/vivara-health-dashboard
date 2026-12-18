@@ -93,11 +93,12 @@ type RouteId =
 type NavRoute =
   | RouteId
   | { route: "marker"; marker: BioMarker }
-  | { route: "documento"; docId: string }
+  | { route: "documento"; docId: string; depoisDeCarregar?: boolean }
   | { route: "registos"; view: "calendario" };
 
 interface NavCtxValue {
-  go: (r: NavRoute) => void;
+  /** `substituir`: o ecrã atual sai do caminho de volta (p. ex. um carregamento já terminado). */
+  go: (r: NavRoute, opts?: { substituir?: boolean }) => void;
   /** Volta ao ecrã de onde se veio (ou a `fallback`, se não houver). */
   back: (fallback?: NavRoute) => void;
   current: NavRoute;
@@ -136,6 +137,8 @@ interface MarkerPoint {
   /** De onde veio: página do documento e como foi lido. */
   page?: number;
   kind?: UploadKind;
+  /** Valor da coluna «Resultados Anteriores» de um documento mais recente (data desse documento). */
+  anteriorDe?: string;
 }
 
 // ─── Contexts ────────────────────────────────────────
@@ -1435,13 +1438,31 @@ function mergeUploads(base: BioMarker[], uploads: StoredUpload[], onlyUploaded =
       if (keepNew) list[list.indexOf(same)] = winner;
     }
   }
+  // «Resultados Anteriores» impressos nos documentos: entram só em dias sem
+  // valor de outro documento (o documento dessa colheita tem sempre prioridade).
+  for (const u of uploads) {
+    for (const v of u.values) {
+      if (!v.marker || !v.anteriores?.length) continue;
+      for (const a of v.anteriores) {
+        const num = Number(a.value);
+        if (!Number.isFinite(num) || a.iso >= u.collectedISO.slice(0, 10)) continue;
+        if (!series.has(v.marker)) series.set(v.marker, []);
+        const list = series.get(v.marker)!;
+        if (list.some((p) => p.iso.slice(0, 10) === a.iso)) continue;
+        list.push({ iso: a.iso, value: num, unit: v.unit, ref: "", lab: u.lab, kind: u.kind, anteriorDe: u.collectedISO.slice(0, 10), docSize: 0 });
+      }
+    }
+  }
+  for (const list of series.values()) list.sort((a, b) => a.iso.localeCompare(b.iso));
   if (series.size === 0) return onlyUploaded ? [] : base;
 
   const shape = (name: string, pts: (MarkerPoint & { ref: string })[], prev?: BioMarker): BioMarker => {
     const last = pts[pts.length - 1];
-    const range = prev && (prev.targetRange.min != null || prev.targetRange.max != null)
-      ? prev.targetRange
-      : parseRefRange(last.ref);
+    // Só conta a referência impressa pelo laboratório no documento. A do
+    // painel (na demonstração, a da pessoa fictícia) nunca se aplica a valores
+    // carregados: sem referência no documento, fica sem intervalo.
+    const comRef = [...pts].reverse().find((p) => p.ref) ?? last;
+    const range = parseRefRange(comRef.ref);
     const first = pts[0];
     const pct = pts.length >= 2 && first.value !== 0
       ? Math.round(((last.value - first.value) / Math.abs(first.value)) * 1000) / 10
@@ -1451,7 +1472,7 @@ function mergeUploads(base: BioMarker[], uploads: StoredUpload[], onlyUploaded =
       name,
       value: String(last.value),
       unit: last.unit || prev?.unit || "",
-      target: prev?.target || last.ref || "—",
+      target: comRef.ref || "—",
       targetRange: range,
       delta: pts.length >= 2 ? deltaLabel(pct) : "→",
       spark: pts.length >= 2 ? pts.map((p) => p.value) : [],
@@ -1459,7 +1480,7 @@ function mergeUploads(base: BioMarker[], uploads: StoredUpload[], onlyUploaded =
       state,
       panel: prev?.panel ?? "carregados",
       fromUpload: true,
-      points: pts.map(({ iso, value, unit, lab, origValue, origUnit, sameDay, page, kind }) => ({ iso, value, unit, lab, origValue, origUnit, sameDay, page, kind })),
+      points: pts.map(({ iso, value, unit, lab, origValue, origUnit, sameDay, page, kind, anteriorDe }) => ({ iso, value, unit, lab, origValue, origUnit, sameDay, page, kind, anteriorDe })),
     };
   };
 
@@ -1947,24 +1968,19 @@ function WTreinosScreen() {
   );
 }
 
-/** Secção da Whoop no separador Dados: os números de hoje, e a entrada para cada ecrã. */
-function WhoopDadosSecao() {
+/** Separador «Wearable» em Dados: o estado de hoje da Whoop e as tendências. */
+function WearableDados() {
   const { go } = useNav();
   const { L, lang } = useLang();
   const { status } = useWhoopStatus();
-  if (!status) return null;
+  if (!status) return <div className="rv-login" style={{minHeight: 200}}><div className="rv-modal-spinner" role="status" aria-label={L("A carregar", "Loading")}/></div>;
   if (!status.connected && !status.metrics) {
-    if (!status.configured) return null;
     return (
-      <div className="rv-list">
-        <a className="rv-list-row" style={{cursor: "pointer"}} onClick={() => go("devices")}>
-          <div className="rv-list-icon">{Icon.watch}</div>
-          <div className="rv-list-text">
-            <span className="rv-list-name">{status.reautorizar ? L("Volte a ligar a Whoop", "Reconnect Whoop") : L("Ligar um wearable", "Connect a wearable")}</span>
-            <span className="rv-list-sub">{L("Recuperação, sono e treinos da Whoop aparecem aqui", "Whoop recovery, sleep and workouts appear here")}</span>
-          </div>
-          <span className="rv-chev">{Icon.chev}</span>
-        </a>
+      <div className="rv-empty-card" style={{margin: "8px 20px"}}>
+        <div className="rv-empty-title">{status.reautorizar ? L("Volte a ligar a Whoop", "Reconnect Whoop") : L("Nenhum wearable ligado", "No wearable connected")}</div>
+        <div className="rv-empty-text">{L("Ligue a Whoop em Perfil › Dispositivos para ver aqui a recuperação, o sono e os treinos, e o contexto à volta de cada análise.",
+          "Connect Whoop in Profile › Devices to see recovery, sleep and workouts here, and the context around each lab result.")}</div>
+        <button className="rv-cta-ghost" style={{margin: "12px 0 0", width: "100%"}} onClick={() => go("devices")}>{L("Ligar a Whoop", "Connect Whoop")}</button>
       </div>
     );
   }
@@ -1976,9 +1992,16 @@ function WhoopDadosSecao() {
       <span className="rv-mon-chip" data-tone="none">{sub}</span>
     </button>
   );
+  const linha = (to: NavRoute, nome: string, sub: string, icon: ReactNode) => (
+    <a className="rv-list-row" style={{cursor: "pointer"}} onClick={() => go(to)}>
+      <div className="rv-list-icon">{icon}</div>
+      <div className="rv-list-text"><span className="rv-list-name">{nome}</span><span className="rv-list-sub">{sub}</span></div>
+      <span className="rv-chev">{Icon.chev}</span>
+    </a>
+  );
   return (
     <>
-      <div className="rv-bio-section-head"><span className="rv-dot"/>Whoop{m?.lastSyncISO ? <span className="rv-wd-sync"> · {L("sincronizado", "synced")} {formatRelative(Date.parse(m.lastSyncISO))}</span> : null}</div>
+      <div className="rv-bio-section-head"><span className="rv-dot"/>{L("Hoje", "Today")}{m?.lastSyncISO ? <span className="rv-wd-sync"> · Whoop · {L("sincronizado", "synced")} {formatRelative(Date.parse(m.lastSyncISO))}</span> : null}</div>
       {status.reautorizar && (
         <div className="rv-src-note" style={{margin: "0 20px 10px"}} role="status">
           {L("A Whoop pediu para ligar de novo. Mostramos o que já estava guardado.", "Whoop asked to connect again. Showing what was already stored.")}
@@ -1986,22 +2009,49 @@ function WhoopDadosSecao() {
         </div>
       )}
       <div className="rv-mon-grid">
-        {tile("w-recuperacao", L("Recuperação", "Recovery"), m?.recovery ?? null, "%", L("HRV, FC, SpO2, temperatura", "HRV, HR, SpO2, temperature"))}
-        {tile("w-sono", L("Sono", "Sleep"), m?.sleepHours ?? null, "h", L("Fases e regularidade", "Stages and consistency"))}
-        {tile("w-treinos", L("Esforço", "Strain"), m?.strain ?? null, "/21", L("Strain e treinos", "Strain and workouts"))}
-        {tile("w-recuperacao", "HRV", m?.hrv ?? null, "ms", L("Variabilidade da FC", "Heart rate variability"))}
+        {tile("w-recuperacao", L("Recuperação", "Recovery"), m?.recovery ?? null, "%", L("Desta manhã", "This morning"))}
+        {tile("w-sono", L("Sono", "Sleep"), m?.sleepHours ?? null, "h", L("Última noite", "Last night"))}
+        {tile("w-treinos", L("Esforço", "Strain"), m?.strain ?? null, "/21", L("Acumula durante o dia", "Builds up during the day"))}
+        {tile("w-recuperacao", "HRV", m?.hrv ?? null, "ms", L("Desta manhã", "This morning"))}
       </div>
-      {m?.body && (m.body.heightCm != null || m.body.weightKg != null) && (
-        <div className="rv-wd-corpo">
-          <span>{L("Altura", "Height")} <b>{m.body.heightCm ?? "—"}{m.body.heightCm != null && " cm"}</b></span>
-          <span>{L("Peso", "Weight")} <b>{fmtW(m.body.weightKg, lang) ?? "—"}{m.body.weightKg != null && " kg"}</b></span>
-          <span>{L("IMC", "BMI")} <b>{fmtW(m.body.imc, lang) ?? "—"}</b></span>
-          <small>{L("Introduzidos na app da Whoop", "Entered in the Whoop app")}</small>
-        </div>
-      )}
+      <div className="rv-bio-section-head"><span className="rv-dot"/>{L("Tendências", "Trends")}</div>
+      <div className="rv-list">
+        {linha("w-recuperacao", L("Recuperação", "Recovery"), L("HRV, FC em repouso, SpO2, temperatura · 7, 30 ou 90 dias", "HRV, resting HR, SpO2, temperature · 7, 30 or 90 days"), Icon.pulse)}
+        {linha("w-sono", L("Sono", "Sleep"), L("Fases, regularidade e respiração", "Stages, consistency and breathing"), Icon.moon)}
+        {linha("w-treinos", L("Esforço e treinos", "Strain & workouts"), L("Strain por dia e treinos", "Daily strain and workouts"), Icon.zap)}
+      </div>
+      <div className="rv-src-note" style={{margin: "12px 20px 0"}}>
+        {L("Em cada marcador das análises vê também a Whoop dos 7 dias antes da colheita.", "On each lab marker you also see Whoop for the 7 days before the sample.")}
+      </div>
     </>
   );
 }
+
+/** Na análise: a Whoop dos 7 dias antes da colheita (médias, sem interpretação). */
+function WhoopAntesDaColheita({ iso }: { iso: string }) {
+  const { L, lang } = useLang();
+  const dia = iso.slice(0, 10);
+  const dias = Math.min(366, Math.max(8, Math.ceil((Date.now() - Date.parse(`${dia}T12:00:00Z`)) / 86_400_000) + 8));
+  const st = useWhoopDados(dias);
+  if (!st.v?.ligada) return null;
+  const r = resumo(st.v.dados, addDiasIso(dia, -1), 7);
+  const partes = [
+    r.hrv != null ? `HRV ${fmtW(r.hrv, lang)} ms` : null,
+    r.rhr != null ? `${L("FC repouso", "resting HR")} ${fmtW(r.rhr, lang)} bpm` : null,
+    r.sonoMin != null ? `${L("sono", "sleep")} ${fmtMin(r.sonoMin, lang)}` : null,
+    r.strain != null ? `strain ${fmtW(r.strain, lang)}` : null,
+    r.treinos ? `${r.treinos} ${r.treinos === 1 ? L("treino", "workout") : L("treinos", "workouts")}` : null,
+  ].filter(Boolean);
+  if (!partes.length) return null;
+  return (
+    <div className="rv-info-note" style={{margin: "0 20px 14px"}}>
+      <strong>{L("Whoop nos 7 dias antes da colheita", "Whoop in the 7 days before the sample")}</strong>
+      <span>{L("Médias", "Averages")}: {partes.join(" · ")}. {L("Só para contexto; não explica o resultado.", "For context only; it doesn't explain the result.")}</span>
+    </div>
+  );
+}
+
+const addDiasIso = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 function DadosScreen() {
   const { go } = useNav();
@@ -2016,6 +2066,11 @@ function DadosScreen() {
   // Grelha (tipo monitor) ou lista com gráfico; fica lembrado neste telemóvel.
   const [vista, setVista] = useState<"grelha" | "lista">("grelha");
   useEffect(() => { try { if (localStorage.getItem("rv-dados-vista") === "lista") setVista("lista"); } catch { /* privado */ } }, []);
+  // Análises ou wearable: separadores, para não misturar o estado de hoje da
+  // Whoop com o histórico das análises (e os períodos 3M…Tudo só valem para estas).
+  const [aba, setAba] = useState<"analises" | "wearable">("analises");
+  useEffect(() => { try { if (localStorage.getItem("rv-dados-aba") === "wearable") setAba("wearable"); } catch { /* privado */ } }, []);
+  const mudarAba = (a: "analises" | "wearable") => { setAba(a); try { localStorage.setItem("rv-dados-aba", a); } catch { /* privado */ } };
   const mudarVista = (v: "grelha" | "lista") => { setVista(v); try { localStorage.setItem("rv-dados-vista", v); } catch { /* privado */ } };
   const lista = (l: BioMarker[]) => vista === "grelha"
     ? <div className="rv-mon-grid">{l.map((b, i) => <MarkerTile key={i} b={b}/>)}</div>
@@ -2041,6 +2096,12 @@ function DadosScreen() {
       </header>
 
       <div className="rv-body">
+        <div className="rv-view-toggle rv-dados-abas" role="tablist" aria-label={L("O que ver", "What to view")}>
+          <button type="button" role="tab" aria-selected={aba === "analises"} data-active={aba === "analises" || undefined} onClick={() => mudarAba("analises")}>{L("Análises", "Lab results")}</button>
+          <button type="button" role="tab" aria-selected={aba === "wearable"} data-active={aba === "wearable" || undefined} onClick={() => mudarAba("wearable")}>{L("Wearable", "Wearable")}</button>
+        </div>
+
+        {aba === "wearable" ? <WearableDados /> : (<>
         <PeriodChips />
 
         <div className="rv-panel-chips">
@@ -2051,8 +2112,6 @@ function DadosScreen() {
             </button>
           ))}
         </div>
-
-        {panelId === null && <WhoopDadosSecao />}
 
         {markers.length === 0 ? (
           <div className="rv-empty-card">
@@ -2161,6 +2220,7 @@ function DadosScreen() {
           </button>
         )}
 
+        </>)}
         <div style={{height: 100}}/>
       </div>
 
@@ -2558,6 +2618,7 @@ function LevarConsultaScreen() {
 
 /** De onde veio o valor: «PDF · p. 2 · confirmado por si». Só factos que a app sabe. */
 function pointSource(p: MarkerPoint, L: (pt: string, en: string) => string): string {
+  if (p.anteriorDe) return L(`Resultado anterior, impresso no documento de ${fmtDay(p.anteriorDe, "pt", true)} · confirmado por si`, `Previous result, printed in the document of ${fmtDay(p.anteriorDe, "en", true)} · confirmed by you`);
   const from = p.kind === "image" ? L("Fotografia", "Photo")
     : p.kind === "pdf-ocr" ? L("PDF digitalizado", "Scanned PDF")
     : p.kind === "pdf-text" ? "PDF" : L("Documento", "Document");
@@ -2591,7 +2652,9 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
   const bandY2 = m.targetRange.min != null ? toY(m.targetRange.min) : null; // limite inferior
   // Pontos reais (análises carregadas): onde muda o laboratório desenha-se uma
   // linha, e no historial cada valor diz de onde veio.
-  const real = m.points && m.points.length === pts.length ? m.points : null;
+  // Com uma só colheita ainda não há série (gráfico), mas o valor existe.
+  const real = m.points && m.points.length >= 1 && (pts.length === 0 || m.points.length === pts.length) ? m.points : null;
+  const medido = hasSeries || !!real;
   const labOf = (p: MarkerPoint) => p.lab ?? L("Laboratório não identificado", "Unidentified lab");
   const labChanges = real ? real.map((p, i) => i > 0 && labOf(p) !== labOf(real[i - 1])) : [];
   const labsCount = real ? new Set(real.map(labOf)).size : 0;
@@ -2608,17 +2671,17 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
       <div className="rv-body">
         <div className="rv-marker-hero">
           <div className="rv-marker-hero-row">
-            <div className="rv-marker-hero-val" style={{color: col}}>{m.value}<span className="rv-marker-hero-unit">{m.unit}</span></div>
-            <div className="rv-marker-hero-delta" data-tone={tone}>{m.delta}</div>
+            <div className="rv-marker-hero-val" style={{color: col}}>{real ? fmtNum(m.value, lang) : m.value}<span className="rv-marker-hero-unit">{m.unit}</span></div>
+            <div className="rv-marker-hero-delta" data-tone={tone}>{lang === "pt" ? m.delta.replace(/(\d)\.(\d)/g, "$1,$2") : m.delta}</div>
           </div>
-          {hasSeries && (() => { const ch = rangeChip(m, lang); return (
+          {medido && (() => { const ch = rangeChip(m, lang); return (
             <span className="rv-mon-chip" data-tone={ch.tone} style={{display: "inline-block", margin: "8px 0 2px"}}>
               {ch.tone === "in" ? "✓ " : ch.dir === "down" ? "↓ " : ch.dir === "up" ? "↑ " : ""}{ch.text}{m.unit ? ` ${m.unit}` : ""}
             </span>
           ); })()}
           <div className="rv-marker-hero-target">
-            {L("intervalo do laboratório","lab range")} {m.target}
-            {hasSeries
+            {L("intervalo do laboratório","lab range")} {real ? fmtNum(m.target, lang) : m.target}
+            {medido
               ? ` · ${real ? L(`última colheita ${fmtDay(real[real.length - 1].iso.slice(0, 10), "pt", true)}`, `last sample ${fmtDay(real[real.length - 1].iso.slice(0, 10), "en", true)}`) : t("marker.lastCollection")}`
               : ` · ${L("sem colheita","no sample yet")}`}
           </div>
@@ -2657,6 +2720,11 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
               </div>
             )}
           </div>
+        ) : real ? (
+          <div className="rv-info-note" style={{margin: "0 20px 14px"}}>
+            <strong>{L("Uma colheita até agora","One sample so far")}</strong>
+            <span>{L("O gráfico da evolução aparece quando carregar uma segunda análise com este marcador.","The trend chart appears once you upload a second result with this marker.")}</span>
+          </div>
         ) : (
           <div className="rv-info-note" style={{margin: "0 20px 14px"}}>
             <strong>{L("Ainda sem colheita","No sample yet")}</strong>
@@ -2678,9 +2746,11 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
           </div>
         </div>}
 
+        {real && <WhoopAntesDaColheita iso={real[real.length - 1].iso} />}
+
         <LevarButton marker={m} />
 
-        {hasSeries && (
+        {medido && (
           <div className="rv-marker-history">
             <div className="rv-section-head" style={{margin: "0 0 8px"}}>
               <h3>{t("marker.history")}</h3>
@@ -3563,9 +3633,15 @@ function DocPages({ docId, lab }: { docId: string; lab: string }) {
   );
 }
 
-function DocumentoScreen({ docId }: { docId?: string }) {
+const CloseIcon = <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
+
+function DocumentoScreen({ docId, fecharParaInicio = false }: { docId?: string; fecharParaInicio?: boolean }) {
   const { go, showToast, back } = useNav();
   const { L, lang } = useLang();
+  // Aberto logo a seguir a guardar: o carregamento acabou, o X leva ao Início.
+  const voltarBtn = fecharParaInicio
+    ? <button className="rv-header-btn" onClick={() => go("home")} aria-label={L("Fechar e ir para o Início","Close and go to Home")}>{CloseIcon}</button>
+    : <button className="rv-header-btn" onClick={() => back("registos")} aria-label={L("Voltar","Back")}>{Icon.back}</button>;
   const uploads = useUploads();
   const [selected, setSelected] = useState<number | null>(null);
 
@@ -3615,7 +3691,7 @@ function DocumentoScreen({ docId }: { docId?: string }) {
       <div className="rv-screen">
         <StatusBar />
         <header className="rv-header">
-          <button className="rv-header-btn" onClick={() => back("registos")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+          {voltarBtn}
           <div className="rv-header-title">{L("Documento","Document")}</div>
           <div style={{width: 36}}/>
         </header>
@@ -3630,7 +3706,7 @@ function DocumentoScreen({ docId }: { docId?: string }) {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => back("registos")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+        {voltarBtn}
         <div className="rv-header-title">{doc.title}</div>
         <div style={{width: 36}}/>
       </header>
@@ -3756,6 +3832,7 @@ function ShareUploadScreen() {
   const [doc, setDoc] = useState<ExtractedDoc | null>(null);
   const [kind, setKind] = useState<UploadKind>("pdf-text");
   const [values, setValues] = useState<ParsedValue[]>([]);
+  const [comAnteriores, setComAnteriores] = useState(true);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [savedFile, setSavedFile] = useState(true);
   const [persisted, setPersisted] = useState(false);
@@ -3847,7 +3924,7 @@ function ShareUploadScreen() {
     // sem isto, «5,7» escrito à mão não entrava no historial.
     const kept = values
       .filter((v) => v.keep && v.value.trim() !== "")
-      .map((v) => ({ ...v, value: v.value.trim().replace(",", "."), origValue: v.origValue?.trim().replace(",", ".") }));
+      .map((v) => ({ ...v, value: v.value.trim().replace(",", "."), origValue: v.origValue?.trim().replace(",", "."), anteriores: comAnteriores ? v.anteriores : undefined }));
     const upload = store.makeUpload(file, doc, kept, kind);
 
     // Pede ao browser para não apagar isto sozinho. Sem este pedido, o que
@@ -3877,12 +3954,15 @@ function ShareUploadScreen() {
   }));
   const keptCount = values.filter((v) => v.keep && v.value.trim() !== "").length;
   const isOcr = kind !== "pdf-text";
+  const antCount = values.filter((v) => v.keep && v.anteriores?.length).reduce((n, v) => n + (v.anteriores?.length ?? 0), 0);
 
   return (
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
+        {step === "saved"
+          ? <button className="rv-header-btn" onClick={() => go("home")} aria-label={L("Fechar e ir para o Início","Close and go to Home")}>{CloseIcon}</button>
+          : <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>}
         <div className="rv-header-title">{L("Carregar análise","Upload lab result")}</div>
         <div style={{width: 36}}/>
       </header>
@@ -4055,6 +4135,18 @@ function ShareUploadScreen() {
                 </span>
               </div>
             )}
+            {values.some((v) => v.anteriores?.length) && (
+              <div className="rv-toggle-list" style={{margin: "0 0 10px"}}>
+                <button type="button" className="rv-toggle-row" role="switch" aria-checked={comAnteriores} onClick={() => setComAnteriores(!comAnteriores)}>
+                  <div className="rv-toggle-meta">
+                    <div className="rv-toggle-label">{L(`Guardar também os resultados anteriores (${antCount})`, `Also save the previous results (${antCount})`)}</div>
+                    <div className="rv-toggle-sub">{L("O documento traz a coluna «Resultados Anteriores». Ficam no histórico de cada marcador, com a data dessas colheitas. Confira-os em baixo.",
+                      "The document has a “Previous results” column. They go into each marker's history, with the dates of those samples. Check them below.")}</div>
+                  </div>
+                  <div className="rv-toggle-switch" data-on={comAnteriores}><span/></div>
+                </button>
+              </div>
+            )}
             <div className="rv-up-summary">
               <strong>{values.length}</strong> {L("parâmetros reconhecidos","parameters recognised")}
               <span>{L("Toque na caixa para excluir, ou no número para corrigir.","Tap the box to exclude, or the number to correct.")}</span>
@@ -4074,6 +4166,11 @@ function ShareUploadScreen() {
                       {v.unitAssumed && <span className="rv-up-flag">{L("unidade?","unit?")}</span>}
                     </span>
                     <span className="rv-up-row-raw">{v.label}</span>
+                    {comAnteriores && v.anteriores?.length ? (
+                      <span className="rv-up-conv">
+                        {L("Anteriores no documento", "Previous in the document")}: {v.anteriores.map((a) => `${fmtNum(a.value, lang)} (${fmtDay(a.iso, lang, true)})`).join(" · ")}
+                      </span>
+                    ) : null}
                     {v.origUnit && (
                       <span className="rv-up-conv">
                         {v.value
@@ -4137,9 +4234,9 @@ function ShareUploadScreen() {
               </div>
             )}
             <div style={{display: "flex", gap: 8, marginTop: 20, width: "100%", padding: "0 20px"}}>
-              <button className="rv-cta-ghost" style={{flex: 1, margin: 0}} onClick={() => go("registos")}>{L("Ver registos","See records")}</button>
+              <button className="rv-cta-ghost" style={{flex: 1, margin: 0}} onClick={() => go("registos", { substituir: true })}>{L("Ver registos","See records")}</button>
               <button className="rv-cta-primary" style={{flex: 1, margin: 0}}
-                onClick={() => savedId && go({ route: "documento", docId: savedId })}>
+                onClick={() => savedId && go({ route: "documento", docId: savedId, depoisDeCarregar: true }, { substituir: true })}>
                 {L("Abrir","Open")}
               </button>
             </div>
@@ -6518,6 +6615,8 @@ function PerfilScreen() {
   const { tema, setTema } = useTema();
   const { go, logout } = useNav();
   const { t, lang, setLang, L } = useLang();
+  const { status: whoopSt } = useWhoopStatus();
+  const corpo = whoopSt?.metrics?.body ?? null;
   const { mode, status: account } = useAccount();
   const copiaPerfil = useCopiaAnalises();
   const real = mode === "real";
@@ -6553,8 +6652,19 @@ function PerfilScreen() {
           </div>
         </div>
 
-        {/* Medidas: só na demonstração. Numa conta real, as que vêm da Whoop estão em Dados. */}
-        {!real && (
+        {/* Medidas: altura e peso vêm da Whoop quando está ligada; na demonstração, sem Whoop, os da persona. */}
+        {corpo && (corpo.heightCm != null || corpo.weightKg != null) ? (
+          <>
+            <div className="rv-stats">
+              <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">{corpo.heightCm ?? "—"}{corpo.heightCm != null && <span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span>}</div></div>
+              <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">{corpo.weightKg != null ? fmtNum(corpo.weightKg, lang) : "—"}{corpo.weightKg != null && <span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span>}</div></div>
+              <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">{corpo.imc != null ? fmtNum(corpo.imc, lang) : "—"}</div></div>
+            </div>
+            <div style={{margin: "-6px 20px 14px", fontSize: 11, color: "var(--fg-50)"}}>
+              {L("Altura e peso via Whoop (introduzidos na app da Whoop). O IMC é calculado a partir deles.", "Height and weight via Whoop (entered in the Whoop app). BMI is calculated from them.")}
+            </div>
+          </>
+        ) : !real && (
           <div className="rv-stats">
             <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">168<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></div></div>
             <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">71.2<span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span></div></div>
@@ -8175,7 +8285,7 @@ function renderScreen(route: NavRoute): ReactNode {
     case "sintomas":     return <SintomasScreen />;
     case "nutricao":     return <NutricaoScreen />;
     case "registos":     return <RegistosScreen initialView={typeof route === "object" && route.route === "registos" ? route.view : "lista"} />;
-    case "documento":    return <DocumentoScreen docId={docId} />;
+    case "documento":    return <DocumentoScreen docId={docId} fecharParaInicio={typeof route === "object" && route.route === "documento" && !!route.depoisDeCarregar} />;
     case "guardadas":    return <AnalisesGuardadasScreen />;
     case "calendario":   return <CalendarioScreen />;
     case "condicoes":    return <CondicoesScreen />;
@@ -10021,10 +10131,11 @@ function AppV2Page() {
   // Caminho percorrido, para a seta de voltar levar ao ecrã de onde se veio.
   const historico = useRef<NavRoute[]>([]);
   const routeRef = useRef<NavRoute>("home");
-  const setRoute = useCallback((r: NavRoute) => {
+  const setRoute = useCallback((r: NavRoute, opts?: { substituir?: boolean }) => {
     const atual = routeRef.current;
     const k = routeKey(r);
     if (TAB_ROOTS.has(k)) historico.current = [];
+    else if (opts?.substituir) { /* o ecrã atual não entra no caminho de volta */ }
     else if (k !== routeKey(atual)) {
       // Ir para o ecrã de onde se veio (p. ex. depois de guardar) conta como voltar.
       const h = historico.current;

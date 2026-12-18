@@ -1,7 +1,7 @@
 // Apaga o que a app guarda neste dispositivo (análises carregadas e os seus
 // ficheiros, condições, lembretes, idade, dispositivos, leituras de
 // notificações). Mantém só preferências sem dados pessoais (idioma, tema).
-const KEEP = new Set(["rv-app-lang", "rv-tema", "rv-dados-vista"]);
+const KEEP = new Set(["rv-app-lang", "rv-tema", "rv-dados-vista", "rv-dados-aba"]);
 export const DEVICE_DB_NAME = "rv-vivara";
 
 export async function clearDeviceHealthData(): Promise<void> {

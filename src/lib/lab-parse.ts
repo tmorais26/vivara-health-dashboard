@@ -29,6 +29,8 @@ export interface ParsedValue {
   unitAssumed?: boolean;
   /** Página do documento onde o valor foi lido (1 = primeira), quando se sabe. */
   page?: number;
+  /** Coluna «Resultados Anteriores» do próprio documento (já na unidade da app). */
+  anteriores?: Array<{ iso: string; value: string }>;
 }
 
 export interface ExtractedDoc {
@@ -310,25 +312,76 @@ export function parseLine(line: string): ParsedValue | null {
   return null;
 }
 
+// ─── «Resultados Anteriores» ─────────────────────────
+// Há laboratórios (Joaquim Chaves, por exemplo) que repetem, ao lado do
+// resultado, os valores das colheitas anteriores, com as datas num cabeçalho
+// por bloco ("17/07/2026 15/01/2026"). Esses valores muitas vezes não estão em
+// mais lado nenhum. Só se aproveitam quando não há dúvida: a linha de datas tem
+// só datas, e o número de valores depois da referência é igual ao de datas.
+const DATA_RE = /\b(\d{2})[/-](\d{2})[/-](\d{4})\b/g;
+
+/** Linha que é só um cabeçalho de datas → as datas (ISO). */
+export function linhaDeDatas(line: string): string[] | null {
+  const ds = [...line.matchAll(DATA_RE)].map((m) => `${m[3]}-${m[2]}-${m[1]}`);
+  if (ds.length === 0 || ds.length > 4) return null;
+  const resto = line.replace(DATA_RE, " ").replace(/resultados?\s+anteriores?/i, " ").trim();
+  return resto ? null : ds;
+}
+
+/** Valores à direita da referência, se forem exatamente `n` números. */
+export function valoresAnteriores(line: string, n: number): string[] | null {
+  if (n <= 0) return null;
+  const ref = line.match(/\d+(?:[.,]\d+)?\s*[-–—]\s*\d+(?:[.,]\d+)?|[<>≤≥]\s*\d+(?:[.,]\d+)?|at[ée]\s+\d+(?:[.,]\d+)?/i);
+  if (!ref || ref.index == null) return null;
+  const resto = line.slice(ref.index + ref[0].length).replace(/\[[^\]]*\]/g, " ").trim();
+  if (!resto) return null;
+  const toks = resto.split(/\s+/);
+  const nums = toks.map(parseNumber);
+  if (nums.some((x) => x == null) || nums.length !== n) return null;
+  return nums as string[];
+}
+
 export function parseValues(lines: string[]): ParsedValue[] {
   const out: ParsedValue[] = [];
   const seen = new Set<string>();
+  // Datas da coluna «Resultados Anteriores» do bloco atual (só depois de o
+  // documento ter essa coluna).
+  let temColuna = false;
+  let datas: string[] = [];
 
   let at = 0;
-  const take = (v: ParsedValue | null) => {
+  const take = (v: ParsedValue | null, linhaValor?: string) => {
     if (!v || !v.marker) return false;
     // Uma folha repete o nome do parâmetro no cabeçalho e no rodapé; fica o
     // primeiro reconhecido, que é o da tabela de resultados.
     if (seen.has(v.marker)) return false;
     seen.add(v.marker);
     const page = linePage(lines, at);
-    out.push(page ? { ...v, page } : v);
+    let ant: ParsedValue["anteriores"];
+    const vals = temColuna && linhaValor ? valoresAnteriores(linhaValor, datas.length) : null;
+    if (vals) {
+      ant = [];
+      vals.forEach((raw, k) => {
+        let value = raw;
+        if (v.origUnit && v.marker) {
+          const u = toCanonical(v.marker, Number(raw), v.origUnit);
+          if (u.status !== "converted" && u.status !== "same") return;
+          value = String(u.value);
+        }
+        ant!.push({ iso: datas[k], value });
+      });
+      if (!ant.length) ant = undefined;
+    }
+    out.push({ ...v, ...(page ? { page } : {}), ...(ant ? { anteriores: ant } : {}) });
     return true;
   };
 
   for (let i = 0; i < lines.length; i++) {
     at = i;
-    if (take(parseLine(lines[i]))) continue;
+    if (/resultados?\s+anteriores?/i.test(lines[i])) temColuna = true;
+    const ds = linhaDeDatas(lines[i]);
+    if (ds) { datas = ds; continue; }
+    if (take(parseLine(lines[i]), lines[i])) continue;
 
     // Nome reconhecido mas sem valor na própria linha: o resultado está nas
     // linhas seguintes. Exige-se que a linha do valor traga unidade — assim
@@ -345,7 +398,7 @@ export function parseValues(lines: string[]): ParsedValue[] {
       let matched = false;
       for (const cand of viable) {
         const v = readValue(lines[j], cand);
-        if (v && v.unit) { matched = take(build(cand, clean, `${lines[i]} ⏎ ${lines[j]}`, v)); break; }
+        if (v && v.unit) { matched = take(build(cand, clean, `${lines[i]} ⏎ ${lines[j]}`, v), lines[j]); break; }
       }
       if (matched) break;
     }

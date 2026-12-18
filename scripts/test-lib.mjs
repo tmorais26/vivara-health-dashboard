@@ -14,7 +14,7 @@ const bundle = async (entry, name) => {
   await build({ entryPoints: [entry], bundle: true, format: "esm", platform: "node", external: ["pdfjs-dist"], outfile: out, logLevel: "silent" });
   return import(out);
 };
-const { parseLine, parseValues, reconvert, setLinePages } = await bundle("src/lib/lab-parse.ts", "lab-parse.mjs");
+const { parseLine, parseValues, reconvert, setLinePages, linhaDeDatas, valoresAnteriores } = await bundle("src/lib/lab-parse.ts", "lab-parse.mjs");
 const { toCanonical, convertRef, MARKER_UNITS } = await bundle("src/lib/lab-units.ts", "lab-units.mjs");
 const { phenoAge } = await bundle("src/lib/bioage.ts", "bioage.mjs");
 const { answer } = await bundle("src/lib/assistant-rules.ts", "assistant.mjs");
@@ -621,6 +621,25 @@ test("nomes de desporto e durações", () => {
 test("partilha da Whoop: o texto aprovado está tal e qual", () => {
   const src = readFileSync("src/lib/whoop-partilha.ts", "utf8");
   assert.ok(src.includes("Autoriza ${quem} a ver os dados da sua Whoop (recuperação, HRV, FC em repouso, SpO2, temperatura, sono, strain e treinos)? Pode deixar de partilhar a qualquer momento."));
+});
+
+console.log("Resultados anteriores no documento");
+test("cabeçalho de datas e valores à direita da referência", () => {
+  assert.deepEqual(linhaDeDatas("17/07/2026 15/01/2026"), ["2026-07-17", "2026-01-15"]);
+  assert.equal(linhaDeDatas("Colheita: 11/12/2026 09H34"), null);
+  assert.deepEqual(valoresAnteriores("Eritrócitos 4,90 x10^12/L 4,30-6,40 5,01 5,12", 2), ["5.01", "5.12"]);
+  assert.deepEqual(valoresAnteriores("Neutrófilos 3,9 [54,9] x10^9/L [%] 1,5-8,0 3,4 [50,0] 3,0 [48,1]", 2), ["3.4", "3.0"]);
+  assert.equal(valoresAnteriores("Leucócitos 7,1 x10^9/L 4,0-10,0 6,8", 2), null, "contagem diferente: não se adivinha a data");
+  assert.equal(valoresAnteriores("Glicose 92 mg/dL 70-110", 2), null);
+});
+test("cada bloco usa as suas datas; sem a coluna, nada", () => {
+  const linhas = ["Resultado Unidades Valores de Referência Resultados Anteriores", "17/07/2026 15/01/2026",
+    "Plaquetas 251 x10^9/L 140-440 240 260", "15/01/2026 14/04/2025", "Ferro Sérico 98 µg/dL 60-170 101 120"];
+  const r = parseValues(linhas);
+  assert.deepEqual(r.find((v) => v.marker === "Plaquetas").anteriores, [{ iso: "2026-07-17", value: "240" }, { iso: "2026-01-15", value: "260" }]);
+  assert.deepEqual(r.find((v) => v.marker === "Ferro sérico").anteriores.map((a) => a.iso), ["2026-01-15", "2025-04-14"]);
+  const sem = parseValues(["17/07/2026 15/01/2026", "Plaquetas 251 x10^9/L 140-440 240 260"]);
+  assert.equal(sem[0].anteriores, undefined);
 });
 
 console.log("Bloqueio da app");
