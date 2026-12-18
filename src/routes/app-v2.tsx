@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useContext, createContext, useRef, useCallback, useEffect, useId, useMemo, Fragment, type ReactNode } from "react";
 import { whoopAuthUrl, whoopExchange, whoopStatus, whoopDisconnect, type WhoopStatus, whoopDados } from "@/lib/whoop.server";
-import { diaLisboa, diaDe, seriePorDia, media, sonosPrincipais, sonoTotal, fmtMin, nomeDesporto, doDia, resumo, type WhoopDados, type WRecovery, type WSleep, type WWorkout } from "@/lib/whoop.dados";
+import { recuperacaoAtual, diaLisboa, diaDe, seriePorDia, media, sonosPrincipais, sonoTotal, fmtMin, nomeDesporto, doDia, resumo, type WhoopDados, type WRecovery, type WSleep, type WWorkout } from "@/lib/whoop.dados";
 import { translate, LANG_STORAGE_KEY, type Lang } from "@/lib/app-v2-i18n";
 import type { ExtractedDoc, ParsedValue } from "@/lib/lab-parse";
 import { toCanonical, fmtNum } from "@/lib/lab-units";
@@ -1791,7 +1791,7 @@ function WRecuperacaoScreen() {
     <WhoopEstado st={st} titulo={L("Recuperação", "Recovery")} onBack={() => back("data")}>
       {(v) => {
         const d = v.dados;
-        const ult = [...d.recovery].sort((a, b) => Date.parse(b.t) - Date.parse(a.t))[0];
+        const { rec: ult, doCicloAtual } = recuperacaoAtual(d);
         const s = (p: (x: WRecovery) => number | null) => seriePorDia(d.recovery, p, dias, hoje);
         const m = (p: (x: WRecovery) => number | null, c = 0) => media(s(p).map((x) => x.v), c);
         const serieRec = s((x) => x.recovery);
@@ -1799,7 +1799,7 @@ function WRecuperacaoScreen() {
           <>
             <PeriodoWhoop dias={dias} onChange={setDias}/>
             <div className="rv-wd-hero">
-              <span className="rv-wd-hero-label">{ult && diaDe(ult) === hoje ? L("Hoje", "Today") : L("Última", "Latest")}</span>
+              <span className="rv-wd-hero-label">{ult && doCicloAtual ? L("Hoje", "Today") : ult ? L(`Última · ${fmtDay(diaDe(ult), "pt", true)} (a de hoje ainda está a ser calculada)`, `Latest · ${fmtDay(diaDe(ult), "en", true)} (today's is still being calculated)`) : L("Ainda sem recuperação", "No recovery yet")}</span>
               <span className="rv-wd-hero-val">{ult?.recovery ?? "—"}{ult?.recovery != null && <small>%</small>}</span>
               <span className="rv-wd-stat-sub">{L(`Média de ${dias} dias`, `${dias}-day average`)}: {m((x) => x.recovery) ?? "—"}{m((x) => x.recovery) != null ? "%" : ""}</span>
             </div>
@@ -7154,10 +7154,11 @@ const DEVICES: DeviceDef[] = [
 
 // ─── Whoop (integração real) ─────────────────────────
 function WhoopMetric({ label, value, unit }: { label: string; value: number | null; unit?: string }) {
+  const { lang } = useLang();
   return (
     <div className="rv-whoop-metric">
       <div className="rv-whoop-metric-val">
-        {value == null ? "—" : value}{value != null && unit ? <span className="rv-whoop-metric-unit">{unit}</span> : null}
+        {value == null ? "—" : fmtNum(value, lang)}{value != null && unit ? <span className="rv-whoop-metric-unit">{unit}</span> : null}
       </div>
       <div className="rv-whoop-metric-label">{label}</div>
     </div>

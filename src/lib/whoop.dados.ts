@@ -5,7 +5,7 @@
 
 export type TipoWhoop = "recovery" | "sleep" | "cycle" | "workout";
 
-export interface WRecovery { id: string; t: string; recovery: number | null; hrv: number | null; rhr: number | null; spo2: number | null; skinTemp: number | null }
+export interface WRecovery { /** id do ciclo da Whoop a que pertence */ id: string; t: string; recovery: number | null; hrv: number | null; rhr: number | null; spo2: number | null; skinTemp: number | null }
 export interface WSleep {
   id: string; start: string; end: string; nap: boolean;
   /** minutos */ light: number | null; deep: number | null; rem: number | null; awake: number | null; inBed: number | null; need: number | null;
@@ -147,6 +147,18 @@ export function resumo(d: WhoopDados, hoje: string, dias = 30): Resumo30 {
       return k >= ini && k <= hoje;
     }).length,
   };
+}
+
+/**
+ * Recuperação a mostrar como «hoje»: a do ciclo atual da Whoop (é a da app da
+ * Whoop). Se o ciclo atual ainda não tem recuperação, devolve a última, marcada.
+ */
+export function recuperacaoAtual(d: WhoopDados): { rec: WRecovery | null; doCicloAtual: boolean } {
+  const ord = [...d.recovery].sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+  const ciclo = [...d.cycle].sort((a, b) => Date.parse(b.start) - Date.parse(a.start))[0];
+  if (!ciclo) return { rec: ord[0] ?? null, doCicloAtual: !!ord[0] };
+  const atual = ord.find((r) => r.id === ciclo.id);
+  return atual ? { rec: atual, doCicloAtual: true } : { rec: ord[0] ?? null, doCicloAtual: false };
 }
 
 /** Valores de um dia (para o calendário do ciclo). */

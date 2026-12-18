@@ -143,9 +143,12 @@ function apagarCookies() {
 
 /** Métricas do cartão (hoje + 7 dias) a partir do histórico guardado. */
 function metricasDe(d: WhoopDados, corpo: Record<string, unknown> | null, sincronizadaEm: string | null): WhoopMetrics {
-  const rec = [...d.recovery].sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+  const recOrd = [...d.recovery].sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
   const sonos = sonosPrincipais(d);
   const ciclo = [...d.cycle].sort((a, b) => Date.parse(b.start) - Date.parse(a.start))[0];
+  // Hoje = a recuperação do ciclo atual; sem ela (ainda por calcular), não se usa a de outro dia.
+  const daHoje = ciclo ? recOrd.find((r) => r.id === ciclo.id) : recOrd[0];
+  const rec = daHoje ? [daHoje, ...recOrd.filter((r) => r !== daHoje)] : [{ id: "", t: "", recovery: null, hrv: null, rhr: null, spo2: null, skinTemp: null }, ...recOrd];
   const ult7 = <T,>(xs: T[], pick: (x: T) => number | null) => xs.slice(0, 7).reverse().map(pick).filter((v): v is number => typeof v === "number");
   const tot = sonos[0] ? sonoTotal(sonos[0]) : null;
   const heightM = typeof corpo?.height_meter === "number" ? corpo.height_meter : null;
@@ -155,7 +158,7 @@ function metricasDe(d: WhoopDados, corpo: Record<string, unknown> | null, sincro
     sleepHours: tot != null ? Math.round((tot / 60) * 10) / 10 : null,
     strain: ciclo?.strain ?? null,
     lastSyncISO: sincronizadaEm ?? new Date().toISOString(),
-    history: { hrv: ult7(rec, (x) => x.hrv), restingHr: ult7(rec, (x) => x.rhr), deepSleepMin: ult7(sonos, (x) => x.deep) },
+    history: { hrv: ult7(recOrd, (x) => x.hrv), restingHr: ult7(recOrd, (x) => x.rhr), deepSleepMin: ult7(sonos, (x) => x.deep) },
     body: {
       heightCm: heightM != null ? Math.round(heightM * 100) : null,
       weightKg: weightKg != null ? Math.round(weightKg * 10) / 10 : null,
@@ -280,10 +283,24 @@ async function fetchMetrics(token: string): Promise<WhoopMetrics> {
     apiGet("/user/measurement/body", token),
   ]);
 
-  const recRecords = recordsList(recovery);
-  const sleepRecords = recordsList(sleep);
-  const recScore = (recRecords[0]?.score ?? {}) as Record<string, number>;
-  const cycleScore = (firstRecord(cycle)?.score ?? {}) as Record<string, number>;
+  // A lista da Whoop não vem pela ordem do dia: ordena-se pela data de cada
+  // registo, do mais recente para o mais antigo.
+  const quando = (r: Record<string, unknown>, k: string) => Date.parse(String(r[k] ?? "")) || 0;
+  const recRecords = recordsList(recovery).sort((a, b) => quando(b, "created_at") - quando(a, "created_at"));
+  const sleepRecords = recordsList(sleep).filter((r) => r.nap !== true).sort((a, b) => quando(b, "end") - quando(a, "end"));
+  const ciclo = firstRecord(cycle);
+  const cycleScore = (ciclo?.score ?? {}) as Record<string, number>;
+  // A recuperação de hoje é a do ciclo atual (é a que a app da Whoop mostra).
+  // Se esse ciclo ainda não tem recuperação calculada, não se mostra a de outro dia.
+  let recHoje: Record<string, unknown> | null = null;
+  if (ciclo?.id != null) {
+    recHoje = recRecords.find((r) => String(r.cycle_id) === String(ciclo.id)) ?? null;
+    if (!recHoje) {
+      const direta = await apiGet(`/cycle/${ciclo.id}/recovery`, token);
+      if (direta && typeof direta === "object") recHoje = direta as Record<string, unknown>;
+    }
+  } else recHoje = recRecords[0] ?? null;
+  const recScore = (recHoje?.score_state === "SCORED" || recHoje?.score ? (recHoje?.score ?? {}) : {}) as Record<string, number>;
 
   const history: WhoopHistory = {
     hrv: historyOf(recRecords, (r) => {

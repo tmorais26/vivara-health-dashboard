@@ -613,6 +613,19 @@ test("séries por dia, médias e resumo de 30 dias", () => {
   assert.equal(r.hrv, 45); assert.equal(r.rhr, 53); assert.equal(r.spo2, 96); assert.equal(r.treinos, 1); assert.equal(r.sonoMin, null);
   assert.deepEqual(wd.doDia({ recovery: recs, sleep: [], cycle: [], workout: [] }, "2026-12-12"), { hrv: 50, rhr: 51, skinTemp: 33.9, sonoMin: null });
 });
+test("recuperação de hoje é a do ciclo atual, não a primeira da lista", () => {
+  const d = { recovery: [
+      { id: "100", t: "2026-12-17T07:00:00Z", recovery: 59, hrv: 59, rhr: 58, spo2: null, skinTemp: null },
+      { id: "101", t: "2026-12-18T07:10:00Z", recovery: 41, hrv: 48, rhr: 60, spo2: null, skinTemp: null },
+    ], sleep: [], workout: [],
+    cycle: [{ id: "100", start: "2026-12-17T06:50:00Z", end: "2026-12-18T07:00:00Z", strain: 9, kj: null, avgHr: null, maxHr: null },
+            { id: "101", start: "2026-12-18T07:00:00Z", end: null, strain: 4.1, kj: null, avgHr: null, maxHr: null }] };
+  assert.equal(wd.recuperacaoAtual(d).rec.recovery, 41);
+  assert.equal(wd.recuperacaoAtual(d).doCicloAtual, true);
+  const semHoje = { ...d, recovery: [d.recovery[0]] };
+  assert.equal(wd.recuperacaoAtual(semHoje).doCicloAtual, false, "a de ontem fica marcada, não passa por hoje");
+});
+
 test("nomes de desporto e durações", () => {
   assert.equal(wd.nomeDesporto("running"), "Corrida"); assert.equal(wd.nomeDesporto("ice-hockey"), "Ice hockey"); assert.equal(wd.nomeDesporto("running", "en"), "Running");
   assert.equal(wd.fmtMin(445), "7 h 25 min"); assert.equal(wd.fmtMin(65, "en"), "1h 5m"); assert.equal(wd.fmtMin(null), "—");
