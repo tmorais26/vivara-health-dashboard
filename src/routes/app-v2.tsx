@@ -10122,8 +10122,32 @@ function routeKey(r: NavRoute): string {
   return `${r.route}:${r.view}`;
 }
 
+/** Há uma versão nova no servidor? Vê ao abrir, ao voltar à app e de 5 em 5 minutos. */
+function useVersaoNova(): boolean {
+  const [nova, setNova] = useState(false);
+  useEffect(() => {
+    if (import.meta.env.DEV) return;
+    let parar = false;
+    const ver = async () => {
+      if (parar || document.visibilityState !== "visible") return;
+      try {
+        const r = await fetch("/api/versao", { cache: "no-store" });
+        if (!r.ok) return;
+        const { id } = (await r.json()) as { id?: string };
+        if (id && id !== __BUILD_ID__) setNova(true);
+      } catch { /* sem rede: tenta mais tarde */ }
+    };
+    void ver();
+    const t = setInterval(ver, 5 * 60_000);
+    document.addEventListener("visibilitychange", ver);
+    return () => { parar = true; clearInterval(t); document.removeEventListener("visibilitychange", ver); };
+  }, []);
+  return nova;
+}
+
 function AppV2Page() {
   useServiceWorker();
+  const versaoNova = useVersaoNova();
   // Por omissão abre em escuro; a pessoa muda no Início (sol/lua) ou no Perfil.
   const [tema, setTemaS] = useState<Tema>("escuro");
   const [sysDark, setSysDark] = useState(true);
@@ -10461,6 +10485,12 @@ function AppV2Page() {
         <DevicesCtx.Provider value={{ devices: mode === "real" ? DEVICES_OFF : devices, setDevices }}>
         <AccountCtx.Provider value={accountValue}>
           <div className="rv-phone-shell">
+            {versaoNova && (
+              <div className="rv-versao-nova" role="status">
+                <span>{L("Há uma versão nova da app.", "There's a new version of the app.")}</span>
+                <button type="button" onClick={() => window.location.reload()}>{L("Atualizar", "Update")}</button>
+              </div>
+            )}
             {gate() ?? (
               <>
                 {renderScreen(route)}

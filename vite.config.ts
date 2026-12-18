@@ -20,4 +20,8 @@ const nitro = {
   },
 } as unknown as { preset?: string };
 
-export default defineConfig({ nitro });
+// Identificador desta versão: o mesmo na app e no servidor da mesma build.
+// A app compara-o com o do servidor para avisar que há uma versão nova.
+const BUILD_ID = `${(process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 7)}-${Date.now().toString(36)}`;
+
+export default defineConfig({ nitro, vite: { define: { __BUILD_ID__: JSON.stringify(BUILD_ID) } } });

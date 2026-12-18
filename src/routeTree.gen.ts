@@ -17,6 +17,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DefinicoesRouteImport } from './routes/definicoes'
 import { Route as PrescricoesRouteImport } from './routes/prescricoes'
 import { Route as RegistoRouteImport } from './routes/registo'
+import { Route as ApiVersaoRouteImport } from './routes/api/versao'
 import { Route as ConsultaEventoIdRouteImport } from './routes/consulta.$eventoId'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
 import { Route as ApiCronApagarContasRouteImport } from './routes/api/cron/apagar-contas'
@@ -62,6 +63,11 @@ const RegistoRoute = RegistoRouteImport.update({
   path: '/registo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVersaoRoute = ApiVersaoRouteImport.update({
+  id: '/api/versao',
+  path: '/api/versao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConsultaEventoIdRoute = ConsultaEventoIdRouteImport.update({
   id: '/consulta/$eventoId',
   path: '/consulta/$eventoId',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/definicoes': typeof DefinicoesRoute
   '/prescricoes': typeof PrescricoesRoute
   '/registo': typeof RegistoRoute
+  '/api/versao': typeof ApiVersaoRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/definicoes': typeof DefinicoesRoute
   '/prescricoes': typeof PrescricoesRoute
   '/registo': typeof RegistoRoute
+  '/api/versao': typeof ApiVersaoRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/definicoes': typeof DefinicoesRoute
   '/prescricoes': typeof PrescricoesRoute
   '/registo': typeof RegistoRoute
+  '/api/versao': typeof ApiVersaoRoute
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/prescricoes'
     | '/registo'
+    | '/api/versao'
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
     | '/api/cron/apagar-contas'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/prescricoes'
     | '/registo'
+    | '/api/versao'
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
     | '/api/cron/apagar-contas'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/prescricoes'
     | '/registo'
+    | '/api/versao'
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
     | '/api/cron/apagar-contas'
@@ -180,6 +192,7 @@ export interface RootRouteChildren {
   DefinicoesRoute: typeof DefinicoesRoute
   PrescricoesRoute: typeof PrescricoesRoute
   RegistoRoute: typeof RegistoRoute
+  ApiVersaoRoute: typeof ApiVersaoRoute
   ConsultaEventoIdRoute: typeof ConsultaEventoIdRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
   ApiCronApagarContasRoute: typeof ApiCronApagarContasRoute
@@ -244,6 +257,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegistoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/versao': {
+      id: '/api/versao'
+      path: '/api/versao'
+      fullPath: '/api/versao'
+      preLoaderRoute: typeof ApiVersaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/consulta/$eventoId': {
       id: '/consulta/$eventoId'
       path: '/consulta/$eventoId'
@@ -284,6 +304,7 @@ const rootRouteChildren: RootRouteChildren = {
   DefinicoesRoute: DefinicoesRoute,
   PrescricoesRoute: PrescricoesRoute,
   RegistoRoute: RegistoRoute,
+  ApiVersaoRoute: ApiVersaoRoute,
   ConsultaEventoIdRoute: ConsultaEventoIdRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,
   ApiCronApagarContasRoute: ApiCronApagarContasRoute,
