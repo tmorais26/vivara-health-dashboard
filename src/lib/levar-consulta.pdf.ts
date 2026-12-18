@@ -44,7 +44,7 @@ export async function buildLevarPdf(items: LevarPdfItem[], opts: { nome?: string
     for (const l of r.linhas) {
       text(`${dia(l.iso, lang)}   ${fmtVal(l.value, lang)} ${l.unit}${l.lab ? `   (${l.lab})` : ""}`, 9.5, regular, muted, 2);
     }
-    if (r.ref) text(`${T("Referência impressa no laboratório", "Reference printed by the lab")}: ${r.ref}`, 9.5, regular, muted, 2);
+    if (r.ref) text(`${T("Referência impressa no laboratório", "Reference printed by the lab")}: ${lang === "pt" ? r.ref.replace(/(\d)\.(\d)/g, "$1,$2") : r.ref}`, 9.5, regular, muted, 2);
     if (nota.trim()) { y -= 2; text(`${T("Nota minha", "My note")}: ${nota.trim()}`, 10, regular, ink, 3); }
     y -= 12;
   }

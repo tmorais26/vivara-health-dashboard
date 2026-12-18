@@ -4,7 +4,7 @@
 // para a app abrir sem rede e mostrar o aviso de "sem ligação".
 // Pedidos a outros sites (Supabase, portal), funções do servidor e tudo o que
 // não seja GET passam direto à rede, sem cache.
-const CACHE = "vivara-shell-v2";
+const CACHE = "vivara-shell-v3";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {

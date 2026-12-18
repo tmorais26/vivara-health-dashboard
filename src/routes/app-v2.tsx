@@ -2516,32 +2516,40 @@ function LevarConsultaScreen() {
   const sig = JSON.stringify([rows.map((r) => [r.it.marker, r.it.nota, r.resumo?.seq]), whoopNaFolha]);
   useEffect(() => { setFile(null); }, [sig, lang]);
 
-  const prepare = async (): Promise<File | null> => {
-    if (file) return file;
-    if (comDados.length === 0 && !whoopNaFolha) return null;
-    const { buildLevarPdf, levarPdfName } = await import("@/lib/levar-consulta.pdf");
-    const quando = new Date();
-    const bytes = await buildLevarPdf(comDados.map((r) => ({ resumo: r.resumo!, nota: r.it.nota })), { nome: firstName || null, quando, lang, whoop: whoopNaFolha });
-    const f = new File([bytes as BlobPart], levarPdfName(quando), { type: "application/pdf" });
-    setFile(f);
-    return f;
+  // O PDF prepara-se logo que a lista muda: no iPhone, partilhar ou abrir um
+  // ficheiro só funciona no próprio toque, sem esperas pelo meio.
+  const temConteudo = comDados.length > 0 || !!whoopNaFolha;
+  const [erroPdf, setErroPdf] = useState(false);
+  useEffect(() => {
+    if (file || !temConteudo) return;
+    let alive = true;
+    setErroPdf(false);
+    (async () => {
+      const { buildLevarPdf, levarPdfName } = await import("@/lib/levar-consulta.pdf");
+      const quando = new Date();
+      const bytes = await buildLevarPdf(comDados.map((r) => ({ resumo: r.resumo!, nota: r.it.nota })), { nome: firstName || null, quando, lang, whoop: whoopNaFolha });
+      if (alive) setFile(new File([bytes as BlobPart], levarPdfName(quando), { type: "application/pdf" }));
+    })().catch(() => { if (alive) setErroPdf(true); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, sig, lang, temConteudo]);
+  const download = () => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url; a.download = file.name; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
-  const download = async () => {
+  const share = () => {
+    if (!file) return;
     setBusy(true);
-    try { const f = await prepare(); if (f) savePdfBytes(new Uint8Array(await f.arrayBuffer()), f.name); }
-    catch { showToast(L("Não foi possível criar o PDF. Tente de novo.", "Couldn't create the PDF. Please try again.")); }
-    finally { setBusy(false); }
+    shareFile(file)
+      .then((r) => { if (r === "tocar_outra_vez") showToast(L("Toque outra vez em Partilhar.", "Tap Share again.")); })
+      .catch(() => showToast(L("Não foi possível partilhar.", "Couldn't share.")))
+      .finally(() => setBusy(false));
   };
-  const share = async () => {
-    setBusy(true);
-    try {
-      const f = await prepare();
-      if (!f) return;
-      const r = await shareFile(f);
-      if (r === "tocar_outra_vez") showToast(L("Toque outra vez em Partilhar.", "Tap Share again."));
-    } catch { showToast(L("Não foi possível partilhar.", "Couldn't share.")); }
-    finally { setBusy(false); }
-  };
+  const pronto = !!file && !busy;
 
   return (
     <SubScreen title={L("Para levar à consulta", "To bring to my appointment")} onBack={() => back("data")}>
@@ -2570,7 +2578,7 @@ function LevarConsultaScreen() {
                     <div className="rv-levar-seq">{resumo.seq}</div>
                     <div className="rv-levar-sub">
                       {resumo.n} {resumo.n === 1 ? L("análise", "result") : L("análises", "results")} · {fmtDay(resumo.from, lang, true)}{resumo.from !== resumo.to ? ` – ${fmtDay(resumo.to, lang, true)}` : ""}
-                      {resumo.ref ? ` · ${L("ref. do laboratório", "lab reference")} ${resumo.ref}` : ""}
+                      {resumo.ref ? ` · ${L("ref. do laboratório", "lab reference")} ${fmtNum(resumo.ref, lang)}` : ""}
                     </div>
                   </>
                 ) : <div className="rv-levar-sub">{L("Sem valores (a análise foi apagada).", "No values (the lab result was deleted).")}</div>}
@@ -2601,13 +2609,19 @@ function LevarConsultaScreen() {
             </div>
           )}
           <div style={{padding: "4px 20px 0", display: "flex", gap: 8}}>
-            <button type="button" className="rv-device-btn" data-tone="primary" style={{flex: 1, minHeight: 44}} disabled={busy || (comDados.length === 0 && !whoopNaFolha)} onClick={share}>
-              {ShareIcon} {L("Partilhar PDF", "Share PDF")}
+            <button type="button" className="rv-device-btn" data-tone="primary"
+              style={{flex: 1, minHeight: 44, display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6}}
+              disabled={!pronto} onClick={share}>
+              <span style={{display: "inline-flex", flex: "none"}}>{ShareIcon}</span>
+              <span>{file || !temConteudo ? L("Partilhar PDF", "Share PDF") : L("A preparar…", "Preparing…")}</span>
             </button>
-            <button type="button" className="rv-device-btn" data-tone="ghost" style={{flex: 1, minHeight: 44}} disabled={busy || (comDados.length === 0 && !whoopNaFolha)} onClick={download}>
+            <button type="button" className="rv-device-btn" data-tone="ghost"
+              style={{flex: 1, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center"}}
+              disabled={!pronto} onClick={download}>
               {L("Descarregar", "Download")}
             </button>
           </div>
+          {erroPdf && <div className="rv-src-note" role="alert" style={{margin: "10px 20px 0"}}>{L("Não foi possível criar o PDF. Feche e abra este ecrã de novo.", "Couldn't create the PDF. Close and reopen this screen.")}</div>}
           <div className="rv-doc-foot" style={{textAlign: "left", margin: "10px 20px 0"}}>
             {L("A lista fica só neste telemóvel.", "The list stays on this phone only.")}
           </div>
