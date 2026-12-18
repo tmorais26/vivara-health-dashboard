@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-start/server";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { acessoValido, apagarWhoop, guardarLigacao, lerDados, ligacaoDe, sincronizar, type Tokens } from "./whoop.conta.server";
+import { acessoValido, apagarWhoop, guardarLigacao, lerAoVivo, lerDados, ligacaoDe, sincronizar, type Tokens } from "./whoop.conta.server";
 import { DADOS_VAZIOS, sonosPrincipais, sonoTotal, type WhoopDados } from "./whoop.dados";
 
 // ─── Whoop OAuth + Data (API v2) ─────────────────────
@@ -400,7 +400,18 @@ export const whoopDados = createServerFn({ method: "GET" })
   })
   .handler(async ({ data }): Promise<{ dados: WhoopDados; ligada: boolean; treinos: boolean; sincronizadaEm: string | null }> => {
     const uid = await utenteDoPedido();
-    if (!uid) return { dados: DADOS_VAZIOS, ligada: false, treinos: false, sincronizadaEm: null };
+    if (!uid) {
+      // Demonstração: Whoop ligada só neste navegador → lê da Whoop, sem guardar.
+      if (!isConfigured()) return { dados: DADOS_VAZIOS, ligada: false, treinos: false, sincronizadaEm: null };
+      const token = await validAccessToken();
+      if (!token) return { dados: DADOS_VAZIOS, ligada: false, treinos: false, sincronizadaEm: null };
+      try {
+        const r = await lerAoVivo(token, data.dias);
+        return { dados: r.dados, ligada: true, treinos: r.treinos, sincronizadaEm: new Date().toISOString() };
+      } catch {
+        return { dados: DADOS_VAZIOS, ligada: false, treinos: false, sincronizadaEm: null };
+      }
+    }
     const l = await ligacaoDe(uid);
     if (!l) return { dados: DADOS_VAZIOS, ligada: false, treinos: false, sincronizadaEm: null };
     return { dados: await lerDados(uid, data.dias), ligada: true, treinos: /\bread:workout\b/.test(l.scopes), sincronizadaEm: l.sincronizada_em };

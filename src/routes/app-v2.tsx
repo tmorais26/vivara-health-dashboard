@@ -1679,7 +1679,6 @@ function useWhoopDados(dias: number) {
     return c && c.dias >= dias && Date.now() - c.at < 120_000 ? { loading: false, v: c.v, erro: false } : { loading: true, v: null, erro: false };
   });
   useEffect(() => {
-    if (mode !== "real") { setSt({ loading: false, v: null, erro: false }); return; }
     const c = whoopDadosCache;
     if (c && c.dias >= dias && Date.now() - c.at < 120_000) { setSt({ loading: false, v: c.v, erro: false }); return; }
     let alive = true;
@@ -1751,10 +1750,13 @@ function WStat({ label, valor: v0, unidade, media: m0, nota }: { label: string; 
 
 function WhoopNotaFonte({ sinc }: { sinc: string | null }) {
   const { L } = useLang();
+  const { mode } = useAccount();
   return (
     <div className="rv-src-note" style={{margin: "18px 20px 0"}}>
-      {L("Valores medidos pela Whoop e guardados na sua conta (até 12 meses). Não são um diagnóstico; fale com o seu médico se tiver dúvidas.",
-         "Values measured by Whoop and kept in your account (up to 12 months). They're not a diagnosis; talk to your doctor if you have questions.")}
+      {mode === "real"
+        ? L("Valores medidos pela Whoop e guardados na sua conta (até 12 meses).", "Values measured by Whoop and kept in your account (up to 12 months).")
+        : L("Valores lidos diretamente da Whoop ligada neste navegador (até 90 dias); na demonstração não ficam guardados.", "Values read straight from the Whoop connected in this browser (up to 90 days); in the demo they aren't stored.")}
+      {" "}{L("Não são um diagnóstico; fale com o seu médico se tiver dúvidas.", "They're not a diagnosis; talk to your doctor if you have questions.")}
       {sinc && <> {L("Sincronizado", "Synced")} {formatRelative(Date.parse(sinc))}.</>}
     </div>
   );
@@ -1766,8 +1768,7 @@ function WhoopEstado({ st, onBack, titulo, children }: { st: ReturnType<typeof u
   const { L } = useLang();
   const { mode } = useAccount();
   let body: ReactNode;
-  if (mode !== "real") body = <div className="rv-src-note" style={{margin: "16px 20px"}}>{L("Disponível na sua conta, com a Whoop ligada.", "Available on your account, with Whoop connected.")}</div>;
-  else if (st.loading && !st.v) body = <div className="rv-login" style={{minHeight: 240}}><div className="rv-modal-spinner" role="status" aria-label={L("A carregar", "Loading")}/></div>;
+  if (st.loading && !st.v) body = <div className="rv-login" style={{minHeight: 240}}><div className="rv-modal-spinner" role="status" aria-label={L("A carregar", "Loading")}/></div>;
   else if (st.erro || !st.v) body = <div className="rv-src-note" style={{margin: "16px 20px"}} role="alert">{L("Não foi possível carregar os dados da Whoop. Tente de novo daqui a pouco.", "Couldn't load your Whoop data. Please try again shortly.")}</div>;
   else if (!st.v.ligada) body = (
     <div className="rv-empty-card" style={{margin: "16px 20px"}}>

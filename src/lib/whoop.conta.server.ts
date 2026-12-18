@@ -153,6 +153,29 @@ export async function sincronizar(uid: string, l: Ligacao, token: string, forcar
   return { feito: true, treinos: temTreinos };
 }
 
+/**
+ * Sem conta (demonstração): lê diretamente da Whoop, sem guardar nada.
+ * Os treinos só vêm se a autorização os incluir (senão a Whoop responde 401/403).
+ */
+export async function lerAoVivo(token: string, dias: number): Promise<{ dados: WhoopDados; treinos: boolean }> {
+  const ate = new Date();
+  const desde = new Date(ate.getTime() - Math.min(Math.max(dias, 1), 90) * 86_400_000);
+  const out: WhoopDados = { recovery: [], sleep: [], cycle: [], workout: [] };
+  for (const t of ["recovery", "sleep", "cycle"] as TipoWhoop[]) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (out[t] as any[]) = (await buscar(t, token, desde, ate)).map((x) => x.dados);
+  }
+  let treinos = true;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    out.workout = (await buscar("workout", token, desde, ate)).map((x) => x.dados) as any[];
+  } catch (e) {
+    const st = (e as { status?: number }).status;
+    if (st === 401 || st === 403) treinos = false; else throw e;
+  }
+  return { dados: out, treinos };
+}
+
 /** Histórico guardado dos últimos `dias` dias. */
 export async function lerDados(uid: string, dias: number): Promise<WhoopDados> {
   const desde = new Date(Date.now() - Math.min(Math.max(dias, 1), 400) * 86_400_000).toISOString();
