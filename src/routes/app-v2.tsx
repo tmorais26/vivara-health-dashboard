@@ -39,6 +39,8 @@ import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type 
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
 import { clearDeviceHealthData } from "@/lib/device-data";
 import { mesmoTitular } from "@/lib/titular";
+import { escolherMedidas, lerMedida, type MedidasUtente } from "@/lib/medidas";
+import { carregarMedidas, guardarMedidas, MEDIDAS_EVENT } from "@/lib/medidas.store";
 import { listarPartilhas, definirPartilha, juntarNomes, textoPartilha, type PartilhaWhoop } from "@/lib/whoop-partilha";
 import { PIN_LEN, MAX_FALHAS, pinFraco, deveBloquear, novaConfig, confere, type LockCfg } from "@/lib/bloqueio";
 import { loadLock, saveLock, clearLock, ofertaRespondida, marcarOferta } from "@/lib/bloqueio.store";
@@ -6823,12 +6825,103 @@ function ScheduleAnalysis() {
 }
 
 // ─── Perfil ──────────────────────────────────────────
+/** Altura, peso e IMC no Perfil: editáveis, e cada valor diz de onde vem. */
+function MedidasPerfil() {
+  const { showToast } = useNav();
+  const { t, L, lang } = useLang();
+  const { mode, uid } = useAccount();
+  const real = mode === "real";
+  const { status: w } = useWhoopStatus();
+  const body = w?.metrics?.body ?? null;
+  const [u, setU] = useState<MedidasUtente | null>(null);
+  const [aberto, setAberto] = useState(false);
+  const [alt, setAlt] = useState("");
+  const [pes, setPes] = useState("");
+  const [erro, setErro] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const ler = () => { carregarMedidas(real, uid ?? null).then((m) => { if (alive) setU(m); }).catch(() => {}); };
+    ler();
+    window.addEventListener(MEDIDAS_EVENT, ler);
+    return () => { alive = false; window.removeEventListener(MEDIDAS_EVENT, ler); };
+  }, [real, uid]);
+  const r = escolherMedidas(u, body, real ? undefined : { heightCm: 168, weightKg: 71.2 });
+  const origem = (m: { origem: string; em?: string | null } | null) =>
+    !m ? L("Toque para pôr", "Tap to add")
+      : m.origem === "whoop" ? L("via Whoop", "via Whoop")
+      : m.origem === "utente" ? (m.em ? L(`por si · ${fmtDay(m.em.slice(0, 10), "pt", true)}`, `by you · ${fmtDay(m.em.slice(0, 10), "en", true)}`) : L("por si", "by you"))
+      : L("demonstração", "demo");
+  const abrir = () => {
+    setAlt(r.altura ? fmtNum(r.altura.v, lang) : ""); setPes(r.peso ? fmtNum(r.peso.v, lang) : ""); setErro(""); setAberto(true);
+  };
+  const guardar = async (usarWhoop = false) => {
+    let altura_cm: number | null = null, peso_kg: number | null = null;
+    if (!usarWhoop) {
+      const a = lerMedida(alt, "altura"), p = lerMedida(pes, "peso");
+      if (a === "erro") { setErro(L("Altura entre 50 e 250 cm (por exemplo 172).", "Height between 50 and 250 cm (e.g. 172).")); return; }
+      if (p === "erro") { setErro(L("Peso entre 20 e 400 kg (por exemplo 67,5).", "Weight between 20 and 400 kg (e.g. 67.5).")); return; }
+      // Valor que não mudou mantém a origem que tinha (Whoop ou demonstração):
+      // só passa a «por si» o que a pessoa alterou ou já tinha posto.
+      const manter = (novo: number | null, atual: { v: number; origem: string } | null) =>
+        novo != null && !(atual && atual.origem !== "utente" && novo === atual.v) ? novo : null;
+      altura_cm = manter(a, r.altura);
+      peso_kg = manter(p, r.peso);
+    }
+    setBusy(true);
+    try {
+      await guardarMedidas(real, uid ?? null, { altura_cm, peso_kg });
+      setAberto(false);
+      showToast(usarWhoop ? L("A usar os valores da Whoop", "Using Whoop's values") : L("Medidas guardadas", "Measurements saved"));
+    } catch { setErro(L("Não foi possível guardar. Tente de novo.", "Couldn't save. Please try again.")); }
+    finally { setBusy(false); }
+  };
+  const stat = (label: string, v: string | null, unid: string, sub: string) => (
+    <button type="button" className="rv-stat rv-stat-btn" onClick={abrir} aria-label={`${label}: ${v ?? "—"} ${unid}. ${L("Editar", "Edit")}`}>
+      <div className="rv-stat-label">{label}</div>
+      <div className="rv-stat-value">{v ?? "—"}{v != null && unid && <span style={{fontSize: 10, color: "var(--fg-50)"}}>{unid}</span>}</div>
+      <div className="rv-stat-src">{sub}</div>
+    </button>
+  );
+  const diferente = (u?.altura_cm != null && body?.heightCm != null && u.altura_cm !== body.heightCm) || (u?.peso_kg != null && body?.weightKg != null && u.peso_kg !== body.weightKg);
+  return (
+    <>
+      <div className="rv-stats" style={{gridTemplateColumns: "repeat(3, 1fr)"}}>
+        {stat(t("profile.height"), r.altura ? fmtNum(r.altura.v, lang) : null, "cm", origem(r.altura))}
+        {stat(t("profile.weight"), r.peso ? fmtNum(r.peso.v, lang) : null, "kg", origem(r.peso))}
+        {stat(t("profile.imc"), r.imc != null ? fmtNum(r.imc, lang) : null, "", r.imc != null ? L("calculado", "calculated") : L("com altura e peso", "needs height and weight"))}
+      </div>
+      {diferente && <div className="rv-src-note" style={{margin: "-6px 20px 14px"}}>{L(`A Whoop tem ${[body?.heightCm != null ? `${fmtNum(body.heightCm, lang)} cm` : null, body?.weightKg != null ? `${fmtNum(body.weightKg, lang)} kg` : null].filter(Boolean).join(" · ")}; mostramos o que pôs aqui.`, `Whoop has ${[body?.heightCm != null ? `${body.heightCm} cm` : null, body?.weightKg != null ? `${body.weightKg} kg` : null].filter(Boolean).join(" · ")}; we show what you entered here.`)}</div>}
+      {aberto && (
+        <Overlay role="dialog" aria-modal="true" aria-labelledby="rv-medidas-title">
+          <div className="rv-modal" style={{alignItems: "stretch", textAlign: "left"}}>
+            <div className="rv-modal-title" id="rv-medidas-title" style={{textAlign: "center"}}>{L("Altura e peso", "Height and weight")}</div>
+            <label className="rv-field-label" htmlFor="rv-alt">{L("Altura (cm)", "Height (cm)")}</label>
+            <input id="rv-alt" className="rv-field-input" inputMode="decimal" value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="172"/>
+            <label className="rv-field-label" htmlFor="rv-pes">{L("Peso (kg)", "Weight (kg)")}</label>
+            <input id="rv-pes" className="rv-field-input" inputMode="decimal" value={pes} onChange={(e) => setPes(e.target.value)} placeholder="67,5"/>
+            {body && (body.heightCm != null || body.weightKg != null) && (
+              <div className="rv-modal-text" style={{textAlign: "left"}}>{L("Na Whoop", "In Whoop")}: {[body.heightCm != null ? `${fmtNum(body.heightCm, lang)} cm` : null, body.weightKg != null ? `${fmtNum(body.weightKg, lang)} kg` : null].filter(Boolean).join(" · ")}</div>
+            )}
+            {erro && <div className="rv-field-error" role="alert">{erro}</div>}
+            <div className="rv-modal-actions">
+              <button className="rv-device-btn" data-tone="ghost" type="button" onClick={() => setAberto(false)}>{L("Cancelar", "Cancel")}</button>
+              <button className="rv-device-btn" data-tone="primary" type="button" disabled={busy} onClick={() => void guardar()}>{L("Guardar", "Save")}</button>
+            </div>
+            {u && body && (body.heightCm != null || body.weightKg != null) && (
+              <button type="button" className="rv-link-btn" style={{alignSelf: "center", marginTop: 4}} disabled={busy} onClick={() => void guardar(true)}>{L("Usar os da Whoop", "Use Whoop's values")}</button>
+            )}
+          </div>
+        </Overlay>
+      )}
+    </>
+  );
+}
+
 function PerfilScreen() {
   const { tema, setTema } = useTema();
   const { go, logout } = useNav();
   const { t, lang, setLang, L } = useLang();
-  const { status: whoopSt } = useWhoopStatus();
-  const corpo = whoopSt?.metrics?.body ?? null;
   const { mode, status: account } = useAccount();
   const copiaPerfil = useCopiaAnalises();
   const real = mode === "real";
@@ -6864,26 +6957,7 @@ function PerfilScreen() {
           </div>
         </div>
 
-        {/* Medidas: altura e peso vêm da Whoop quando está ligada; na demonstração, sem Whoop, os da persona. */}
-        {corpo && (corpo.heightCm != null || corpo.weightKg != null) ? (
-          <>
-            <div className="rv-stats" style={{gridTemplateColumns: "repeat(3, 1fr)"}}>
-              <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">{corpo.heightCm ?? "—"}{corpo.heightCm != null && <span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span>}</div></div>
-              <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">{corpo.weightKg != null ? fmtNum(corpo.weightKg, lang) : "—"}{corpo.weightKg != null && <span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span>}</div></div>
-              <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">{corpo.imc != null ? fmtNum(corpo.imc, lang) : "—"}</div></div>
-            </div>
-            <div style={{margin: "-6px 20px 14px", fontSize: 11, color: "var(--fg-50)"}}>
-              {L("Altura e peso via Whoop (introduzidos na app da Whoop). O IMC é calculado a partir deles.", "Height and weight via Whoop (entered in the Whoop app). BMI is calculated from them.")}
-            </div>
-          </>
-        ) : !real && (
-          <div className="rv-stats">
-            <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">168<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></div></div>
-            <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">71.2<span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span></div></div>
-            <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">25.2</div></div>
-            <div className="rv-stat"><div className="rv-stat-label">{t("profile.waist")}</div><div className="rv-stat-value">82<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></div></div>
-          </div>
-        )}
+        <MedidasPerfil />
 
         <div className="rv-section-head" style={{margin: "0 20px 10px"}}><h3>{L("A minha clínica","My clinic")}</h3></div>
         <div className="rv-list">

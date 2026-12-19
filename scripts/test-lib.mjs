@@ -36,6 +36,7 @@ const store = await bundle("src/lib/patient.store.ts", "patient-store.mjs");
 const ciclo = await bundle("src/lib/ciclo.ts", "ciclo.mjs");
 const lock = await bundle("src/lib/bloqueio.ts", "bloqueio.mjs");
 const wd = await bundle("src/lib/whoop.dados.ts", "whoop-dados.mjs");
+const med = await bundle("src/lib/medidas.ts", "medidas.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -690,6 +691,23 @@ test("compara com o nome da conta", () => {
   assert.equal(mesmoTitular("Rui Almeida da Costa", "Maria Antunes"), "nao");
   assert.equal(mesmoTitular("Rui Almeida", "Rui"), "incerto");
   assert.equal(mesmoTitular("Rui Almeida", "Rui Tavares"), "incerto");
+});
+
+console.log("Altura e peso");
+test("o que a pessoa introduz tem prioridade; senão, a Whoop; o IMC vem dos dois", () => {
+  const w = { heightCm: 165, weightKg: 67 };
+  const r = med.escolherMedidas({ altura_cm: null, peso_kg: 65.5, atualizada_em: "2026-12-19T10:00:00Z" }, w);
+  assert.deepEqual([r.altura.v, r.altura.origem, r.peso.v, r.peso.origem], [165, "whoop", 65.5, "utente"]);
+  assert.equal(r.imc, 24.1);
+  assert.equal(med.escolherMedidas(null, null).imc, null);
+  assert.equal(med.escolherMedidas(null, { heightCm: null, weightKg: null }, { heightCm: 168, weightKg: 71.2 }).altura.origem, "demo");
+});
+test("lê o que a pessoa escreve, com vírgula, e recusa o impossível", () => {
+  assert.equal(med.lerMedida("67,4", "peso"), 67.4);
+  assert.equal(med.lerMedida(" 172 ", "altura"), 172);
+  assert.equal(med.lerMedida("", "peso"), null);
+  assert.equal(med.lerMedida("1,72", "altura"), "erro", "em metros, não em cm");
+  assert.equal(med.lerMedida("abc", "peso"), "erro");
 });
 
 console.log("Bloqueio da app");

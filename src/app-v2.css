@@ -2511,3 +2511,6 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-mon-tile { min-width: 0; }
 .rv-mon-name { overflow-wrap: anywhere; }
 .rv-cta-primary, .rv-cta-ghost { box-sizing: border-box; }
+.rv-stat-btn { appearance: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.rv-stat-btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.rv-stat-src { margin-top: 4px; font-size: 10.5px; color: var(--fg-50); }

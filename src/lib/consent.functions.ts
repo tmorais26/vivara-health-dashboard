@@ -280,6 +280,10 @@ export const exportServerData = createServerFn({ method: "GET" })
       supabaseAdmin.from("consent_events").select("consent_type, action, doc_version, checkbox_id, lang, ip, created_at").eq("user_id", uid).order("created_at"),
       supabaseAdmin.from("account_closures").select("reason, requested_at, export_until").eq("user_id", uid),
     ]);
-    const whoop = await lerDados(uid, 400).catch(() => null);
-    return { profile, consents: (consents ?? []).map((c) => ({ ...c, ip: c.ip == null ? null : String(c.ip) })), closures: closures ?? [], whoop };
+    const whoop = await lerDados(uid, 5000).catch(() => null);
+    type Medidas = { altura_cm: number | null; peso_kg: number | null; atualizada_em: string } | null;
+    const { data: medidasRaw } = await (supabaseAdmin as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: unknown }> } } } })
+      .from("app_medidas").select("altura_cm, peso_kg, atualizada_em").eq("user_id", uid).maybeSingle().catch(() => ({ data: null }));
+    const medidas = (medidasRaw ?? null) as Medidas;
+    return { profile, consents: (consents ?? []).map((c) => ({ ...c, ip: c.ip == null ? null : String(c.ip) })), closures: closures ?? [], whoop, medidas };
   });
