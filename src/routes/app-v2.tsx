@@ -2331,6 +2331,14 @@ function DadosScreen() {
             </div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
+          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={() => go("condicoes")}>
+            <div className="rv-list-icon">{Icon.heart}</div>
+            <div className="rv-list-text">
+              <span className="rv-list-name">{L("Condições","Conditions")}</span>
+              <span className="rv-list-sub">{L("As que tem, num só registo","The ones you have, in one record")}</span>
+            </div>
+            <span className="rv-chev">{Icon.chev}</span>
+          </a>
         </div>
 
         {markers.length > 0 && (
@@ -5238,7 +5246,7 @@ function CondicoesScreen() {
   const statusLabel = (s: ConditionStatus) => (s === "active" ? L("Ativa", "Active") : L("Resolvida", "Resolved"));
 
   return (
-    <SubScreen title={L("Condições", "Conditions")} onBack={() => (view === "form" ? setView("list") : back("profile"))}>
+    <SubScreen title={L("Condições", "Conditions")} onBack={() => (view === "form" ? setView("list") : back("data"))}>
       {view === "list" ? (
         <>
           <p className="rv-cond-intro">
@@ -6859,7 +6867,7 @@ function PerfilScreen() {
         {/* Medidas: altura e peso vêm da Whoop quando está ligada; na demonstração, sem Whoop, os da persona. */}
         {corpo && (corpo.heightCm != null || corpo.weightKg != null) ? (
           <>
-            <div className="rv-stats">
+            <div className="rv-stats" style={{gridTemplateColumns: "repeat(3, 1fr)"}}>
               <div className="rv-stat"><div className="rv-stat-label">{t("profile.height")}</div><div className="rv-stat-value">{corpo.heightCm ?? "—"}{corpo.heightCm != null && <span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span>}</div></div>
               <div className="rv-stat"><div className="rv-stat-label">{t("profile.weight")}</div><div className="rv-stat-value">{corpo.weightKg != null ? fmtNum(corpo.weightKg, lang) : "—"}{corpo.weightKg != null && <span style={{fontSize: 10, color: "var(--fg-50)"}}>kg</span>}</div></div>
               <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">{corpo.imc != null ? fmtNum(corpo.imc, lang) : "—"}</div></div>
@@ -6921,14 +6929,6 @@ function PerfilScreen() {
             <div className="rv-list-text">
               <span className="rv-list-name">{L("Análises carregadas","Uploaded labs")}</span>
               <span className="rv-list-sub">{copiaPerfil.on ? L("No telemóvel e na sua conta · apagar e exportar","On your phone and in your account · delete and export") : L("Guardadas no dispositivo · apagar e exportar","Stored on device · delete and export")}</span>
-            </div>
-            <span className="rv-chev">{Icon.chev}</span>
-          </a>
-          <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("condicoes"); }}>
-            <div className="rv-list-icon">{Icon.pulse}</div>
-            <div className="rv-list-text">
-              <span className="rv-list-name">{L("Condições","Conditions")}</span>
-              <span className="rv-list-sub">{L("As que tem, num só registo","The ones you have, in one record")}</span>
             </div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
