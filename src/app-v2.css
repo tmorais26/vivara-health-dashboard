@@ -2505,3 +2505,9 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-home .rv-w-section { margin-top: 22px; }
 .rv-up-confirm { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--fg); cursor: pointer; }
 .rv-up-confirm input { width: 20px; height: 20px; accent-color: var(--fg); flex: none; }
+
+/* Grelha de cartões: duas colunas iguais, mesmo com nomes compridos. */
+.rv-mon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rv-mon-tile { min-width: 0; }
+.rv-mon-name { overflow-wrap: anywhere; }
+.rv-cta-primary, .rv-cta-ghost { box-sizing: border-box; }

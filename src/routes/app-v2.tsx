@@ -2555,7 +2555,7 @@ function CicloScreen() {
             ))}
             <textarea className="rv-diary-textarea" style={{marginTop: 14}} rows={2} maxLength={300} value={nota} onChange={(e) => setNota(e.target.value)}
               placeholder={L("Nota (opcional)", "Note (optional)")}/>
-            <button type="button" className="rv-cta-primary" style={{marginTop: 12, width: "100%"}} onClick={guardar}>{L("Guardar dia", "Save day")}</button>
+            <button type="button" className="rv-cta-primary" style={{margin: "12px 0 0", width: "100%"}} onClick={guardar}>{L("Guardar dia", "Save day")}</button>
           </>
         )}
       </div>
@@ -7207,7 +7207,7 @@ function AnalisesGuardadasScreen() {
 
       {uploads.length > 0 && (
         <div style={{padding: "4px 20px 0"}}>
-          <button className="rv-cta-ghost" style={{width: "100%"}} onClick={exportAll}>
+          <button className="rv-cta-ghost" style={{margin: 0, width: "100%"}} onClick={exportAll}>
             {L("Exportar cópia dos valores","Export a copy of the values")}
           </button>
           <div className="rv-doc-foot" style={{textAlign: "left", margin: "10px 0 0"}}>
@@ -8335,7 +8335,7 @@ function EquipaScreen() {
         ))}
       </div>
       <div style={{padding: "16px 20px"}}>
-        <button className="rv-cta-ghost" onClick={() => showToast(L("Convite enviado","Invitation sent"))} style={{width: "100%"}}>{L("Convidar profissional","Invite professional")}</button>
+        <button className="rv-cta-ghost" onClick={() => showToast(L("Convite enviado","Invitation sent"))} style={{margin: 0, width: "100%"}}>{L("Convidar profissional","Invite professional")}</button>
       </div>
     </SubScreen>
   );
@@ -9189,7 +9189,7 @@ function PlanosScreen({ estado, onChange, onLogout, onBack }: {
             {erro && <div className="rv-field-error" role="alert" style={{margin: "0 20px 10px", fontSize: 13}}>{erro}</div>}
             {plano && (
               <div style={{padding: "0 20px"}}>
-                <button type="button" className="rv-cta-primary" style={{width: "100%"}} onClick={comecar} disabled={fase === "a_abrir"}>
+                <button type="button" className="rv-cta-primary" style={{margin: 0, width: "100%"}} onClick={comecar} disabled={fase === "a_abrir"}>
                   {fase === "a_abrir" ? L("A abrir…","Opening…")
                     : dias > 0 ? L(`Começar ${dias} dias grátis`, `Start ${dias}-day free trial`)
                     : L(`Subscrever · ${fmtPreco(plano.valor, lang)}`, `Subscribe · ${fmtPreco(plano.valor, lang)}`)}
@@ -10249,7 +10249,7 @@ function BloqueioScreen() {
       </div>
       {!cfg ? (
         <div style={{padding: "18px 20px 0"}}>
-          <button type="button" className="rv-cta-primary" style={{width: "100%"}} onClick={() => setPasso("novo")}>{L("Ativar bloqueio", "Turn on lock")}</button>
+          <button type="button" className="rv-cta-primary" style={{margin: 0, width: "100%"}} onClick={() => setPasso("novo")}>{L("Ativar bloqueio", "Turn on lock")}</button>
         </div>
       ) : (
         <>
