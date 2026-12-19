@@ -2192,9 +2192,26 @@ function WhoopAntesDaColheita({ iso }: { iso: string }) {
 
 const addDiasIso = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** Objetivos definidos pela equipa clínica (ainda não vêm do portal: só na demonstração). */
+function ObjetivosClinicos() {
+  const { t, L } = useLang();
+  return (
+    <>
+      <div className="rv-bio-section-head"><span className="rv-dot"/>{t("profile.goals")} · <span style={{fontWeight: 400, textTransform: "none", letterSpacing: 0}}>{t("profile.goalsBy")}</span></div>
+      <div className="rv-goals">
+        <div className="rv-goal" data-tone="watch"><span className="rv-goal-name">HbA1c &lt; 5,4 %</span><span className="rv-goal-state">5,7 → {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "55%"}}/></div></div>
+        <div className="rv-goal" data-tone="watch"><span className="rv-goal-name">ApoB &lt; 80 mg/dL</span><span className="rv-goal-state">102 → {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "30%"}}/></div></div>
+        <div className="rv-goal"><span className="rv-goal-name">Vit. D &gt; 50 ng/mL</span><span className="rv-goal-state">52 ✓</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "100%"}}/></div></div>
+        <div className="rv-goal"><span className="rv-goal-name">{L("Sono profundo","Deep sleep")} ≥ 70 min</span><span className="rv-goal-state">68 ≈ {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "92%"}}/></div></div>
+      </div>
+    </>
+  );
+}
+
 function DadosScreen() {
   const { go } = useNav();
   const { t, L } = useLang();
+  const { mode } = useAccount();
   const [panelId, setPanelId] = useState<string | null>(null);
   // Os valores confirmados nas análises carregadas substituem os do painel de
   // demonstração — é aqui que "ir para o histórico" acontece. Numa conta real
@@ -2260,6 +2277,8 @@ function DadosScreen() {
             <button className="rv-cta-ghost" style={{margin: "12px 0 0", width: "100%"}} onClick={() => go("upload")}>{L("Carregar análise","Upload lab result")}</button>
           </div>
         ) : <BioStateSummary markers={gridList} />}
+        {/* Objetivos da equipa clínica: são sobre os seus valores, por isso vivem em Dados. */}
+        {mode !== "real" && panelId === null && <ObjetivosClinicos />}
         {uploadedCount > 0 && (
           <div className="rv-bio-fromyou">
             {L(`${uploadedCount} valores vêm das suas análises carregadas`,
@@ -6856,19 +6875,6 @@ function PerfilScreen() {
             <div className="rv-stat"><div className="rv-stat-label">{t("profile.imc")}</div><div className="rv-stat-value">25.2</div></div>
             <div className="rv-stat"><div className="rv-stat-label">{t("profile.waist")}</div><div className="rv-stat-value">82<span style={{fontSize: 10, color: "var(--fg-50)"}}>cm</span></div></div>
           </div>
-        )}
-
-        {/* Objetivos: ainda não vêm do portal; só na demonstração. */}
-        {!real && (
-          <>
-        <div className="rv-section-head" style={{margin: "0 20px 10px"}}><h3>{t("profile.goals")}</h3><span style={{fontSize: 11, color: "var(--fg-50)"}}>{t("profile.goalsBy")}</span></div>
-        <div className="rv-goals">
-          <div className="rv-goal" data-tone="watch"><span className="rv-goal-name">HbA1c &lt; 5.4 %</span><span className="rv-goal-state">5.7 → {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "55%"}}/></div></div>
-          <div className="rv-goal" data-tone="watch"><span className="rv-goal-name">ApoB &lt; 80 mg/dL</span><span className="rv-goal-state">102 → {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "30%"}}/></div></div>
-          <div className="rv-goal"><span className="rv-goal-name">Vit. D &gt; 50 ng/mL</span><span className="rv-goal-state">52 ✓</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "100%"}}/></div></div>
-          <div className="rv-goal"><span className="rv-goal-name">{L("Sono profundo","Deep sleep")} ≥ 70 min</span><span className="rv-goal-state">68 ≈ {L("alvo","target")}</span><div className="rv-goal-bar"><div className="rv-goal-fill" style={{width: "92%"}}/></div></div>
-        </div>
-          </>
         )}
 
         <div className="rv-section-head" style={{margin: "0 20px 10px"}}><h3>{L("A minha clínica","My clinic")}</h3></div>
