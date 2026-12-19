@@ -408,12 +408,12 @@ export const whoopDisconnect = createServerFn({ method: "POST" }).middleware([at
   return { ok: true };
 });
 
-/** Histórico guardado na conta, para os ecrãs de Dados (até 12 meses). */
+/** Histórico guardado na conta, para os ecrãs de Dados (todo o que a Whoop tiver). */
 export const whoopDados = createServerFn({ method: "GET" })
   .middleware([attachSupabaseAuth])
   .inputValidator((raw: unknown) => {
     const d = Number((raw as { dias?: unknown })?.dias);
-    return { dias: Number.isFinite(d) ? Math.min(Math.max(Math.round(d), 1), 366) : 30 };
+    return { dias: Number.isFinite(d) ? Math.min(Math.max(Math.round(d), 1), 5000) : 30 };
   })
   .handler(async ({ data }): Promise<{ dados: WhoopDados; ligada: boolean; treinos: boolean; sincronizadaEm: string | null }> => {
     const uid = await utenteDoPedido();

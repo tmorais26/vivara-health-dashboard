@@ -626,6 +626,21 @@ test("recuperação de hoje é a do ciclo atual, não a primeira da lista", () =
   assert.equal(wd.recuperacaoAtual(semHoje).doCicloAtual, false, "a de ontem fica marcada, não passa por hoje");
 });
 
+test("períodos longos: semanas a começar à segunda e meses, com média", () => {
+  const serie = [
+    { dia: "2026-12-13", v: 40 }, // domingo
+    { dia: "2026-12-14", v: 50 }, // segunda
+    { dia: "2026-12-15", v: null },
+    { dia: "2026-12-16", v: 70 },
+  ];
+  assert.deepEqual(wd.agrupar(serie, "semana"), [
+    { dia: "2026-12-07", ate: "2026-12-13", v: 40 },
+    { dia: "2026-12-14", ate: "2026-12-16", v: 60 },
+  ]);
+  assert.deepEqual(wd.agrupar([{ dia: "2026-11-30", v: 10 }, { dia: "2026-12-01", v: 20 }, { dia: "2026-12-02", v: 30 }], "mes").map((x) => [x.dia, x.v]), [["2026-11-01", 10], ["2026-12-01", 25]]);
+  assert.equal(wd.agrupamentoPara(30), "dia"); assert.equal(wd.agrupamentoPara(365), "semana"); assert.equal(wd.agrupamentoPara(2000), "mes");
+});
+
 test("nomes de desporto e durações", () => {
   assert.equal(wd.nomeDesporto("running"), "Corrida"); assert.equal(wd.nomeDesporto("ice-hockey"), "Ice hockey"); assert.equal(wd.nomeDesporto("running", "en"), "Running");
   assert.equal(wd.fmtMin(445), "7 h 25 min"); assert.equal(wd.fmtMin(65, "en"), "1h 5m"); assert.equal(wd.fmtMin(null), "—");

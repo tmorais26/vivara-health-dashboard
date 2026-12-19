@@ -115,6 +115,35 @@ export function seriePorDia<T extends WRecovery | WSleep | WCycle | WWorkout>(it
   return out;
 }
 
+export type Agrupamento = "dia" | "semana" | "mes";
+/** Dia, semana ou mês, conforme o período: barras que ainda se leem num ecrã de telemóvel. */
+export const agrupamentoPara = (dias: number): Agrupamento => (dias <= 90 ? "dia" : dias <= 400 ? "semana" : "mes");
+
+/** Junta a série por dia em semanas (a começar à segunda) ou meses: média de cada uma. */
+export function agrupar(serie: Array<{ dia: string; v: number | null }>, modo: Agrupamento): Array<{ dia: string; ate: string; v: number | null }> {
+  if (modo === "dia") return serie.map((x) => ({ dia: x.dia, ate: x.dia, v: x.v }));
+  const chave = (dia: string) => {
+    if (modo === "mes") return `${dia.slice(0, 7)}-01`;
+    const d = new Date(`${dia}T12:00:00Z`);
+    const dow = (d.getUTCDay() + 6) % 7; // segunda = 0
+    return new Date(d.getTime() - dow * 86_400_000).toISOString().slice(0, 10);
+  };
+  const grupos = new Map<string, { ate: string; vals: Array<number | null> }>();
+  for (const x of serie) {
+    const k = chave(x.dia);
+    const g = grupos.get(k) ?? { ate: x.dia, vals: [] };
+    g.vals.push(x.v); g.ate = x.dia;
+    grupos.set(k, g);
+  }
+  return [...grupos.entries()].map(([dia, g]) => ({ dia, ate: g.ate, v: media(g.vals, 1) }));
+}
+
+/** Primeiro dia com registos (para o período «Tudo»). */
+export function primeiroDia(d: WhoopDados): string | null {
+  const todos = [...d.recovery, ...d.sleep, ...d.cycle, ...d.workout].map(diaDe).sort();
+  return todos[0] ?? null;
+}
+
 /** Média dos valores existentes (null se não houver nenhum). */
 export function media(vals: Array<number | null>, casas = 0): number | null {
   const v = vals.filter((x): x is number => typeof x === "number");

@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useContext, createContext, useRef, useCallback, useEffect, useId, useMemo, Fragment, type ReactNode } from "react";
 import { whoopAuthUrl, whoopExchange, whoopStatus, whoopDisconnect, type WhoopStatus, whoopDados } from "@/lib/whoop.server";
-import { recuperacaoAtual, diaLisboa, diaDe, seriePorDia, media, sonosPrincipais, sonoTotal, fmtMin, nomeDesporto, doDia, resumo, type WhoopDados, type WRecovery, type WSleep, type WWorkout } from "@/lib/whoop.dados";
+import { recuperacaoAtual, agrupar, agrupamentoPara, primeiroDia, type Agrupamento, diaLisboa, diaDe, seriePorDia, media, sonosPrincipais, sonoTotal, fmtMin, nomeDesporto, doDia, resumo, type WhoopDados, type WRecovery, type WSleep, type WWorkout } from "@/lib/whoop.dados";
 import { translate, LANG_STORAGE_KEY, type Lang } from "@/lib/app-v2-i18n";
 import type { ExtractedDoc, ParsedValue } from "@/lib/lab-parse";
 import { toCanonical, fmtNum } from "@/lib/lab-units";
@@ -1672,7 +1672,48 @@ function PeriodChips({ className = "rv-dados-period" }: { className?: string }) 
 // Só valores medidos pela Whoop e tendências. Sem interpretação médica.
 type WhoopDadosResp = { dados: WhoopDados; ligada: boolean; treinos: boolean; sincronizadaEm: string | null };
 let whoopDadosCache: { dias: number; at: number; v: WhoopDadosResp } | null = null;
-const WHOOP_PERIODOS = [7, 30, 90] as const;
+function FasesSono({ s }: { s: WSleep }) {
+  const { L, lang } = useLang();
+  const partes = [
+    { k: "deep", label: L("Profundo", "Deep"), v: s.deep ?? 0, cor: "var(--ring1a, #284C29)" },
+    { k: "rem", label: "REM", v: s.rem ?? 0, cor: "var(--ring2a, #CBDD8D)" },
+    { k: "light", label: L("Leve", "Light"), v: s.light ?? 0, cor: "var(--ring3a, #8F8A82)" },
+    { k: "awake", label: L("Acordado", "Awake"), v: s.awake ?? 0, cor: "var(--fg-30)" },
+  ];
+  const tot = partes.reduce((a, p) => a + p.v, 0) || 1;
+  return (
+    <div className="rv-wd-fases">
+      <div className="rv-wd-fases-bar" role="img" aria-label={partes.map((p) => `${p.label} ${fmtMin(p.v, lang)}`).join(", ")}>
+        {partes.map((p) => p.v > 0 && <span key={p.k} style={{flexGrow: p.v, background: p.cor}}/>)}
+      </div>
+      <ul className="rv-wd-legend">
+        {partes.map((p) => (
+          <li key={p.k}><span className="rv-wd-dot" style={{background: p.cor}}/>{p.label}<b>{fmtMin(p.v, lang)}</b><small>{Math.round((p.v / tot) * 100)}%</small></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+
+function ZonasFc({ zones }: { zones: number[] }) {
+  const { L } = useLang();
+  const tot = zones.reduce((a, b) => a + b, 0);
+  if (!tot) return null;
+  const cores = ["var(--fg-10)", "#8F8A82", "#CBDD8D", "#E8B04B", "#D9783A", "#B4380A"];
+  return (
+    <div className="rv-wd-zonas" role="img" aria-label={L("Tempo por zona de FC", "Time per HR zone") + ": " + zones.map((z, i) => `Z${i} ${z} min`).join(", ")}>
+      {zones.map((z, i) => z > 0 && <span key={i} style={{flexGrow: z, background: cores[i]}} title={`Z${i}: ${z} min`}/>)}
+    </div>
+  );
+}
+
+
+const TUDO = 5000;
+const WHOOP_PERIODOS = [
+  { d: 7, pt: "7 dias", en: "7 days" }, { d: 30, pt: "30 dias", en: "30 days" }, { d: 90, pt: "90 dias", en: "90 days" },
+  { d: 365, pt: "1 ano", en: "1 year" }, { d: TUDO, pt: "Tudo", en: "All" },
+] as const;
 
 function useWhoopDados(dias: number) {
   const fn = useServerFn(whoopDados);
@@ -1699,35 +1740,66 @@ function useHojeLisboa(): string {
   return diaLisboa(hoje.toISOString());
 }
 
+/** Dias efetivos do período: em «Tudo», desde o primeiro registo. */
+function diasDoPeriodo(dias: number, d: WhoopDados, hoje: string): number {
+  if (dias !== TUDO) return dias;
+  const p = primeiroDia(d);
+  if (!p) return 30;
+  return Math.max(30, Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${p}T12:00:00Z`)) / 86_400_000) + 1);
+}
+
 function PeriodoWhoop({ dias, onChange }: { dias: number; onChange: (d: number) => void }) {
   const { L } = useLang();
   return (
     <div className="rv-view-toggle rv-wd-periodo" role="group" aria-label={L("Período", "Period")}>
-      {WHOOP_PERIODOS.map((d) => (
-        <button key={d} type="button" data-active={dias === d || undefined} onClick={() => onChange(d)}>{L(`${d} dias`, `${d} days`)}</button>
+      {WHOOP_PERIODOS.map((p) => (
+        <button key={p.d} type="button" data-active={dias === p.d || undefined} onClick={() => onChange(p.d)}>{L(p.pt, p.en)}</button>
       ))}
     </div>
   );
 }
 
-/** Barras por dia (um valor por dia; dias sem valor ficam vazios). */
-function BarrasDia({ serie, max, cor = "var(--lime)", label, fmt }: {
-  serie: Array<{ dia: string; v: number | null }>; max?: number; cor?: string; label: string; fmt: (v: number) => string;
+const fmtDiaW = (dia: string, lang: Lang, ano = false) =>
+  new Date(`${dia}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { weekday: "short", day: "numeric", month: "short", ...(ano ? { year: "numeric" } : {}) });
+
+/** Nome de uma barra: o dia, «Semana de 7 dez» ou «dez 2026». */
+function nomeGrupo(g: { dia: string; ate: string }, modo: Agrupamento, lang: Lang): string {
+  if (modo === "dia") return fmtDiaW(g.dia, lang, g.dia.slice(0, 4) !== new Date().toISOString().slice(0, 4));
+  if (modo === "semana") {
+    const d = new Date(`${g.dia}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { day: "numeric", month: "short", year: "numeric" });
+    return lang === "en" ? `Week of ${d}` : `Semana de ${d}`;
+  }
+  return new Date(`${g.dia}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { month: "long", year: "numeric" });
+}
+
+/** Barras (por dia, semana ou mês). Tocar numa barra escolhe-a. */
+function BarrasDia({ serie, max, cor = "var(--lime)", label, fmt, sel, onSel }: {
+  serie: Array<{ dia: string; ate?: string; v: number | null }>; max?: number; cor?: string; label: string; fmt: (v: number) => string;
+  sel?: string | null; onSel?: (dia: string | null) => void;
 }) {
-  const { lang } = useLang();
+  const { L, lang } = useLang();
   const vals = serie.map((s) => s.v).filter((v): v is number => v != null);
   const top = max ?? Math.max(1, ...vals);
   const w = 320, h = 96, n = serie.length, gap = n > 40 ? 1 : 3, bw = Math.max(1, (w - gap * (n - 1)) / n);
-  const primeiro = serie[0]?.dia, ultimo = serie[n - 1]?.dia;
-  const d = (k?: string) => k ? new Date(`${k}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { day: "numeric", month: "short" }) : "";
+  const primeiro = serie[0]?.dia, ultimo = serie[n - 1]?.ate ?? serie[n - 1]?.dia;
+  const d = (k?: string) => k ? new Date(`${k}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { day: "numeric", month: "short", ...(n > 90 || serie.length * 7 > 400 ? { year: "2-digit" } : {}) }) : "";
   return (
     <figure className="rv-wd-chart">
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img" aria-label={`${label}: ${vals.length ? `${fmt(Math.min(...vals))}–${fmt(Math.max(...vals))}` : "—"}`}>
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img"
+        aria-label={`${label}: ${vals.length ? `${fmt(Math.min(...vals))}–${fmt(Math.max(...vals))}` : "—"}. ${L("Toque numa barra para ver esse dia.", "Tap a bar to see that day.")}`}>
         {serie.map((s, i) => {
           const bh = s.v == null ? 0 : Math.max(2, (s.v / top) * (h - 4));
-          return s.v == null
-            ? <rect key={s.dia} x={i * (bw + gap)} y={h - 2} width={bw} height={2} rx={1} fill="var(--fg-10)"><title>{`${d(s.dia)}: —`}</title></rect>
-            : <rect key={s.dia} x={i * (bw + gap)} y={h - bh} width={bw} height={bh} rx={Math.min(3, bw / 2)} fill={cor}><title>{`${d(s.dia)}: ${fmt(s.v)}`}</title></rect>;
+          const apagada = sel != null && sel !== s.dia;
+          const x = i * (bw + gap);
+          return (
+            <g key={s.dia} onClick={onSel && s.v != null ? () => onSel(sel === s.dia ? null : s.dia) : undefined} style={onSel && s.v != null ? { cursor: "pointer" } : undefined}>
+              <rect x={x - gap / 2} y={0} width={bw + gap} height={h} fill="transparent"/>
+              {s.v == null
+                ? <rect x={x} y={h - 2} width={bw} height={2} rx={1} fill="var(--fg-10)"/>
+                : <rect x={x} y={h - bh} width={bw} height={bh} rx={Math.min(3, bw / 2)} fill={cor} opacity={apagada ? 0.35 : 1}/>}
+              <title>{`${d(s.dia)}: ${s.v == null ? "—" : fmt(s.v)}`}</title>
+            </g>
+          );
         })}
       </svg>
       <figcaption className="rv-wd-axis"><span>{d(primeiro)}</span><span>{d(ultimo)}</span></figcaption>
@@ -1745,7 +1817,7 @@ function WStat({ label, valor: v0, unidade, media: m0, nota }: { label: string; 
     <div className="rv-wd-stat">
       <span className="rv-wd-stat-label">{label}</span>
       <span className="rv-wd-stat-val">{valor ?? "—"}{valor != null && unidade && <small>{unidade}</small>}</span>
-      {media !== undefined && <span className="rv-wd-stat-sub">{L("Média", "Average")} {media ?? "—"}{media != null && unidade ? ` ${unidade}` : ""}</span>}
+      {media !== undefined && <span className="rv-wd-stat-sub">{L("Média do período", "Period average")} {media ?? "—"}{media != null && unidade ? ` ${unidade}` : ""}</span>}
       {nota && <span className="rv-wd-stat-sub">{nota}</span>}
     </div>
   );
@@ -1757,7 +1829,7 @@ function WhoopNotaFonte({ sinc }: { sinc: string | null }) {
   return (
     <div className="rv-src-note" style={{margin: "18px 20px 0"}}>
       {mode === "real"
-        ? L("Valores medidos pela Whoop e guardados na sua conta (até 12 meses).", "Values measured by Whoop and kept in your account (up to 12 months).")
+        ? L("Valores medidos pela Whoop e guardados na sua conta: todo o histórico que a Whoop tiver, que vai chegando aos poucos.", "Values measured by Whoop and kept in your account: all the history Whoop has, arriving bit by bit.")
         : L("Valores lidos diretamente da Whoop ligada neste navegador (até 90 dias); na demonstração não ficam guardados.", "Values read straight from the Whoop connected in this browser (up to 90 days); in the demo they aren't stored.")}
       {" "}{L("Não são um diagnóstico; fale com o seu médico se tiver dúvidas.", "They're not a diagnosis; talk to your doctor if you have questions.")}
       {sinc && <> {L("Sincronizado", "Synced")} {formatRelative(Date.parse(sinc))}.</>}
@@ -1765,11 +1837,10 @@ function WhoopNotaFonte({ sinc }: { sinc: string | null }) {
   );
 }
 
-/** Estados comuns: demonstração, a carregar, sem ligação, sem dados. */
+/** Estados comuns: a carregar, erro, sem ligação. */
 function WhoopEstado({ st, onBack, titulo, children }: { st: ReturnType<typeof useWhoopDados>; onBack: () => void; titulo: string; children: (v: WhoopDadosResp) => ReactNode }) {
   const { go } = useNav();
   const { L } = useLang();
-  const { mode } = useAccount();
   let body: ReactNode;
   if (st.loading && !st.v) body = <div className="rv-login" style={{minHeight: 240}}><div className="rv-modal-spinner" role="status" aria-label={L("A carregar", "Loading")}/></div>;
   else if (st.erro || !st.v) body = <div className="rv-src-note" style={{margin: "16px 20px"}} role="alert">{L("Não foi possível carregar os dados da Whoop. Tente de novo daqui a pouco.", "Couldn't load your Whoop data. Please try again shortly.")}</div>;
@@ -1784,67 +1855,103 @@ function WhoopEstado({ st, onBack, titulo, children }: { st: ReturnType<typeof u
   return <SubScreen title={titulo} onBack={onBack}>{body}</SubScreen>;
 }
 
+/** Lista «Dia a dia»: uma linha por dia com registo, do mais recente para trás. Tocar escolhe o dia. */
+function DiaADia({ colunas, linhas, sel, onSel }: {
+  colunas: string[]; linhas: Array<{ dia: string; vals: Array<string | null> }>; sel: string | null; onSel: (dia: string | null) => void;
+}) {
+  const { L, lang } = useLang();
+  const [n, setN] = useState(14);
+  if (!linhas.length) return null;
+  const grid = { gridTemplateColumns: `minmax(92px, 1.4fr) repeat(${colunas.length}, minmax(0, 1fr))` };
+  return (
+    <div className="rv-wd-diario">
+      <div className="rv-sub-section-head">{L("Dia a dia", "Day by day")}</div>
+      <div className="rv-wd-diario-head" style={grid} aria-hidden="true"><span/>{colunas.map((c) => <span key={c}>{c}</span>)}</div>
+      <ul className="rv-wd-diario-lista">
+        {linhas.slice(0, n).map((l) => (
+          <li key={l.dia}>
+            <button type="button" className="rv-wd-diario-linha" style={grid} data-sel={sel === l.dia || undefined} aria-pressed={sel === l.dia}
+              onClick={() => { onSel(sel === l.dia ? null : l.dia); window.scrollTo?.({ top: 0, behavior: "smooth" }); }}>
+              <span className="rv-wd-diario-dia">{fmtDiaW(l.dia, lang, l.dia.slice(0, 4) !== new Date().toISOString().slice(0, 4))}</span>
+              {l.vals.map((v, i) => <span key={i}>{v ?? "—"}</span>)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {linhas.length > n && (
+        <button type="button" className="rv-cta-ghost" style={{margin: "10px 20px 0", width: "calc(100% - 40px)"}} onClick={() => setN(n + 30)}>
+          {L(`Mostrar mais (${linhas.length - n})`, `Show more (${linhas.length - n})`)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Cabeçalho do ecrã: o dia escolhido (ou hoje) e a forma de voltar a hoje. */
+function HeroWhoop({ titulo, valor, unidade, sub, escolhido, onLimpar }: { titulo: string; valor: string | null; unidade?: string; sub?: ReactNode; escolhido: boolean; onLimpar: () => void }) {
+  const { L } = useLang();
+  return (
+    <div className="rv-wd-hero">
+      <span className="rv-wd-hero-label">{titulo}{escolhido && <button type="button" className="rv-link-btn" style={{marginLeft: 8, textTransform: "none", letterSpacing: 0}} onClick={onLimpar}>{L("Voltar a hoje", "Back to today")}</button>}</span>
+      <span className={`rv-wd-hero-val${valor && valor.length > 5 ? " rv-wd-hero-txt" : ""}`}>{valor ?? "—"}{valor != null && unidade && <small>{unidade}</small>}</span>
+      {sub && <span className="rv-wd-stat-sub">{sub}</span>}
+    </div>
+  );
+}
+
 function WRecuperacaoScreen() {
   const { back } = useNav();
-  const { L } = useLang();
+  const { L, lang } = useLang();
   const [dias, setDias] = useState(30);
+  const [sel, setSel] = useState<string | null>(null);
   const st = useWhoopDados(dias);
   const hoje = useHojeLisboa();
   return (
     <WhoopEstado st={st} titulo={L("Recuperação", "Recovery")} onBack={() => back("data")}>
       {(v) => {
         const d = v.dados;
-        const { rec: ult, doCicloAtual } = recuperacaoAtual(d);
-        const s = (p: (x: WRecovery) => number | null) => seriePorDia(d.recovery, p, dias, hoje);
+        const n = diasDoPeriodo(dias, d, hoje);
+        const modo = agrupamentoPara(n);
+        const s = (p: (x: WRecovery) => number | null) => seriePorDia(d.recovery, p, n, hoje);
         const m = (p: (x: WRecovery) => number | null, c = 0) => media(s(p).map((x) => x.v), c);
-        const serieRec = s((x) => x.recovery);
+        const grupos = agrupar(s((x) => x.recovery), modo);
+        const { rec: atual, doCicloAtual } = recuperacaoAtual(d);
+        // Dia (ou semana/mês) escolhido; sem escolha, o de hoje.
+        const g = sel ? grupos.find((x) => x.dia === sel) ?? null : null;
+        const doDiaSel = g && modo === "dia" ? [...d.recovery].filter((r) => diaDe(r) === g.dia).sort((a, b) => Date.parse(b.t) - Date.parse(a.t))[0] ?? null : null;
+        const noGrupo = (p: (x: WRecovery) => number | null, c = 0) => g ? media(s(p).filter((x) => x.dia >= g.dia && x.dia <= g.ate).map((x) => x.v), c) : null;
+        const mostra = g && modo !== "dia"
+          ? { recovery: noGrupo((x) => x.recovery), hrv: noGrupo((x) => x.hrv), rhr: noGrupo((x) => x.rhr), spo2: noGrupo((x) => x.spo2, 1), skinTemp: noGrupo((x) => x.skinTemp, 1) }
+          : doDiaSel ?? atual;
+        const titulo = g ? `${nomeGrupo(g, modo, lang)}${modo !== "dia" ? ` · ${L("média", "average")}` : ""}`
+          : atual && doCicloAtual ? L("Hoje", "Today")
+          : atual ? L(`Última · ${fmtDiaW(diaDe(atual), lang)} (a de hoje ainda está a ser calculada)`, `Latest · ${fmtDiaW(diaDe(atual), lang)} (today's is still being calculated)`)
+          : L("Ainda sem recuperação", "No recovery yet");
+        const linhas = [...d.recovery].filter((r) => diaDe(r) >= (grupos[0]?.dia ?? hoje)).sort((a, b) => Date.parse(b.t) - Date.parse(a.t))
+          .map((r) => ({ dia: diaDe(r), vals: [r.recovery != null ? `${r.recovery}%` : null, r.hrv != null ? `${r.hrv}` : null, r.rhr != null ? `${r.rhr}` : null, fmtW(r.skinTemp, lang)] }));
         return (
           <>
-            <PeriodoWhoop dias={dias} onChange={setDias}/>
-            <div className="rv-wd-hero">
-              <span className="rv-wd-hero-label">{ult && doCicloAtual ? L("Hoje", "Today") : ult ? L(`Última · ${fmtDay(diaDe(ult), "pt", true)} (a de hoje ainda está a ser calculada)`, `Latest · ${fmtDay(diaDe(ult), "en", true)} (today's is still being calculated)`) : L("Ainda sem recuperação", "No recovery yet")}</span>
-              <span className="rv-wd-hero-val">{ult?.recovery ?? "—"}{ult?.recovery != null && <small>%</small>}</span>
-              <span className="rv-wd-stat-sub">{L(`Média de ${dias} dias`, `${dias}-day average`)}: {m((x) => x.recovery) ?? "—"}{m((x) => x.recovery) != null ? "%" : ""}</span>
-            </div>
-            <BarrasDia serie={serieRec} max={100} label={L("Recuperação por dia", "Recovery per day")} fmt={(x) => `${x}%`}/>
+            <PeriodoWhoop dias={dias} onChange={(x) => { setDias(x); setSel(null); }}/>
+            <HeroWhoop titulo={titulo} valor={fmtW(mostra?.recovery ?? null, lang)} unidade="%" escolhido={!!g} onLimpar={() => setSel(null)}
+              sub={<>{L("Média do período", "Period average")}: {fmtW(m((x) => x.recovery), lang) ?? "—"}{m((x) => x.recovery) != null ? "%" : ""}</>}/>
+            <BarrasDia serie={grupos} max={100} label={L("Recuperação", "Recovery")} fmt={(x) => `${fmtW(x, lang)}%`} sel={sel} onSel={setSel}/>
             <div className="rv-wd-grid">
-              <WStat label="HRV" valor={ult?.hrv ?? null} unidade="ms" media={m((x) => x.hrv)}/>
-              <WStat label={L("FC em repouso", "Resting HR")} valor={ult?.rhr ?? null} unidade="bpm" media={m((x) => x.rhr)}/>
-              <WStat label="SpO2" valor={ult?.spo2 ?? null} unidade="%" media={m((x) => x.spo2, 1)}/>
-              <WStat label={L("Temperatura da pele", "Skin temperature")} valor={ult?.skinTemp ?? null} unidade="°C" media={m((x) => x.skinTemp, 1)}/>
+              <WStat label="HRV" valor={mostra?.hrv ?? null} unidade="ms" media={m((x) => x.hrv)}/>
+              <WStat label={L("FC em repouso", "Resting HR")} valor={mostra?.rhr ?? null} unidade="bpm" media={m((x) => x.rhr)}/>
+              <WStat label="SpO2" valor={mostra?.spo2 ?? null} unidade="%" media={m((x) => x.spo2, 1)}/>
+              <WStat label={L("Temperatura da pele", "Skin temperature")} valor={mostra?.skinTemp ?? null} unidade="°C" media={m((x) => x.skinTemp, 1)}/>
             </div>
             <div className="rv-sub-section-head">HRV</div>
-            <BarrasDia serie={s((x) => x.hrv)} label="HRV" fmt={(x) => `${x} ms`} cor="var(--ring2a, var(--lime))"/>
+            <BarrasDia serie={agrupar(s((x) => x.hrv), modo)} label="HRV" fmt={(x) => `${fmtW(x, lang)} ms`} cor="var(--ring2a, var(--lime))" sel={sel} onSel={setSel}/>
             <div className="rv-sub-section-head">{L("FC em repouso", "Resting HR")}</div>
-            <BarrasDia serie={s((x) => x.rhr)} label={L("FC em repouso", "Resting HR")} fmt={(x) => `${x} bpm`} cor="var(--ring3a, var(--lime))"/>
+            <BarrasDia serie={agrupar(s((x) => x.rhr), modo)} label={L("FC em repouso", "Resting HR")} fmt={(x) => `${fmtW(x, lang)} bpm`} cor="var(--ring3a, var(--lime))" sel={sel} onSel={setSel}/>
+            <DiaADia colunas={[L("Recup.", "Recov."), "HRV", L("FC rep.", "RHR"), L("Temp.", "Temp.")]} linhas={linhas}
+              sel={modo === "dia" ? sel : null} onSel={(x) => { if (modo !== "dia") setDias(90); setSel(x); }}/>
             <WhoopNotaFonte sinc={v.sincronizadaEm}/>
           </>
         );
       }}
     </WhoopEstado>
-  );
-}
-
-function FasesSono({ s }: { s: WSleep }) {
-  const { L, lang } = useLang();
-  const partes = [
-    { k: "deep", label: L("Profundo", "Deep"), v: s.deep ?? 0, cor: "var(--ring1a, #284C29)" },
-    { k: "rem", label: "REM", v: s.rem ?? 0, cor: "var(--ring2a, #CBDD8D)" },
-    { k: "light", label: L("Leve", "Light"), v: s.light ?? 0, cor: "var(--ring3a, #8F8A82)" },
-    { k: "awake", label: L("Acordado", "Awake"), v: s.awake ?? 0, cor: "var(--fg-30)" },
-  ];
-  const tot = partes.reduce((a, p) => a + p.v, 0) || 1;
-  return (
-    <div className="rv-wd-fases">
-      <div className="rv-wd-fases-bar" role="img" aria-label={partes.map((p) => `${p.label} ${fmtMin(p.v, lang)}`).join(", ")}>
-        {partes.map((p) => p.v > 0 && <span key={p.k} style={{flexGrow: p.v, background: p.cor}}/>)}
-      </div>
-      <ul className="rv-wd-legend">
-        {partes.map((p) => (
-          <li key={p.k}><span className="rv-wd-dot" style={{background: p.cor}}/>{p.label}<b>{fmtMin(p.v, lang)}</b><small>{Math.round((p.v / tot) * 100)}%</small></li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -1852,41 +1959,49 @@ function WSonoScreen() {
   const { back } = useNav();
   const { L, lang } = useLang();
   const [dias, setDias] = useState(30);
+  const [sel, setSel] = useState<string | null>(null);
   const st = useWhoopDados(dias);
   const hoje = useHojeLisboa();
   return (
     <WhoopEstado st={st} titulo={L("Sono", "Sleep")} onBack={() => back("data")}>
       {(v) => {
         const sonos = sonosPrincipais(v.dados);
-        const ult = sonos[0];
-        const serie = seriePorDia(sonos, sonoTotal, dias, hoje);
-        const mm = (p: (x: WSleep) => number | null, c = 0) => media(seriePorDia(sonos, p, dias, hoje).map((x) => x.v), c);
-        const sestas = v.dados.sleep.filter((x) => x.nap && diaDe(x) >= (serie[0]?.dia ?? hoje)).length;
-        const tot = ult ? sonoTotal(ult) : null;
+        const n = diasDoPeriodo(dias, v.dados, hoje);
+        const modo = agrupamentoPara(n);
+        const serie = seriePorDia(sonos, sonoTotal, n, hoje);
+        const grupos = agrupar(serie, modo);
+        const mm = (p: (x: WSleep) => number | null, c = 0) => media(seriePorDia(sonos, p, n, hoje).map((x) => x.v), c);
+        const g = sel ? grupos.find((x) => x.dia === sel) ?? null : null;
+        const noite = g && modo === "dia" ? sonos.find((x) => diaDe(x) === g.dia) ?? null : !g ? sonos[0] ?? null : null;
+        const mediaGrupo = g && modo !== "dia" ? media(serie.filter((x) => x.dia >= g.dia && x.dia <= g.ate).map((x) => x.v)) : null;
+        const inicio = grupos[0]?.dia ?? hoje;
+        const sestas = v.dados.sleep.filter((x) => x.nap && diaDe(x) >= inicio).length;
+        const tot = noite ? sonoTotal(noite) : null;
+        const titulo = g ? `${nomeGrupo(g, modo, lang)}${modo !== "dia" ? ` · ${L("média por noite", "average per night")}` : ""}`
+          : noite ? (diaDe(noite) === hoje ? L("Esta noite", "Last night") : fmtDiaW(diaDe(noite), lang)) : L("Ainda sem noites", "No nights yet");
+        const linhas = sonos.filter((x) => diaDe(x) >= inicio)
+          .map((x) => ({ dia: diaDe(x), vals: [fmtMin(sonoTotal(x), lang), x.performance != null ? `${x.performance}%` : null, fmtMin(x.deep, lang), fmtMin(x.rem, lang)] }));
         return (
           <>
-            <PeriodoWhoop dias={dias} onChange={setDias}/>
-            {ult ? (
-              <>
-                <div className="rv-wd-hero">
-                  <span className="rv-wd-hero-label">{diaDe(ult) === hoje ? L("Esta noite", "Last night") : new Date(ult.end).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { day: "numeric", month: "long" })}</span>
-                  <span className="rv-wd-hero-val rv-wd-hero-txt">{fmtMin(tot, lang)}</span>
-                  {ult.need != null && <span className="rv-wd-stat-sub">{L("Sono de que precisava, segundo a Whoop", "Sleep needed, according to Whoop")}: {fmtMin(ult.need, lang)}</span>}
-                </div>
-                <FasesSono s={ult}/>
-                <div className="rv-wd-grid">
-                  <WStat label={L("Desempenho", "Performance")} valor={ult.performance} unidade="%" media={mm((x) => x.performance)}/>
-                  <WStat label={L("Eficiência", "Efficiency")} valor={ult.efficiency} unidade="%" media={mm((x) => x.efficiency)}/>
-                  <WStat label={L("Consistência", "Consistency")} valor={ult.consistency} unidade="%" media={mm((x) => x.consistency)}/>
-                  <WStat label={L("Freq. respiratória", "Respiratory rate")} valor={ult.respRate} unidade={L("/min", "/min")} media={mm((x) => x.respRate, 1)}/>
-                  <WStat label={L("Interrupções", "Disturbances")} valor={ult.disturbances} media={mm((x) => x.disturbances)}/>
-                  <WStat label={L("Na cama", "In bed")} valor={fmtMin(ult.inBed, lang)} media={(() => { const a = mm((x) => x.inBed); return a == null ? null : fmtMin(a, lang); })()}/>
-                </div>
-              </>
-            ) : <div className="rv-src-note" style={{margin: "16px 20px"}}>{L("Ainda não há noites registadas.", "No nights recorded yet.")}</div>}
+            <PeriodoWhoop dias={dias} onChange={(x) => { setDias(x); setSel(null); }}/>
+            <HeroWhoop titulo={titulo} valor={g && modo !== "dia" ? fmtMin(mediaGrupo, lang) : tot != null ? fmtMin(tot, lang) : null} escolhido={!!g} onLimpar={() => setSel(null)}
+              sub={noite?.need != null ? <>{L("Sono de que precisava, segundo a Whoop", "Sleep needed, according to Whoop")}: {fmtMin(noite.need, lang)}</> : undefined}/>
+            {noite && <FasesSono s={noite}/>}
+            {noite && (
+              <div className="rv-wd-grid">
+                <WStat label={L("Desempenho", "Performance")} valor={noite.performance} unidade="%" media={mm((x) => x.performance)}/>
+                <WStat label={L("Eficiência", "Efficiency")} valor={noite.efficiency} unidade="%" media={mm((x) => x.efficiency)}/>
+                <WStat label={L("Consistência", "Consistency")} valor={noite.consistency} unidade="%" media={mm((x) => x.consistency)}/>
+                <WStat label={L("Freq. respiratória", "Respiratory rate")} valor={noite.respRate} unidade="/min" media={mm((x) => x.respRate, 1)}/>
+                <WStat label={L("Interrupções", "Disturbances")} valor={noite.disturbances} media={mm((x) => x.disturbances)}/>
+                <WStat label={L("Na cama", "In bed")} valor={fmtMin(noite.inBed, lang)} media={(() => { const a = mm((x) => x.inBed); return a == null ? null : fmtMin(a, lang); })()}/>
+              </div>
+            )}
             <div className="rv-sub-section-head">{L(`Sono por noite · média ${fmtMin(mm(sonoTotal), lang)}`, `Sleep per night · average ${fmtMin(mm(sonoTotal), lang)}`)}</div>
-            <BarrasDia serie={serie} label={L("Sono por noite", "Sleep per night")} fmt={(x) => fmtMin(x, lang)}/>
+            <BarrasDia serie={grupos} label={L("Sono por noite", "Sleep per night")} fmt={(x) => fmtMin(Math.round(x), lang)} sel={sel} onSel={setSel}/>
             {sestas > 0 && <div className="rv-src-note" style={{margin: "8px 20px 0"}}>{sestas === 1 ? L("1 sesta neste período (não entra na média).", "1 nap in this period (not in the average).") : L(`${sestas} sestas neste período (não entram na média).`, `${sestas} naps in this period (not in the average).`)}</div>}
+            <DiaADia colunas={[L("Sono", "Sleep"), L("Desemp.", "Perf."), L("Profundo", "Deep"), "REM"]} linhas={linhas}
+              sel={modo === "dia" ? sel : null} onSel={(x) => { if (modo !== "dia") setDias(90); setSel(x); }}/>
             <WhoopNotaFonte sinc={v.sincronizadaEm}/>
           </>
         );
@@ -1895,22 +2010,11 @@ function WSonoScreen() {
   );
 }
 
-function ZonasFc({ zones }: { zones: number[] }) {
-  const { L } = useLang();
-  const tot = zones.reduce((a, b) => a + b, 0);
-  if (!tot) return null;
-  const cores = ["var(--fg-10)", "#8F8A82", "#CBDD8D", "#E8B04B", "#D9783A", "#B4380A"];
-  return (
-    <div className="rv-wd-zonas" role="img" aria-label={L("Tempo por zona de FC", "Time per HR zone") + ": " + zones.map((z, i) => `Z${i} ${z} min`).join(", ")}>
-      {zones.map((z, i) => z > 0 && <span key={i} style={{flexGrow: z, background: cores[i]}} title={`Z${i}: ${z} min`}/>)}
-    </div>
-  );
-}
-
 function WTreinosScreen() {
   const { back, showToast } = useNav();
   const { L, lang } = useLang();
   const [dias, setDias] = useState(30);
+  const [sel, setSel] = useState<string | null>(null);
   const st = useWhoopDados(dias);
   const hoje = useHojeLisboa();
   const getAuthUrl = useServerFn(whoopAuthUrl);
@@ -1921,22 +2025,30 @@ function WTreinosScreen() {
   return (
     <WhoopEstado st={st} titulo={L("Esforço e treinos", "Strain & workouts")} onBack={() => back("data")}>
       {(v) => {
-        const serie = seriePorDia(v.dados.cycle, (x) => x.strain, dias, hoje);
-        const ini = serie[0]?.dia ?? hoje;
-        const treinos = [...v.dados.workout].filter((w) => diaDe(w) >= ini).sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
-        const hojeStrain = serie[serie.length - 1]?.v ?? null;
+        const n = diasDoPeriodo(dias, v.dados, hoje);
+        const modo = agrupamentoPara(n);
+        const serie = seriePorDia(v.dados.cycle, (x) => x.strain, n, hoje);
+        const grupos = agrupar(serie, modo);
+        const g = sel ? grupos.find((x) => x.dia === sel) ?? null : null;
+        const ini = g ? g.dia : grupos[0]?.dia ?? hoje;
+        const fim = g ? g.ate : hoje;
+        const treinos = [...v.dados.workout].filter((w) => diaDe(w) >= ini && diaDe(w) <= fim).sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
+        const valorHero = g ? g.v : serie[serie.length - 1]?.v ?? null;
         const fmtData = (iso: string) => new Date(iso).toLocaleDateString(lang === "en" ? "en-GB" : "pt-PT", { weekday: "short", day: "numeric", month: "short" });
         const dur = (w: WWorkout) => Math.round((Date.parse(w.end) - Date.parse(w.start)) / 60000);
+        const linhas = [...v.dados.cycle].filter((c) => diaDe(c) >= (grupos[0]?.dia ?? hoje)).sort((a, b) => Date.parse(b.start) - Date.parse(a.start))
+          .map((c) => {
+            const tr = v.dados.workout.filter((w) => diaDe(w) === diaDe(c));
+            return { dia: diaDe(c), vals: [fmtW(c.strain, lang), tr.length ? String(tr.length) : null, c.avgHr != null ? `${c.avgHr}` : null] };
+          });
         return (
           <>
-            <PeriodoWhoop dias={dias} onChange={setDias}/>
-            <div className="rv-wd-hero">
-              <span className="rv-wd-hero-label">{L("Strain de hoje", "Today's strain")}</span>
-              <span className="rv-wd-hero-val">{fmtW(hojeStrain, lang) ?? "—"}{hojeStrain != null && <small>/ 21</small>}</span>
-              <span className="rv-wd-stat-sub">{L(`Média de ${dias} dias`, `${dias}-day average`)}: {fmtW(media(serie.map((x) => x.v), 1), lang) ?? "—"} · {L("acumula ao longo do dia", "builds up through the day")}</span>
-            </div>
-            <BarrasDia serie={serie} max={21} label={L("Strain por dia", "Strain per day")} fmt={(x) => fmtW(x, lang) ?? ""}/>
-            <div className="rv-sub-section-head">{L("Treinos", "Workouts")} · {treinos.length}</div>
+            <PeriodoWhoop dias={dias} onChange={(x) => { setDias(x); setSel(null); }}/>
+            <HeroWhoop titulo={g ? `${nomeGrupo(g, modo, lang)}${modo !== "dia" ? ` · ${L("média", "average")}` : ""}` : L("Strain de hoje", "Today's strain")}
+              valor={fmtW(valorHero, lang)} unidade="/ 21" escolhido={!!g} onLimpar={() => setSel(null)}
+              sub={<>{L("Média do período", "Period average")}: {fmtW(media(serie.map((x) => x.v), 1), lang) ?? "—"}{!g && <> · {L("acumula ao longo do dia", "builds up through the day")}</>}</>}/>
+            <BarrasDia serie={grupos} max={21} label={L("Strain", "Strain")} fmt={(x) => fmtW(x, lang) ?? ""} sel={sel} onSel={setSel}/>
+            <div className="rv-sub-section-head">{g ? `${L("Treinos", "Workouts")} · ${nomeGrupo(g, modo, lang)}` : L("Treinos", "Workouts")} · {treinos.length}</div>
             {!v.treinos ? (
               <div className="rv-empty-card" style={{margin: "0 20px"}}>
                 <div className="rv-empty-title">{L("Falta autorizar os treinos", "Workouts need authorising")}</div>
@@ -1947,7 +2059,7 @@ function WTreinosScreen() {
               <div className="rv-src-note" style={{margin: "0 20px"}}>{L("Sem treinos registados neste período.", "No workouts in this period.")}</div>
             ) : (
               <ul className="rv-wd-treinos">
-                {treinos.map((w) => (
+                {treinos.slice(0, 60).map((w) => (
                   <li key={w.id} className="rv-wd-treino">
                     <div className="rv-wd-treino-head">
                       <span className="rv-wd-treino-nome">{nomeDesporto(w.sport, lang)}</span>
@@ -1964,6 +2076,8 @@ function WTreinosScreen() {
                 ))}
               </ul>
             )}
+            <DiaADia colunas={[L("Strain", "Strain"), L("Treinos", "Workouts"), L("FC méd.", "Avg HR")]} linhas={linhas}
+              sel={modo === "dia" ? sel : null} onSel={(x) => { if (modo !== "dia") setDias(90); setSel(x); }}/>
             <WhoopNotaFonte sinc={v.sincronizadaEm}/>
           </>
         );

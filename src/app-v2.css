@@ -2485,3 +2485,14 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-versao-nova { position: absolute; left: 12px; right: 12px; top: 52px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 .rv-versao-nova span { flex: 1; }
 .rv-versao-nova button { appearance: none; border: 0; border-radius: 999px; padding: 7px 14px; background: var(--lime-fill, var(--lime)); color: #1B1D1C; font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer; }
+
+/* Whoop: lista «Dia a dia» e barras escolhíveis */
+.rv-wd-periodo { display: flex; overflow-x: auto; max-width: calc(100% - 40px); }
+.rv-wd-periodo button { white-space: nowrap; padding: 7px 11px; }
+.rv-wd-diario-head, .rv-wd-diario-linha { display: grid; gap: 6px; align-items: center; }
+.rv-wd-diario-head { margin: 0 20px 4px; font-size: 11px; color: var(--fg-50); text-align: right; }
+.rv-wd-diario-lista { list-style: none; margin: 0 12px; padding: 0; }
+.rv-wd-diario-linha { width: 100%; appearance: none; border: 0; background: none; color: var(--fg); font: 500 13px "Plus Jakarta Sans", system-ui, sans-serif; text-align: right; padding: 10px 8px; border-radius: 10px; border-bottom: 1px solid var(--line); cursor: pointer; font-variant-numeric: tabular-nums; }
+.rv-wd-diario-linha[data-sel] { background: var(--fg-10); }
+.rv-wd-diario-dia { text-align: left; color: var(--fg-70); text-transform: capitalize; }
+.rv-wd-diario-linha:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }

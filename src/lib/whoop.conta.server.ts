@@ -4,7 +4,7 @@
 //   a gerir. Se essa chave mudar, as ligações deixam de abrir e o utente volta a
 //   ligar a Whoop (os dados guardados mantêm-se).
 // - Sincronização: primeiro os últimos 30 dias; depois, a cada abertura, mais um
-//   bloco para trás até 12 meses. Guarda-se só o formato compacto (whoop.dados).
+//   bloco para trás até ao início da conta Whoop. Guarda-se só o formato compacto (whoop.dados).
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -14,9 +14,11 @@ import { compactar, inicioDe, type TipoWhoop, type WhoopDados } from "./whoop.da
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
 
 const API_BASE = "https://api.prod.whoop.com/developer/v2";
-export const HISTORICO_MESES = 12;
+// Guarda-se todo o histórico que a Whoop tiver (desde que há Whoop), até a
+// pessoa desligar a Whoop ou apagar a conta.
+const INICIO_WHOOP = Date.parse("2015-01-01T00:00:00Z");
 const PRIMEIRA_JANELA_DIAS = 30;
-const BLOCO_ATRAS_DIAS = 90;
+const BLOCO_ATRAS_DIAS = 120;
 const SINC_MIN_INTERVALO_MS = 10 * 60_000;
 const PAGINAS_MAX = 12; // 25 por página
 
@@ -123,7 +125,7 @@ export async function sincronizar(uid: string, l: Ligacao, token: string, forcar
   const agora = new Date();
   const temTreinos = /\bread:workout\b/.test(l.scopes);
   if (!forcar && l.sincronizada_em && agora.getTime() - Date.parse(l.sincronizada_em) < SINC_MIN_INTERVALO_MS) return { feito: false, treinos: temTreinos };
-  const limite = new Date(agora); limite.setMonth(limite.getMonth() - HISTORICO_MESES);
+  const limite = new Date(INICIO_WHOOP);
   const tipos: TipoWhoop[] = temTreinos ? ["recovery", "sleep", "cycle", "workout"] : ["recovery", "sleep", "cycle"];
 
   // 1) recente: desde a última sincronização (com 3 dias de folga, a Whoop recalcula) ou 30 dias
@@ -132,12 +134,24 @@ export async function sincronizar(uid: string, l: Ligacao, token: string, forcar
     : new Date(agora.getTime() - PRIMEIRA_JANELA_DIAS * 86_400_000);
   for (const t of tipos) await gravar(uid, t, await buscar(t, token, desde, agora));
 
-  // 2) histórico para trás, um bloco de cada vez, até 12 meses
+  // 2) histórico para trás, um bloco de cada vez, até ao início da conta Whoop.
+  //    Um bloco vazio pode ser só uma pausa: espreita mais um ano antes de dar
+  //    o histórico por completo.
   let historico = l.historico_desde ? new Date(l.historico_desde) : desde;
   if (historico > limite) {
+    const bloco = async (de: Date, ate: Date) => {
+      let n = 0;
+      for (const t of tipos) { const r = await buscar(t, token, de, ate); n += r.length; await gravar(uid, t, r); }
+      return n;
+    };
     const de = new Date(Math.max(historico.getTime() - BLOCO_ATRAS_DIAS * 86_400_000, limite.getTime()));
-    for (const t of tipos) await gravar(uid, t, await buscar(t, token, de, historico));
+    let n = await bloco(de, historico);
     historico = de;
+    if (n === 0 && historico > limite) {
+      const ano = new Date(Math.max(historico.getTime() - 365 * 86_400_000, limite.getTime()));
+      n = await bloco(ano, historico);
+      historico = n === 0 ? limite : ano;
+    }
   }
 
   // corpo (altura e peso): pequeno, vem sempre
@@ -178,9 +192,9 @@ export async function lerAoVivo(token: string, dias: number): Promise<{ dados: W
 
 /** Histórico guardado dos últimos `dias` dias. */
 export async function lerDados(uid: string, dias: number): Promise<WhoopDados> {
-  const desde = new Date(Date.now() - Math.min(Math.max(dias, 1), 400) * 86_400_000).toISOString();
+  const desde = new Date(Date.now() - Math.min(Math.max(dias, 1), 5000) * 86_400_000).toISOString();
   const out: WhoopDados = { recovery: [], sleep: [], cycle: [], workout: [] };
-  for (let off = 0; off < 10_000; off += 1000) {
+  for (let off = 0; off < 40_000; off += 1000) {
     const { data, error } = await db.from("app_whoop_registos").select("tipo, dados")
       .eq("user_id", uid).gte("inicio", desde).order("inicio", { ascending: false }).range(off, off + 999);
     if (error) throw new Error(`whoop ler: ${error.message}`);
@@ -206,11 +220,4 @@ export async function apagarWhoop(uid: string): Promise<void> {
   if (r1.error) throw new Error(`whoop apagar registos: ${r1.error.message}`);
   const r2 = await db.from("app_whoop_ligacoes").delete().eq("user_id", uid);
   if (r2.error) throw new Error(`whoop apagar ligação: ${r2.error.message}`);
-}
-
-/** Tarefa diária: apaga o histórico com mais de 12 meses. */
-export async function limparAntigos(): Promise<number> {
-  const { data, error } = await db.rpc("whoop_limpar_antigos");
-  if (error) throw new Error(`whoop limpar: ${error.message}`);
-  return Number(data ?? 0);
 }
