@@ -88,9 +88,9 @@ export function MarkerList({
               <span className="tabular text-base font-semibold text-foreground">
                 {formatarValor(m)}
               </span>
-              <span className="text-[10.5px] text-muted-foreground">{m.unidade}</span>
+              <span className="text-[11px] text-muted-foreground">{m.unidade}</span>
             </div>
-            <div className={`mt-0.5 flex items-center gap-0.5 text-[10.5px] ${dirColor}`}>
+            <div className={`mt-0.5 flex items-center gap-0.5 text-[11px] ${dirColor}`}>
               <DirecaoIcon dir={dir} />
             </div>
           </div>
@@ -102,10 +102,10 @@ export function MarkerList({
   function SectionHeader({ label, count }: { label: string; count: number }) {
     return (
       <li className="flex items-center justify-between border-b border-border bg-surface px-5 py-2">
-        <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           {label}
         </span>
-        <span className="tabular text-[10px] text-muted-foreground">{count}</span>
+        <span className="tabular text-[11px] text-muted-foreground">{count}</span>
       </li>
     );
   }

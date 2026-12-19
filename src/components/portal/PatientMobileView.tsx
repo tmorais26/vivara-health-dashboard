@@ -184,14 +184,14 @@ export function PatientMobileView({
         <div className="mt-4 rounded-xl border border-border bg-background p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div>
-              <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 {t.mobile.anamneseClinica}
               </div>
               <div className="mt-0.5 text-[12px] text-muted-foreground">
                 {t.mobile.anamneseResumida}
               </div>
             </div>
-            <span className="rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[10px] text-muted-foreground">
+            <span className="rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[11px] text-muted-foreground">
               {formatarData(ficha.preenchidaEm)}
             </span>
           </div>
@@ -244,7 +244,7 @@ export function PatientMobileView({
       {/* Alertas */}
       {utente.alertas.length > 0 && (
         <section className="border-b border-border px-4 py-5">
-          <div className="mb-2.5 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               {utente.alertas.length} {t.mobile.alertasClinicos}
               <InfoHint title={t.mobile.foraDoAlvoInfo}>
@@ -321,7 +321,7 @@ export function PatientMobileView({
 
       {/* Adesão ao plano */}
       <section className="border-b border-border px-4 py-5">
-        <div className="mb-2.5 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+        <div className="mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
           <span>{t.mobile.adesao}</span>
           <span className="tabular">73% {t.mobile.global}</span>
         </div>
@@ -348,7 +348,7 @@ export function PatientMobileView({
                 <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-muted">
                   <div className={`h-full ${barColor}`} style={{ width: `${a.taxa}%` }} />
                 </div>
-                <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-muted-foreground">
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>{a.dias}</span>
                   {a.tom === "alert" && (
                     <button
@@ -370,7 +370,7 @@ export function PatientMobileView({
       {/* Sinais vitais — últimos 7 dias */}
       {(sono || hrv || passos) && (
         <section className="border-b border-border px-4 py-5">
-          <div className="mb-2.5 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
             <span>{t.mobile.sinais}</span>
             <span>{t.mobile.wearable}</span>
           </div>
@@ -406,7 +406,7 @@ export function PatientMobileView({
       {/* Última consulta */}
       {ultimaNota && (
         <section className="border-b border-border px-4 py-5">
-          <div className="mb-2.5 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
             <span>{t.mobile.ultimaConsulta}</span>
             <span className="tabular">{formatarData(ultimaNota.data)}</span>
           </div>
@@ -430,7 +430,7 @@ export function PatientMobileView({
 
       {/* Diário interno (3 últimas) */}
       <section className="border-b border-border px-4 py-5">
-        <div className="mb-2.5 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+        <div className="mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <FileText className="h-3 w-3" />
             {t.mobile.notasInternas}
@@ -438,7 +438,7 @@ export function PatientMobileView({
           <button
             type="button"
             onClick={() => setNotaAberta((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[10.5px] font-medium normal-case tracking-normal text-foreground"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[11px] font-medium normal-case tracking-normal text-foreground"
           >
             <Plus className="h-3 w-3" />
             {t.mobile.notaRapida}
@@ -489,7 +489,7 @@ export function PatientMobileView({
               key={n.id}
               className="rounded-xl border border-state-ok/30 bg-state-ok-soft/40 p-3 text-[12px] text-foreground"
             >
-              <div className="mb-1 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
                 <span>{t.mobile.notaRapidaTag}</span>
                 <span className="tabular">{formatarData(n.ts.slice(0, 10))}</span>
               </div>
@@ -501,7 +501,7 @@ export function PatientMobileView({
               key={n.id}
               className="rounded-xl border border-border bg-surface-raised p-3 text-[12px] text-foreground"
             >
-              <div className="mb-1 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
                 <span>{n.tipo}</span>
                 <span className="tabular">{formatarData(n.data)}</span>
               </div>
@@ -522,7 +522,7 @@ export function PatientMobileView({
               {t.mobile.carregarDocumento}
             </span>
             {docsCarregados.length > 0 && (
-              <span className="text-[10.5px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 {docsCarregados.length} {t.mobile.nestaSessao}
               </span>
             )}
@@ -653,7 +653,7 @@ function AnamneseMobileRow({
       <div className="flex items-center gap-2 text-[12px] font-medium">
         {icon}
         <span>{title}</span>
-        <span className="ml-auto text-[10.5px] text-muted-foreground">{items.length}</span>
+        <span className="ml-auto text-[11px] text-muted-foreground">{items.length}</span>
       </div>
       <ul className="mt-2 space-y-1.5 text-[11.5px] text-muted-foreground">
         {items.length === 0 ? (
@@ -673,7 +673,7 @@ function AnamneseMobileRow({
 function NotaBlock({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="mb-0.5 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+      <div className="mb-0.5 text-[11px] uppercase tracking-wider text-muted-foreground">
         {label}
       </div>
       <p className="leading-relaxed">{value}</p>
@@ -706,7 +706,7 @@ function VitalCard({
         : "text-foreground";
   return (
     <div className={`rounded-xl border ${ring} bg-surface-raised p-2.5 text-center`}>
-      <div className="mx-auto inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+      <div className="mx-auto inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-muted-foreground">
         {icon}
         {label}
       </div>

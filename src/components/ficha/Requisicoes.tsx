@@ -343,7 +343,7 @@ function EmitirRequisicao({
             <div className="mt-2 space-y-2">
               {grupos.map(([g, nomes]) => (
                 <div key={g}>
-                  <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                     {g}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1.5">

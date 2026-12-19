@@ -5,6 +5,8 @@ import { gerarResumoConsulta, type RespostaResumo } from "@/lib/resumo-ia.functi
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_admin, useSessao } from "@/lib/sessao";
 
+const CHAVE_AVISO = "vivara-aviso-ia-dispensado";
+
 // Resumo antes da consulta, gerado por IA quando o profissional pede. Não é guardado.
 export function ResumoConsulta({ utenteId }: { utenteId: string }) {
   const tr = useT().resumoIa;
@@ -12,17 +14,42 @@ export function ResumoConsulta({ utenteId }: { utenteId: string }) {
   const { atual } = useSessao();
   const [r, setR] = useState<RespostaResumo | null>(null);
   const [aGerar, setAGerar] = useState(false);
+  const [avisoDispensado, setAvisoDispensado] = useState(() => {
+    try {
+      return localStorage.getItem(CHAVE_AVISO) === "1";
+    } catch {
+      return false;
+    }
+  });
+  function dispensarAviso() {
+    setAvisoDispensado(true);
+    try {
+      localStorage.setItem(CHAVE_AVISO, "1");
+    } catch {
+      /* ignora */
+    }
+  }
 
   if (!atual) return null;
   if (!atual.espaco.ia_resumo) {
-    if (!e_admin(atual)) return null;
+    // Aviso de que a função existe, só para quem a pode ligar e até o dispensar.
+    if (!e_admin(atual) || avisoDispensado) return null;
     return (
-      <section className="rounded-2xl border border-dashed border-border bg-surface-raised px-5 py-4 text-xs text-muted-foreground">
-        <Sparkles className="mr-1.5 inline h-3.5 w-3.5" />
-        {tr.desligadoAdmin}{" "}
-        <Link to="/definicoes" className="underline hover:text-foreground">
-          {tr.irDefinicoes}
-        </Link>
+      <section className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-surface-raised px-5 py-3 text-xs text-muted-foreground">
+        <span>
+          <Sparkles className="mr-1.5 inline h-3.5 w-3.5" />
+          {tr.desligadoAdmin}{" "}
+          <Link to="/definicoes" className="underline hover:text-foreground">
+            {tr.irDefinicoes}
+          </Link>
+        </span>
+        <button
+          type="button"
+          onClick={dispensarAviso}
+          className="shrink-0 rounded-full px-2 py-1 hover:bg-accent hover:text-foreground"
+        >
+          {tr.naoMostrar}
+        </button>
       </section>
     );
   }

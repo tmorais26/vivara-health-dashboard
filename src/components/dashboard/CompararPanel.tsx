@@ -186,7 +186,7 @@ export function CompararPanel({ utente }: { utente: Utente }) {
                   <Line
                     key={m.id}
                     yAxisId={m.id}
-                    type="monotone"
+                    type="linear"
                     dataKey={m.id}
                     name={`${m.nomeCurto} (${m.unidade})`}
                     stroke={palette[i]}

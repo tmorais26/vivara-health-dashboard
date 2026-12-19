@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { Editor, ListaRegistos } from "@/components/ficha/FichaUtente";
 import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
+import { BarraUtente } from "@/components/ficha/BarraUtente";
+import { ContextoConsulta } from "@/components/ficha/ContextoConsulta";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useAlinharEspaco, useSessao } from "@/lib/sessao";
 import { euros } from "@/lib/faturacao";
@@ -137,7 +139,8 @@ function ConsultaPage() {
         <header className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="font-serif text-3xl text-foreground">{tc.titulo(utente.nome)}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <BarraUtente utente={utente} clinico={sigo} />
+            <p className="mt-2 text-sm text-muted-foreground">
               {dataHora(consulta.inicio, idioma)} · {tf.duracao(consulta.duracao_min)} ·{" "}
               {consulta.tipo === "video" ? tf.video : tf.presencial} ·{" "}
               {nomeDe(consulta.profissional_id)}
@@ -198,42 +201,51 @@ function ConsultaPage() {
           </div>
         </header>
 
-        <div className="mt-6 space-y-4">
-          {sigo && consulta.estado === "agendada" && <ResumoConsulta utenteId={utente.id} />}
-          {sigo ? (
-            <Editor
-              tipo="diario"
-              soap
-              utente={utente}
-              elegiveis={elegiveis}
-              consultas={[consulta]}
-              rot={rot}
-              consultaFixaId={consulta.id}
-              onGuardado={carregar}
-            />
-          ) : (
-            <p className="flex items-start gap-2 rounded-xl border border-border bg-surface-raised px-4 py-3 text-xs text-muted-foreground">
-              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {tc.soClinicos}
-            </p>
-          )}
-          {registos.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-[11px] uppercase tracking-wider text-muted-foreground">
-                {tc.jaRegistado}
-              </h2>
-              <ListaRegistos
-                itens={registos}
-                partilhas={partilhas}
-                nomeDe={nomeDe}
-                vazio=""
-                idioma={idioma}
-                mostrarAutor
-                podeApagar={(r) => r.autor_id === atual.id}
-                tabela="diarios"
-                onApagado={carregar}
+        <div className={`mt-6 ${sigo ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" : ""}`}>
+          <div className="min-w-0 space-y-4">
+            {sigo && consulta.estado === "agendada" && <ResumoConsulta utenteId={utente.id} />}
+            {sigo ? (
+              <Editor
+                tipo="diario"
+                soap
+                utente={utente}
+                elegiveis={elegiveis}
+                consultas={[consulta]}
+                rot={rot}
+                consultaFixaId={consulta.id}
+                onGuardado={carregar}
               />
-            </section>
+            ) : (
+              <p className="flex items-start gap-2 rounded-xl border border-border bg-surface-raised px-4 py-3 text-xs text-muted-foreground">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                {tc.soClinicos}
+              </p>
+            )}
+            {registos.length > 0 && (
+              <section>
+                <h2 className="mb-2 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  {tc.jaRegistado}
+                </h2>
+                <ListaRegistos
+                  itens={registos}
+                  partilhas={partilhas}
+                  nomeDe={nomeDe}
+                  vazio=""
+                  idioma={idioma}
+                  mostrarAutor
+                  podeApagar={(r) => r.autor_id === atual.id}
+                  tabela="diarios"
+                  onApagado={carregar}
+                />
+              </section>
+            )}
+          </div>
+          {sigo && (
+            <ContextoConsulta
+              utenteId={utente.id}
+              consultaId={consulta.id}
+              inicio={consulta.inicio}
+            />
           )}
         </div>
       </main>

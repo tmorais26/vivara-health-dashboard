@@ -78,7 +78,7 @@ export function PrecosEntidade({ espacoId, entidadeId }: { espacoId: string; ent
       ) : (
         <table className="mt-2 w-full text-xs">
           <thead>
-            <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+            <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
               <th className="py-1 font-normal" />
               <th className="w-24 py-1 font-normal">{tr.valorAcordado}</th>
               <th className="w-24 py-1 font-normal">{tr.copagamento}</th>

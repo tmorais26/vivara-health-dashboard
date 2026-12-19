@@ -24,7 +24,7 @@ export function Sparkline({
         <LineChart data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
           <YAxis hide domain={["dataMin", "dataMax"]} />
           <Line
-            type="monotone"
+            type="linear"
             dataKey="v"
             stroke={stroke}
             strokeWidth={1.5}

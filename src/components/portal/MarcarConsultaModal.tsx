@@ -190,6 +190,39 @@ export function MarcarConsultaModal({
     setVideoLink(prof?.video_link_padrao ?? "");
   }, [tipo, profissionalId, profissionais]);
 
+  // Abre já na próxima vaga livre (quando não veio uma hora escolhida na grelha), em vez
+  // de amanhã às 09:00, que muitas vezes está fora do horário.
+  const [vagaAuto, setVagaAuto] = useState(false);
+  useEffect(() => {
+    if (open) setVagaAuto(false);
+  }, [open]);
+  useEffect(() => {
+    if (!open || vagaAuto || inicial?.data || inicial?.hora) return;
+    if (!profissionalId || horarios.length === 0) return;
+    setVagaAuto(true);
+    irParaProximaVaga();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, vagaAuto, profissionalId, horarios, ocupadas, inicial?.data, inicial?.hora]);
+
+  // Serviço habitual: o da última consulta deste utente; se só houver um serviço, esse.
+  useEffect(() => {
+    if (!open || servicoId || servicos.length === 0) return;
+    if (servicos.length === 1) return escolherServico(servicos[0].id);
+    if (!utenteFixo) return;
+    void supabase
+      .from("consultas")
+      .select("servico_id")
+      .eq("utente_id", utenteFixo.id)
+      .not("servico_id", "is", null)
+      .order("inicio", { ascending: false })
+      .limit(1)
+      .then(({ data: cs }) => {
+        const id = cs?.[0]?.servico_id;
+        if (id && servicos.some((x) => x.id === id)) escolherServico(id);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, servicos, utenteFixo?.id]);
+
   function escolherServico(id: string) {
     setServicoId(id);
     const s = servicos.find((x) => x.id === id);

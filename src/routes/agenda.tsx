@@ -494,7 +494,7 @@ function AgendaPage() {
               <div className="flex flex-wrap items-center gap-3">
                 <Legenda />
                 {vista === "semana" && profSemana === "todos" && (
-                  <div className="flex flex-wrap gap-2 text-[10.5px] text-muted-foreground">
+                  <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
                     {profissionais.map((p) => (
                       <span key={p.id} className="inline-flex items-center gap-1">
                         <span
@@ -507,7 +507,7 @@ function AgendaPage() {
                   </div>
                 )}
               </div>
-              <span className="text-[10.5px] text-muted-foreground">{tg.ajudaClique}</span>
+              <span className="text-[11px] text-muted-foreground">{tg.ajudaClique}</span>
             </div>
           </>
         )}
@@ -742,7 +742,7 @@ function VistaMes({
     );
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-surface-raised">
-      <div className="grid grid-cols-7 border-b border-border text-center text-[10.5px] uppercase tracking-wider text-muted-foreground">
+      <div className="grid grid-cols-7 border-b border-border text-center text-[11px] uppercase tracking-wider text-muted-foreground">
         {dias.slice(0, 7).map((d) => (
           <div key={d.getDay()} className="py-2">
             {d.toLocaleDateString(local, { weekday: "short" })}
@@ -770,7 +770,7 @@ function VistaMes({
                 {cs.slice(0, 3).map((c) => (
                   <div
                     key={c.id}
-                    className="truncate rounded px-1 text-[10.5px] leading-4 text-foreground"
+                    className="truncate rounded px-1 text-[11px] leading-4 text-foreground"
                     style={{
                       borderLeft: `3px solid ${corDe?.(c.profissional_id) ?? "var(--border)"}`,
                     }}
@@ -783,7 +783,7 @@ function VistaMes({
                   </div>
                 ))}
                 {cs.length > 3 && (
-                  <div className="px-1 text-[10.5px] text-muted-foreground">
+                  <div className="px-1 text-[11px] text-muted-foreground">
                     {t.grelha.mais(cs.length - 3)}
                   </div>
                 )}

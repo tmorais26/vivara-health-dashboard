@@ -56,7 +56,7 @@ export function ConsultasPanel({ utente }: { utente: Utente }) {
                           {formatarData(c.data)} · {c.hora}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${
                             isAgendada
                               ? "bg-state-warn-soft text-state-warn"
                               : c.estado === "realizada"
@@ -77,7 +77,7 @@ export function ConsultasPanel({ utente }: { utente: Utente }) {
 
                   {c.resumo && (
                     <div className="mt-3 rounded-xl bg-accent/40 p-3">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                         Resumo
                       </div>
                       <p className="mt-1 text-[13px] leading-relaxed text-foreground/85">
@@ -88,7 +88,7 @@ export function ConsultasPanel({ utente }: { utente: Utente }) {
 
                   {nota && (
                     <details className="group mt-3 rounded-xl border border-state-warn/30 bg-state-warn-soft/20 p-3">
-                      <summary className="flex cursor-pointer items-center gap-2 text-[10.5px] uppercase tracking-wider text-state-warn">
+                      <summary className="flex cursor-pointer items-center gap-2 text-[11px] uppercase tracking-wider text-state-warn">
                         <FileText className="h-3 w-3" />
                         Nota interna SOAP · {nota.tipo === "primeira" ? "1ª consulta" : nota.tipo}
                       </summary>
@@ -123,7 +123,7 @@ export function ConsultasPanel({ utente }: { utente: Utente }) {
 
                   {c.preparacao && c.preparacao.length > 0 && (
                     <div className="mt-3">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                         Preparação para esta consulta
                       </div>
                       <ul className="mt-2 space-y-1 text-[13px] text-foreground/85">

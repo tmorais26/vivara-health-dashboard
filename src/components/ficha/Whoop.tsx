@@ -230,7 +230,7 @@ function Aviso({ texto }: { texto: string }) {
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">
+    <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
       {children}
     </div>
   );

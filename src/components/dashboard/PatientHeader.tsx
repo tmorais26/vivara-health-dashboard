@@ -139,7 +139,7 @@ export function PatientHeader({
                 <button
                   type="button"
                   onClick={() => onShowNovosDados?.()}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     novosDadosAtivo
                       ? "border-state-alert bg-state-alert text-primary-foreground"
                       : "border-state-alert/30 bg-state-alert-soft text-state-alert hover:bg-state-alert-soft/80"
@@ -244,7 +244,7 @@ export function PatientHeader({
                 <History className="h-3 w-3" />
                 Registo de acessos · últimos 7 dias
               </div>
-              <span className="text-[10.5px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 Conservado 6 anos · RGPD Art. 30
               </span>
             </div>
@@ -330,7 +330,7 @@ function ExportItem({
       className="block w-full px-3 py-2.5 text-left hover:bg-accent"
     >
       <div className="text-xs font-medium text-foreground">{label}</div>
-      <div className="text-[10.5px] text-muted-foreground">{hint}</div>
+      <div className="text-[11px] text-muted-foreground">{hint}</div>
     </button>
   );
 }
@@ -525,7 +525,7 @@ function PreviewAppModal({
 function PreviewCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-border bg-background p-4">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{title}</div>
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{title}</div>
       <div className="mt-2">{children}</div>
     </div>
   );

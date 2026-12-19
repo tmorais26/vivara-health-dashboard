@@ -73,7 +73,7 @@ export function EtiquetaEstado({ estado }: { estado: EstadoRef }) {
   const c = COR[estado];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${c.fundo} ${c.texto}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${c.fundo} ${c.texto}`}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: c.traco }} />
       {ta.estados[estado]}
@@ -84,7 +84,7 @@ export function EtiquetaEstado({ estado }: { estado: EstadoRef }) {
 export function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground ${className}`}
+      className={`text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground ${className}`}
     >
       {children}
     </div>
@@ -370,7 +370,7 @@ export function BarraReferencia({
           style={{ left: pct(valor), background: cor }}
         />
       </div>
-      <div className="relative mt-1 h-3.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+      <div className="relative mt-1 h-3.5 text-[11px] tabular-nums text-muted-foreground">
         {min !== null && (
           <span className="absolute -translate-x-1/2" style={{ left: pct(min) }}>
             {formatarNumero(min)}
@@ -473,5 +473,91 @@ function MiniEvolucao({ serie }: { serie: SerieIndicador }) {
         );
       })}
     </svg>
+  );
+}
+
+// ---------- Tabela cumulativa ----------
+// Um marcador por linha e uma análise por coluna (as mais recentes à direita), como se
+// leem análises seguidas no papel. Valores fora da referência a vermelho, com seta.
+
+export function TabelaCumulativa({
+  series,
+  analises,
+  idioma,
+}: {
+  series: SerieIndicador[];
+  analises: { id: string; data_colheita: string }[];
+  idioma: "pt" | "en";
+}) {
+  const ta = useT().analises;
+  // As 8 análises mais recentes, da mais antiga para a mais recente.
+  const colunas = [...analises]
+    .sort((a, b) => a.data_colheita.localeCompare(b.data_colheita))
+    .slice(-8);
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-border bg-surface-raised">
+      <table className="w-full min-w-[560px] text-sm">
+        <thead>
+          <tr className="border-b border-border text-left text-xs text-muted-foreground">
+            <th className="sticky left-0 bg-surface-raised px-4 py-2.5 font-medium">
+              {ta.marcadores}
+            </th>
+            <th className="px-3 py-2.5 font-medium">{ta.referencia}</th>
+            {colunas.map((c) => (
+              <th key={c.id} className="whitespace-nowrap px-3 py-2.5 text-right font-medium">
+                {soData(c.data_colheita, idioma)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {series.map((s) => {
+            const ult = s.pontos[s.pontos.length - 1];
+            const ref =
+              ult && (ult.ref_min !== null || ult.ref_max !== null)
+                ? ult.ref_min !== null && ult.ref_max !== null
+                  ? `${formatarNumero(ult.ref_min)}–${formatarNumero(ult.ref_max)}`
+                  : ult.ref_min !== null
+                    ? `≥ ${formatarNumero(ult.ref_min)}`
+                    : `≤ ${formatarNumero(ult.ref_max)}`
+                : "—";
+            return (
+              <tr key={s.chave}>
+                <th
+                  scope="row"
+                  className="sticky left-0 bg-surface-raised px-4 py-2 text-left font-normal text-foreground"
+                >
+                  {s.nome}
+                  {s.unidade && (
+                    <span className="ml-1 text-xs text-muted-foreground">{s.unidade}</span>
+                  )}
+                </th>
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">{ref}</td>
+                {colunas.map((c) => {
+                  const p = s.pontos.find((x) => x.analise_id === c.id);
+                  if (!p || p.valor === null)
+                    return (
+                      <td key={c.id} className="px-3 py-2 text-right text-muted-foreground">
+                        {p?.valor_texto ?? "·"}
+                      </td>
+                    );
+                  const e = estadoReferencia(p.valor, p.ref_min, p.ref_max);
+                  const fora = e === "alto" || e === "baixo";
+                  return (
+                    <td
+                      key={c.id}
+                      className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${fora ? "font-medium text-state-alert" : "text-foreground"}`}
+                    >
+                      {fora ? (e === "alto" ? "↑ " : "↓ ") : ""}
+                      {formatarNumero(p.valor)}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

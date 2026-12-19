@@ -34,6 +34,7 @@ const botao =
 const principal =
   "inline-flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90 disabled:opacity-50";
 
+const momento = "text-xs font-medium text-muted-foreground";
 // Painel de uma consulta na agenda: o que cada perfil pode fazer (receção, profissional, faturação).
 export function ConsultaAcoes({
   consulta,
@@ -180,182 +181,208 @@ export function ConsultaAcoes({
         </div>
         {c.motivo && <p className="mt-3 text-sm text-foreground">{c.motivo}</p>}
 
-        {/* Receção: chegada e saída */}
+        {/* Antes da consulta: chegada, reagendar, cancelar */}
         {c.estado === "agendada" && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {!c.presenca && (
-              <button
-                type="button"
-                disabled={aGuardar}
-                className={principal}
-                onClick={() => void atualizar({ presenca: "chegou" })}
-              >
-                <DoorOpen className="h-3.5 w-3.5" />
-                {ta.chegou}
-              </button>
-            )}
-            {c.presenca === "chegou" && (
-              <button
-                type="button"
-                disabled={aGuardar}
-                className={principal}
-                onClick={() => void atualizar({ presenca: "em_consulta" })}
-              >
-                <Stethoscope className="h-3.5 w-3.5" />
-                {ta.chamar}
-              </button>
-            )}
-            {c.presenca && (
-              <button
-                type="button"
-                disabled={aGuardar}
-                className={botao}
-                onClick={() => void atualizar({ presenca: null })}
-              >
-                {ta.desfazerChegada}
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={aGuardar}
-              className={botao}
-              onClick={() => void atualizar({ estado: "realizada" })}
-            >
-              <Check className="h-3.5 w-3.5" />
-              {ta.realizada}
-            </button>
-            {!c.presenca && (
-              <button
-                type="button"
-                disabled={aGuardar}
-                className={botao}
-                onClick={() => void atualizar({ estado: "falta" })}
-              >
-                <UserX className="h-3.5 w-3.5" />
-                {ta.falta}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Reagendar / cancelar */}
-        {c.estado === "agendada" && futura && !c.presenca && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {!reagendar ? (
-              <>
-                <button type="button" className={botao} onClick={() => setReagendar(true)}>
-                  <CalendarClock className="h-3.5 w-3.5" />
-                  {ta.reagendar}
-                </button>
-                <button
-                  type="button"
-                  className={botao}
-                  onClick={() => {
-                    if (window.confirm(t.agendaDb.confirmarCancelar))
-                      void atualizar({ estado: "cancelada" });
-                  }}
+          <section className="mt-4">
+            <h3 className={momento}>{ta.momentoAntes}</h3>
+            {reagendar ? (
+              <div className="mt-2">
+                <div
+                  data-erro-campo={erroHora ? "true" : undefined}
+                  onChangeCapture={() => setErroHora(null)}
+                  className={`flex w-full flex-wrap items-end gap-2 ${erroHora ? CAMPO_COM_ERRO : ""}`}
                 >
-                  <X className="h-3.5 w-3.5" />
-                  {ta.cancelar}
-                </button>
-                <CopiarLigacaoConfirmacao c={c} />
-              </>
+                  <input
+                    type="date"
+                    aria-invalid={!!erroHora}
+                    className={`${inputClass} w-auto`}
+                    value={data}
+                    min={isoDia(new Date())}
+                    onChange={(e) => setData(e.target.value)}
+                  />
+                  <input
+                    type="time"
+                    aria-invalid={!!erroHora}
+                    step={300}
+                    className={`${inputClass} w-auto`}
+                    value={hora}
+                    onChange={(e) => setHora(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    disabled={aGuardar}
+                    className={principal}
+                    onClick={() => void guardarNovaHora()}
+                  >
+                    {ta.guardar}
+                  </button>
+                  <button type="button" className={botao} onClick={() => setReagendar(false)}>
+                    {ta.voltar}
+                  </button>
+                  {erroHora && (
+                    <span className="basis-full">
+                      <ErroCampo texto={erroHora} />
+                    </span>
+                  )}
+                </div>
+              </div>
             ) : (
-              <div
-                data-erro-campo={erroHora ? "true" : undefined}
-                onChangeCapture={() => setErroHora(null)}
-                className={`flex w-full flex-wrap items-end gap-2 ${erroHora ? CAMPO_COM_ERRO : ""}`}
-              >
-                <input
-                  type="date"
-                  aria-invalid={!!erroHora}
-                  className={`${inputClass} w-auto`}
-                  value={data}
-                  min={isoDia(new Date())}
-                  onChange={(e) => setData(e.target.value)}
-                />
-                <input
-                  type="time"
-                  aria-invalid={!!erroHora}
-                  step={300}
-                  className={`${inputClass} w-auto`}
-                  value={hora}
-                  onChange={(e) => setHora(e.target.value)}
-                />
-                <button
-                  type="button"
-                  disabled={aGuardar}
-                  className={principal}
-                  onClick={() => void guardarNovaHora()}
-                >
-                  {ta.guardar}
-                </button>
-                <button type="button" className={botao} onClick={() => setReagendar(false)}>
-                  {ta.voltar}
-                </button>
-                {erroHora && (
-                  <span className="basis-full">
-                    <ErroCampo texto={erroHora} />
-                  </span>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {!c.presenca && (
+                  <button
+                    type="button"
+                    disabled={aGuardar}
+                    className={principal}
+                    onClick={() => void atualizar({ presenca: "chegou" })}
+                  >
+                    <DoorOpen className="h-3.5 w-3.5" />
+                    {ta.chegou}
+                  </button>
+                )}
+                {c.presenca === "chegou" && (
+                  <button
+                    type="button"
+                    disabled={aGuardar}
+                    className={principal}
+                    onClick={() => void atualizar({ presenca: "em_consulta" })}
+                  >
+                    <Stethoscope className="h-3.5 w-3.5" />
+                    {ta.chamar}
+                  </button>
+                )}
+                {c.presenca && (
+                  <button
+                    type="button"
+                    disabled={aGuardar}
+                    className={botao}
+                    onClick={() => void atualizar({ presenca: null })}
+                  >
+                    {ta.desfazerChegada}
+                  </button>
+                )}
+                {futura && !c.presenca && (
+                  <>
+                    <button type="button" className={botao} onClick={() => setReagendar(true)}>
+                      <CalendarClock className="h-3.5 w-3.5" />
+                      {ta.reagendar}
+                    </button>
+                    <button
+                      type="button"
+                      className={botao}
+                      onClick={() => {
+                        if (window.confirm(t.agendaDb.confirmarCancelar))
+                          void atualizar({ estado: "cancelada" });
+                      }}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      {ta.cancelar}
+                    </button>
+                    <CopiarLigacaoConfirmacao c={c} />
+                  </>
                 )}
               </div>
             )}
-          </div>
+          </section>
         )}
 
-        {(c.estado === "realizada" || c.estado === "falta") && (
-          <div className="mt-4">
-            <button
-              type="button"
-              disabled={aGuardar}
-              className={botao}
-              onClick={() => void atualizar({ estado: "agendada" })}
+        {/* A consulta: entrar, abrir o diário, registar como correu */}
+        {c.estado !== "cancelada" && (
+          <section className="mt-4 border-t border-border pt-4">
+            <h3 className={momento}>{ta.momentoConsulta}</h3>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {clinico && c.tipo === "video" && c.video_link && c.estado === "agendada" && (
+                <a
+                  href={c.video_link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-state-ok px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                >
+                  <Video className="h-3.5 w-3.5" />
+                  {t.video.entrar}
+                </a>
+              )}
+              {clinico && (
+                <Link to="/consulta/$eventoId" params={{ eventoId: c.id }} className={botao}>
+                  {ta.abrirConsulta}
+                </Link>
+              )}
+              {c.estado === "agendada" ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={aGuardar}
+                    className={botao}
+                    onClick={() => void atualizar({ estado: "realizada" })}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    {ta.realizada}
+                  </button>
+                  {!c.presenca && (
+                    <button
+                      type="button"
+                      disabled={aGuardar}
+                      className={botao}
+                      onClick={() => void atualizar({ estado: "falta" })}
+                    >
+                      <UserX className="h-3.5 w-3.5" />
+                      {ta.falta}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={aGuardar}
+                  className={botao}
+                  onClick={() => void atualizar({ estado: "agendada" })}
+                >
+                  {ta.reabrir}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Depois: cobrar, seguro, próxima consulta */}
+        <section className="mt-4 border-t border-border pt-4">
+          <h3 className={momento}>{ta.momentoDepois}</h3>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {cobra && c.estado !== "cancelada" && (falta === null || falta > 0) && (
+              <button
+                type="button"
+                className={c.estado === "realizada" ? principal : botao}
+                onClick={() => setCobrar(true)}
+              >
+                <Receipt className="h-3.5 w-3.5" />
+                {falta ? `${ta.cobrar} ${euros(falta)}` : ta.cobrar}
+              </button>
+            )}
+            {faturacao && c.estado !== "cancelada" && (
+              <button type="button" className={botao} onClick={() => setRegimeAberto(true)}>
+                <ShieldPlus className="h-3.5 w-3.5" />
+                {t.seguros.definir}
+              </button>
+            )}
+            {cobra && falta !== null && falta <= 0 && (
+              <span className="rounded-full bg-state-ok-soft px-3 py-1.5 text-xs text-state-ok">
+                {ta.pagoTudo}
+              </span>
+            )}
+            {c.estado !== "cancelada" && (
+              <button type="button" className={botao} onClick={() => setProxima(true)}>
+                <CalendarClock className="h-3.5 w-3.5" />
+                {ta.proxima}
+              </button>
+            )}
+            <Link
+              to="/utentes/$utenteId"
+              params={{ utenteId: c.utente_id }}
+              className="px-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             >
-              {ta.reabrir}
-            </button>
-          </div>
-        )}
-
-        {/* Faturação e profissional */}
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-          {cobra && c.estado !== "cancelada" && (falta === null || falta > 0) && (
-            <button type="button" className={principal} onClick={() => setCobrar(true)}>
-              <Receipt className="h-3.5 w-3.5" />
-              {falta ? `${ta.cobrar} ${euros(falta)}` : ta.cobrar}
-            </button>
-          )}
-          {faturacao && c.estado !== "cancelada" && (
-            <button type="button" className={botao} onClick={() => setRegimeAberto(true)}>
-              <ShieldPlus className="h-3.5 w-3.5" />
-              {t.seguros.definir}
-            </button>
-          )}
-          {cobra && falta !== null && falta <= 0 && (
-            <span className="rounded-full bg-state-ok-soft px-3 py-1.5 text-xs text-state-ok">
-              {ta.pagoTudo}
-            </span>
-          )}
-          {clinico && c.tipo === "video" && c.video_link && c.estado === "agendada" && (
-            <a href={c.video_link} target="_blank" rel="noopener noreferrer" className={botao}>
-              <Video className="h-3.5 w-3.5" />
-              {t.video.entrar}
-            </a>
-          )}
-          {c.estado !== "cancelada" && (
-            <button type="button" className={botao} onClick={() => setProxima(true)}>
-              <CalendarClock className="h-3.5 w-3.5" />
-              {ta.proxima}
-            </button>
-          )}
-          <Link to="/utentes/$utenteId" params={{ utenteId: c.utente_id }} className={botao}>
-            {ta.ficha}
-          </Link>
-          {clinico && (
-            <Link to="/consulta/$eventoId" params={{ eventoId: c.id }} className={botao}>
-              {ta.abrirConsulta}
+              {ta.ficha}
             </Link>
-          )}
-        </div>
+          </div>
+        </section>
         {erro && (
           <p role="alert" className="mt-3 text-xs text-state-alert">
             {erro}

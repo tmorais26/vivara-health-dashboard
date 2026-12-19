@@ -56,6 +56,10 @@ export function rotuloMembro(
 
 export type ResumoUtenteDb = UtenteDb & {
   proxima: ConsultaDb | null;
+  /** Data da última consulta realizada. */
+  ultima: string | null;
+  /** Exames pedidos ainda sem resultado (só para quem segue o utente). */
+  examesPendentes: number;
   segue: boolean;
 };
 
@@ -73,12 +77,33 @@ export async function listarUtentes(espacoId: string, membroId: string): Promise
     supabase.from("seguimentos").select("utente_id").eq("membro_id", membroId),
   ]);
   if (error) throw error;
+  const [{ data: rs }, { data: ps }] = await Promise.all([
+    supabase
+      .from("consultas")
+      .select("utente_id, inicio")
+      .eq("espaco_id", espacoId)
+      .eq("estado", "realizada")
+      .order("inicio", { ascending: false })
+      .limit(10000),
+    supabase
+      .from("pedidos_exame")
+      .select("utente_id")
+      .eq("espaco_id", espacoId)
+      .eq("estado", "pendente")
+      .limit(5000),
+  ]);
   const proximas = new Map<string, ConsultaDb>();
   for (const c of cs ?? []) if (!proximas.has(c.utente_id)) proximas.set(c.utente_id, c);
+  const ultimas = new Map<string, string>();
+  for (const c of rs ?? []) if (!ultimas.has(c.utente_id)) ultimas.set(c.utente_id, c.inicio);
+  const exames = new Map<string, number>();
+  for (const p of ps ?? []) exames.set(p.utente_id, (exames.get(p.utente_id) ?? 0) + 1);
   const segue = new Set((ss ?? []).map((s) => s.utente_id));
   return (us ?? []).map((u) => ({
     ...u,
     proxima: proximas.get(u.id) ?? null,
+    ultima: ultimas.get(u.id) ?? null,
+    examesPendentes: exames.get(u.id) ?? 0,
     segue: segue.has(u.id),
   }));
 }

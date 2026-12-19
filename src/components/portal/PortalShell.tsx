@@ -41,7 +41,7 @@ type NavItem = {
 
 function useNavItems(): NavItem[] {
   const t = useT();
-  const { naoLidas } = useNotificacoesDb();
+  const { porTratar } = useNotificacoesDb();
   const { usarAgenda } = usePrefsMedico();
   const sessao = useSessaoOpcional();
   const clinica = sessao?.atual?.espaco.tipo === "clinica";
@@ -76,7 +76,7 @@ function useNavItems(): NavItem[] {
             },
           ]
         : []),
-    { label: t.notifDb.titulo, to: "/notificacoes", icon: Bell, badge: naoLidas },
+    { label: t.notifDb.titulo, to: "/notificacoes", icon: Bell, badge: porTratar },
     ...(clinica
       ? [{ label: t.equipa.nav, to: "/equipa" as const, icon: UsersRound, soDesktop: true }]
       : []),
@@ -133,7 +133,7 @@ export function PortalShell({
                   {it.label}
                 </span>
                 {it.badge ? (
-                  <span className="tabular rounded-full bg-foreground/10 px-2 py-0.5 text-[10px] font-medium text-foreground">
+                  <span className="tabular rounded-full bg-foreground/10 px-2 py-0.5 text-[11px] font-medium text-foreground">
                     {it.badge}
                   </span>
                 ) : null}
@@ -142,7 +142,7 @@ export function PortalShell({
           })}
         </nav>
 
-        <div className="border-t border-border px-3 py-3 text-[10.5px] text-muted-foreground">
+        <div className="border-t border-border px-3 py-3 text-[11px] text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="h-3 w-3 text-state-ok" />
             {t.nav.dadosSaude}
@@ -171,7 +171,7 @@ export function PortalShell({
               to="/definicoes"
               aria-label={nome}
               title={nome}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-[11px] font-medium text-primary-foreground"
             >
               {ini}
             </Link>
@@ -213,7 +213,7 @@ export function MobileNavTabs() {
           <Link
             key={it.to}
             to={it.to}
-            className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] ${
               active ? "text-foreground" : "text-muted-foreground"
             }`}
           >
@@ -263,7 +263,7 @@ function SeletorEspaco() {
       ) : (
         <div className="truncate px-2 text-sm font-medium text-foreground">{atual.espaco.nome}</div>
       )}
-      <div className="mt-1 px-2 text-[10.5px] text-muted-foreground">{tipo}</div>
+      <div className="mt-1 px-2 text-[11px] text-muted-foreground">{tipo}</div>
     </div>
   );
 }

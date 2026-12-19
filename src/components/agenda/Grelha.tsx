@@ -44,6 +44,9 @@ function estilo(c: ConsultaDb) {
   if (c.estado === "falta") return "border-state-alert/40 bg-state-alert-soft text-foreground";
   if (c.presenca === "em_consulta") return "border-primary bg-primary text-primary-foreground";
   if (c.presenca === "chegou") return "border-state-warn bg-state-warn-soft text-foreground";
+  // Já passou e ninguém disse se foi realizada ou falta: contorno tracejado.
+  if (c.estado === "agendada" && Date.parse(c.inicio) + c.duracao_min * 60000 < Date.now())
+    return "border-dashed border-foreground/40 bg-surface-raised text-foreground";
   if (c.confirmacao === "confirmada") return "border-state-ok bg-surface-raised text-foreground";
   return "border-border bg-accent text-foreground";
 }
@@ -248,9 +251,7 @@ export function Grelha({
             className={`border-b border-l border-border px-2 py-2 text-center ${isoDia(col.dia) === hoje ? "bg-accent/60" : ""}`}
           >
             <div className="truncate text-xs font-medium text-foreground">{col.titulo}</div>
-            {col.sub && (
-              <div className="truncate text-[10.5px] text-muted-foreground">{col.sub}</div>
-            )}
+            {col.sub && <div className="truncate text-[11px] text-muted-foreground">{col.sub}</div>}
           </div>
         ))}
 
@@ -260,7 +261,7 @@ export function Grelha({
             {horas.map((h) => (
               <div
                 key={h}
-                className="absolute right-1.5 -translate-y-1/2 text-[10px] tabular text-muted-foreground"
+                className="absolute right-1.5 -translate-y-1/2 text-[11px] tabular text-muted-foreground"
                 style={{ top: y(h) }}
               >
                 {h === de ? "" : hhmm(h)}
@@ -354,7 +355,7 @@ export function Grelha({
                         style={{ top: y(a), height: Math.max(8, y(b) - y(a)) }}
                       >
                         {y(b) - y(a) >= 18 && (
-                          <span className="m-0.5 inline-block rounded bg-background/90 px-1 text-[10px] text-muted-foreground">
+                          <span className="m-0.5 inline-block rounded bg-background/90 px-1 text-[11px] text-muted-foreground">
                             {t.calendarioExterno.ocupadoAgenda}
                           </span>
                         )}
@@ -363,7 +364,7 @@ export function Grelha({
                   })}
               {ausente && (
                 <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_12px)] opacity-80">
-                  <div className="m-1 rounded bg-background/90 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+                  <div className="m-1 rounded bg-background/90 px-1.5 py-0.5 text-[11px] text-muted-foreground">
                     {tg.ausente}
                     {ausente.motivo ? ` · ${ausente.motivo}` : ""}
                   </div>
@@ -436,7 +437,13 @@ export function Grelha({
                     <div className="flex items-center gap-1 font-medium">
                       <span className="tabular">{hhmm(ini)}</span>
                       {c.tipo === "video" && <Video className="h-3 w-3 shrink-0" />}
-                      <span className="truncate">{nomeUtente(c.utente_id)}</span>
+                      <span className="truncate">
+                        {nomeUtente(c.utente_id)}
+                        {/* Blocos curtos: o motivo vai na mesma linha. */}
+                        {h <= ALTURA * 2 && c.motivo && (
+                          <span className="font-normal opacity-75"> · {c.motivo}</span>
+                        )}
+                      </span>
                     </div>
                     {h > ALTURA * 2 && (
                       <div className="truncate opacity-80">
@@ -444,11 +451,16 @@ export function Grelha({
                           ? tg.naSala
                           : c.presenca === "em_consulta"
                             ? tg.emConsulta
-                            : c.estado !== "agendada"
-                              ? t.ficha.estado[c.estado]
-                              : c.confirmacao === "confirmada"
-                                ? t.confirmacao.confirmada
-                                : (c.motivo ?? "")}
+                            : [
+                                c.estado !== "agendada"
+                                  ? t.ficha.estado[c.estado]
+                                  : c.confirmacao === "confirmada"
+                                    ? t.confirmacao.confirmada
+                                    : null,
+                                c.motivo,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
                       </div>
                     )}
                     {pode && (
@@ -518,9 +530,10 @@ export function Legenda() {
     ["border-primary bg-primary", tg.emConsulta],
     ["border-state-ok/40 bg-state-ok-soft", tg.legRealizada],
     ["border-state-alert/40 bg-state-alert-soft", tg.legFalta],
+    ["border-dashed border-foreground/40 bg-surface-raised", tg.legPorFechar],
   ];
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
       {itens.map(([c, l]) => (
         <span key={l} className="inline-flex items-center gap-1">
           <span className={`inline-block h-2.5 w-2.5 rounded-sm border ${c}`} />

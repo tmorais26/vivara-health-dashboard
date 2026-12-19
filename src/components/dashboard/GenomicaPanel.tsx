@@ -28,7 +28,7 @@ export function GenomicaPanel({ utente }: { utente: Utente }) {
               <p className="mt-1 text-sm text-foreground/80">{g.impacto}</p>
             </div>
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium uppercase tracking-wider ${tone[g.relevancia]}`}
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${tone[g.relevancia]}`}
             >
               {g.relevancia}
             </span>

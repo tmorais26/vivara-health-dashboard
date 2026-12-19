@@ -213,7 +213,7 @@ export function DocumentosPanel({ utente }: { utente: Utente }) {
           <div className="text-[11px] text-muted-foreground">
             PDF, JPG, PNG, HEIC, CSV, XLSX · até 25 MB cada
           </div>
-          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-raised px-2.5 py-1 text-[10.5px] text-muted-foreground lg:hidden">
+          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-raised px-2.5 py-1 text-[11px] text-muted-foreground lg:hidden">
             <Smartphone className="h-3 w-3" />
             No telemóvel abre câmara, galeria ou ficheiros
           </div>
@@ -257,12 +257,12 @@ export function DocumentosPanel({ utente }: { utente: Utente }) {
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="truncate text-sm font-medium text-foreground">{d.nome}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${tipoTone[d.tipo]}`}
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${tipoTone[d.tipo]}`}
                 >
                   {tipoLabel[d.tipo]}
                 </span>
                 {d.origem === "utente" && (
-                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                     Enviado pela utente
                   </span>
                 )}
