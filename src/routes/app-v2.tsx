@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useContext, createContext, useRef, useCallback, useEffect, useId, useMemo, Fragment, type ReactNode } from "react";
 import { whoopAuthUrl, whoopExchange, whoopStatus, whoopDisconnect, type WhoopStatus, whoopDados } from "@/lib/whoop.server";
-import { recuperacaoAtual, agrupar, agrupamentoPara, primeiroDia, type Agrupamento, diaLisboa, diaDe, seriePorDia, media, sonosPrincipais, sonoTotal, fmtMin, nomeDesporto, doDia, resumo, type WhoopDados, type WRecovery, type WSleep, type WWorkout } from "@/lib/whoop.dados";
+import { faceAMediana, recuperacaoAtual, agrupar, agrupamentoPara, primeiroDia, type Agrupamento, diaLisboa, diaDe, seriePorDia, media, sonosPrincipais, sonoTotal, fmtMin, nomeDesporto, doDia, resumo, type WhoopDados, type WRecovery, type WSleep, type WWorkout } from "@/lib/whoop.dados";
 import { translate, LANG_STORAGE_KEY, type Lang } from "@/lib/app-v2-i18n";
 import type { ExtractedDoc, ParsedValue } from "@/lib/lab-parse";
 import { toCanonical, fmtNum } from "@/lib/lab-units";
@@ -622,34 +622,6 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 0 ? Math.round(((sorted[mid - 1] + sorted[mid]) / 2) * 10) / 10 : sorted[mid];
 }
 
-function WhoopHomeCard({ status }: { status: WhoopStatus | null }) {
-  const { go } = useNav();
-  const { L } = useLang();
-
-  if (!status?.connected || !status.metrics) return null;
-  const m = status.metrics;
-
-  return (
-    <button type="button" className="rv-whoop-card rv-whoop-home" data-connected="true" onClick={() => go("w-recuperacao")}>
-      <div className="rv-whoop-head">
-        <div className="rv-whoop-logo">W</div>
-        <div className="rv-whoop-meta">
-          <div className="rv-whoop-name">{L("Whoop hoje","Whoop today")}</div>
-          <div className="rv-whoop-sub">{L("Sincronizado","Synced")} {formatRelative(new Date(m.lastSyncISO).getTime())}</div>
-        </div>
-        <span className="rv-chev">{Icon.chev}</span>
-      </div>
-      {/* Só métricas fixas da manhã: são todas comparáveis entre si e estáveis
-          ao longo do dia. O strain acumula e vive no cartão de Dispositivos. */}
-      <div className="rv-whoop-metrics">
-        <WhoopMetric label={L("Recuperação","Recovery")} value={m.recovery} unit="%" />
-        <WhoopMetric label="HRV" value={m.hrv} unit="ms" />
-        <WhoopMetric label={L("FC repouso","Resting HR")} value={m.restingHr} unit="bpm" />
-        <WhoopMetric label={L("Sono","Sleep")} value={m.sleepHours} unit="h" />
-      </div>
-    </button>
-  );
-}
 
 // ─── Chrome ──────────────────────────────────────────
 function StatusBar() {
@@ -811,39 +783,53 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
   for (let i = 0; i < 7; i++) { const d = new Date(today); d.setDate(d.getDate() - i); if (keys.has(dayKey(d))) logged++; }
   if (mode !== "real" && diary.length === 0) logged = 4; // demonstração
 
+  const anelAnalises = (
+    <button key="analises" type="button" className="rv-ring-btn" onClick={() => go(withState.length ? "data" : "upload")}>
+      <Ring pct={withState.length ? inRange / withState.length : 0} c1="var(--ring1a)" c2="var(--ring1b)">
+        {withState.length ? <><span className="rv-ring-num">{inRange}</span><span className="rv-ring-of">/{withState.length}</span></> : <span className="rv-ring-num rv-ring-none">—</span>}
+      </Ring>
+      <span className="rv-ring-label">{L("Análises", "Labs")} {Icon.chev}</span>
+    </button>
+  );
+  const anelConsulta = (
+    <button key="consulta" type="button" className="rv-ring-btn" onClick={() => go("consultas")}>
+      <Ring pct={days == null ? 0 : Math.max(0.08, 1 - Math.min(days, 30) / 30)} c1="var(--ring2a)" c2="var(--ring2b)">
+        {days == null ? <span className="rv-ring-num rv-ring-none">—</span>
+          : days === 0 ? <span className="rv-ring-num rv-ring-sm">{L("Hoje", "Today")}</span>
+          : <><span className="rv-ring-num">{days}</span><span className="rv-ring-of">{days === 1 ? L("dia", "day") : L("dias", "days")}</span></>}
+      </Ring>
+      <span className="rv-ring-label">{L("Consulta", "Appointment")} {Icon.chev}</span>
+    </button>
+  );
+  const anelRecuperacao = recovery != null && (
+    <button key="recuperacao" type="button" className="rv-ring-btn" onClick={() => irParaWearable(go)}>
+      <Ring pct={recovery / 100} c1="var(--ring3a)" c2="var(--ring3b)">
+        <span className="rv-ring-num">{Math.round(recovery)}</span><span className="rv-ring-of">%</span>
+      </Ring>
+      <span className="rv-ring-label">{L("Recuperação", "Recovery")} {Icon.chev}</span>
+    </button>
+  );
+  const anelRegistos = (
+    <button key="registos" type="button" className="rv-ring-btn" onClick={() => go("diary")}>
+      <Ring pct={logged / 7} c1="var(--ring3a)" c2="var(--ring3b)">
+        <span className="rv-ring-num">{logged}</span><span className="rv-ring-of">/7</span>
+      </Ring>
+      <span className="rv-ring-label">{L("Registos", "Entries")} {Icon.chev}</span>
+    </button>
+  );
+  // Com a Whoop ligada, o primeiro anel é a recuperação: é o número que muda
+  // todos os dias. As análises mudam de meses a meses e ficam em terceiro.
   return (
     <div className="rv-rings" role="group" aria-label={L("Resumo de hoje", "Today's summary")}>
-      <button type="button" className="rv-ring-btn" onClick={() => go(withState.length ? "data" : "upload")}>
-        <Ring pct={withState.length ? inRange / withState.length : 0} c1="var(--ring1a)" c2="var(--ring1b)">
-          {withState.length ? <><span className="rv-ring-num">{inRange}</span><span className="rv-ring-of">/{withState.length}</span></> : <span className="rv-ring-num rv-ring-none">—</span>}
-        </Ring>
-        <span className="rv-ring-label">{L("No intervalo", "In range")} {Icon.chev}</span>
-      </button>
-      <button type="button" className="rv-ring-btn" onClick={() => go("consultas")}>
-        <Ring pct={days == null ? 0 : Math.max(0.08, 1 - Math.min(days, 30) / 30)} c1="var(--ring2a)" c2="var(--ring2b)">
-          {days == null ? <span className="rv-ring-num rv-ring-none">—</span>
-            : days === 0 ? <span className="rv-ring-num rv-ring-sm">{L("Hoje", "Today")}</span>
-            : <><span className="rv-ring-num">{days}</span><span className="rv-ring-of">{days === 1 ? L("dia", "day") : L("dias", "days")}</span></>}
-        </Ring>
-        <span className="rv-ring-label">{L("Consulta", "Appointment")} {Icon.chev}</span>
-      </button>
-      {recovery != null ? (
-        <button type="button" className="rv-ring-btn" onClick={() => go("devices")}>
-          <Ring pct={recovery / 100} c1="var(--ring3a)" c2="var(--ring3b)">
-            <span className="rv-ring-num">{Math.round(recovery)}</span><span className="rv-ring-of">%</span>
-          </Ring>
-          <span className="rv-ring-label">{L("Recuperação Whoop", "Whoop recovery")} {Icon.chev}</span>
-        </button>
-      ) : (
-        <button type="button" className="rv-ring-btn" onClick={() => go("diary")}>
-          <Ring pct={logged / 7} c1="var(--ring3a)" c2="var(--ring3b)">
-            <span className="rv-ring-num">{logged}</span><span className="rv-ring-of">/7</span>
-          </Ring>
-          <span className="rv-ring-label">{L("Registos", "Entries")} {Icon.chev}</span>
-        </button>
-      )}
+      {anelRecuperacao ? [anelRecuperacao, anelConsulta, anelAnalises] : [anelAnalises, anelConsulta, anelRegistos]}
     </div>
   );
+}
+
+/** Abre Dados no separador Wearable. */
+function irParaWearable(go: (r: NavRoute) => void) {
+  try { localStorage.setItem("rv-dados-aba", "wearable"); } catch { /* privado */ }
+  go("data");
 }
 
 function HomeTop() {
@@ -882,7 +868,6 @@ function HomeTop() {
 function HomeMonitors({ whoop }: { whoop: WhoopStatus | null }) {
   const { go } = useNav();
   const activeW = useActiveWearable();
-  const recovery = whoop?.connected ? whoop.metrics?.recovery ?? null : null;
   const { L, lang } = useLang();
   const markers = useMarkers();
   const uploads = useUploads();
@@ -894,6 +879,12 @@ function HomeMonitors({ whoop }: { whoop: WhoopStatus | null }) {
   const lastLab = uploads.map((u) => u.collectedISO).sort().pop();
   const todays = diary.find((e) => dayKey(new Date(e.at)) === dayKey(today));
   const faces = ["😔", "😐", "🙂", "😊", "🤩"];
+  // Dias com registo nos últimos 7 (o convite para registar está em «O meu dia»).
+  const diasComRegisto = new Set(diary.map((e) => dayKey(new Date(e.at))));
+  let semana = 0;
+  for (let i = 0; i < 7; i++) { const d = new Date(today); d.setDate(d.getDate() - i); if (diasComRegisto.has(dayKey(d))) semana++; }
+  const { mode } = useAccount();
+  if (mode !== "real" && diary.length === 0) semana = 4; // demonstração (igual ao anel)
   const ciclo = useCiclo();
   const diaC = ciclo.on ? diaDoCiclo(ciclo.ps, dayKey(new Date())) : null;
   return (
@@ -916,19 +907,15 @@ function HomeMonitors({ whoop }: { whoop: WhoopStatus | null }) {
       </button>
       <button type="button" className="rv-w-tile" onClick={() => go("diary")}>
         <span className="rv-w-tile-head">{L("DIÁRIO", "DIARY")} {Icon.chev}</span>
-        {todays ? (
-          <>
-            <span className="rv-w-tile-main">{faces[todays.mood]} {L("Registado hoje", "Logged today")}</span>
-            <span className="rv-w-tile-sub">{L("Fica só no telemóvel", "Stays on your phone")}</span>
-          </>
-        ) : <span className="rv-w-tile-sub">{L("Como se sente hoje?", "How do you feel today?")}</span>}
+        <span className="rv-w-tile-main">{L(`${semana} de 7 dias`, `${semana} of 7 days`)}</span>
+        <span className="rv-w-tile-sub">{todays ? `${faces[todays.mood]} ${L("Registado hoje", "Logged today")}` : L("Ainda não registou hoje", "Not logged today yet")}</span>
       </button>
       <button type="button" className="rv-w-tile" onClick={() => go("devices")}>
         <span className="rv-w-tile-head">{L("DISPOSITIVOS", "DEVICES")} {Icon.chev}</span>
         {whoop?.connected ? (
           <>
             <span className="rv-w-tile-main">{L("Whoop ligada", "Whoop connected")}</span>
-            {recovery != null && <span className="rv-w-tile-sub">{L(`Recuperação ${Math.round(recovery)}%`, `Recovery ${Math.round(recovery)}%`)}</span>}
+            {whoop.metrics?.lastSyncISO && <span className="rv-w-tile-sub">{L("Sincronizado", "Synced")} {formatRelative(Date.parse(whoop.metrics.lastSyncISO))}</span>}
           </>
         ) : activeW ? (
           <>
@@ -1046,12 +1033,15 @@ function HomeStart() {
 // Sinais dos últimos 7 dias numa conta real: só valores que vêm de um
 // dispositivo ligado. Sem dados, convida a ligar um wearable.
 function RealSignals(p: {
+  sleepHours?: number | null;
   deepSleep: number | null; deepSleepHist: number[]; hrv: number | null; hrvHist: number[];
   restHr: number | null; restHrHist: number[]; sleepSrc: string | null; hrvSrc: string | null; restHrSrc: string | null;
 }) {
   const { go } = useNav();
   const { t, L } = useLang();
+  const { lang } = useLang();
   const rows = [
+    { key: "sono", icon: Icon.moon, name: L("Sono", "Sleep"), sub: L("Última noite", "Last night"), src: p.sleepSrc, v: p.sleepHours != null ? fmtNum(p.sleepHours, lang) : null, hist: [] as number[], unit: "h", color: "var(--lime)" },
     { key: "sleep", icon: Icon.moon, name: t("signal.deepSleep"), sub: t("signal.deepSleepSub"), src: p.sleepSrc, v: p.deepSleep, hist: p.deepSleepHist, unit: "min", color: "var(--lime)" },
     { key: "hrv", icon: Icon.heart, name: t("signal.hrv"), sub: t("signal.hrvSub"), src: p.hrvSrc, v: p.hrv, hist: p.hrvHist, unit: "ms", color: "var(--watch)" },
     { key: "rhr", icon: Icon.zap, name: t("signal.restHr"), sub: t("signal.restHrSub"), src: p.restHrSrc, v: p.restHr, hist: p.restHrHist, unit: "bpm", color: "var(--lime)" },
@@ -1060,7 +1050,7 @@ function RealSignals(p: {
     <section className="rv-section">
       <div className="rv-section-head">
         <h3>{t("home.last7")}</h3>
-        {rows.length > 0 && <a style={{cursor: "pointer"}} onClick={() => go("devices")}>{L("Dispositivos","Devices")}</a>}
+        {rows.length > 0 && <a style={{cursor: "pointer"}} onClick={() => irParaWearable(go)}>{L("Ver tudo","See all")}</a>}
       </div>
       {rows.length === 0 ? (
         <div className="rv-empty-card" style={{margin: 0}}>
@@ -1084,6 +1074,36 @@ function RealSignals(p: {
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** «Sinal de hoje» numa conta real: a Whoop de hoje face aos dias anteriores. Só factos. */
+function HomeSinalReal({ whoop }: { whoop: WhoopStatus | null }) {
+  const { L, lang } = useLang();
+  const m = whoop?.metrics;
+  if (!m) return null;
+  const hrv = faceAMediana(m.history.hrv);
+  const rhr = faceAMediana(m.history.restingHr);
+  const frases: ReactNode[] = [];
+  const sentido = (d: number) => (d > 0 ? L("acima", "above") : L("abaixo", "below"));
+  if (m.recovery != null) frases.push(<>{L("Recuperação de ", "Recovery of ")}<strong>{m.recovery}%</strong>.</>);
+  if (hrv) frases.push(Math.abs(hrv.difPct) < 3
+    ? <>{L("HRV de ", "HRV of ")}<strong>{fmtNum(hrv.hoje, lang)} ms</strong>{L(", em linha com a sua mediana dos últimos dias.", ", in line with your median of recent days.")}</>
+    : <>{L("HRV de ", "HRV of ")}<strong>{fmtNum(hrv.hoje, lang)} ms</strong>, <strong>{Math.abs(hrv.difPct)}% {sentido(hrv.difPct)}</strong>{L(` da sua mediana dos últimos dias (${fmtNum(hrv.mediana, lang)} ms).`, ` your median of recent days (${fmtNum(hrv.mediana, lang)} ms).`)}</>);
+  if (rhr && Math.abs(rhr.dif) >= 2) frases.push(<>{L("FC em repouso ", "Resting HR ")}<strong>{fmtNum(rhr.hoje, lang)} bpm</strong>, {fmtNum(Math.abs(rhr.dif), lang)} bpm {sentido(rhr.dif)}{L(" da mediana.", " the median.")}</>);
+  if (m.sleepHours != null) frases.push(<>{L("Dormiu ", "You slept ")}<strong>{fmtNum(m.sleepHours, lang)} h</strong>.</>);
+  if (!frases.length) return null;
+  return (
+    <section className="rv-section">
+      <div className="rv-insight">
+        <div className="rv-insight-head"><span className="rv-insight-head-dot"/>{L("Sinal de hoje · Whoop", "Today's signal · Whoop")}</div>
+        <div className="rv-insight-text">{frases.map((f, i) => <span key={i}>{i ? " " : ""}{f}</span>)}</div>
+        <div className="rv-insight-foot">
+          {L("Valores medidos pela Whoop, sem interpretação médica", "Values measured by Whoop, with no medical interpretation")}
+          {m.lastSyncISO ? ` · ${L("sincronizado", "synced")} ${formatRelative(Date.parse(m.lastSyncISO))}` : ""}
+        </div>
+      </div>
     </section>
   );
 }
@@ -1119,7 +1139,7 @@ function HomeScreenV2() {
   const stepsMissing = !!activeW && !WEARABLE_PROVIDES[activeW].includes("steps");
 
   return (
-    <div className="rv-screen">
+    <div className="rv-screen rv-home">
       <StatusBar />
 
       <HomeTop />
@@ -1139,7 +1159,8 @@ function HomeScreenV2() {
         {/* Plano de demonstração (medicação e suplementos fictícios): só na conta de demonstração. */}
         {!isReal && <PlanoHoje />}
 
-        {/* O que se observou hoje pertence ao dia (só na demonstração, por agora). */}
+        {/* O que se observou hoje pertence ao dia: numa conta real, da Whoop; na demonstração, o texto fixo. */}
+        {isReal && whoop?.connected && <HomeSinalReal whoop={whoop} />}
         {!isReal && <section className="rv-section">
           <div className="rv-insight">
             <div className="rv-insight-head">
@@ -1179,17 +1200,16 @@ function HomeScreenV2() {
         <BioAgeCard whoop={whoop} />
         {/* O score ainda é uma estimativa de demonstração: não aparece em contas reais. */}
         {!isReal && <ScoreLongevidadeCard />}
-        <WhoopHomeCard status={whoop} />
 
 
 
 
-        {isReal ? <RealSignals deepSleep={deepSleepLive} deepSleepHist={deepSleepHist} hrv={hrvLive} hrvHist={hrvHist}
+        {isReal ? <RealSignals sleepHours={whoop?.connected ? whoop.metrics?.sleepHours ?? null : null} deepSleep={deepSleepLive} deepSleepHist={deepSleepHist} hrv={hrvLive} hrvHist={hrvHist}
             restHr={restHrLive} restHrHist={restHrHist} sleepSrc={sleepSrc} hrvSrc={hrvSrc} restHrSrc={restHrSrc} /> :
         <section className="rv-section">
           <div className="rv-section-head">
             <h3>{t("home.last7")}</h3>
-            <a style={{cursor: "pointer"}} onClick={() => go("data")}>{t("home.seeData")}</a>
+            <a style={{cursor: "pointer"}} onClick={() => irParaWearable(go)}>{t("home.seeData")}</a>
           </div>
           <div className="rv-signals">
             <div className="rv-signal">

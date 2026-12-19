@@ -2496,3 +2496,10 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-wd-diario-linha[data-sel] { background: var(--fg-10); }
 .rv-wd-diario-dia { text-align: left; color: var(--fg-70); text-transform: capitalize; }
 .rv-wd-diario-linha:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+
+/* Início: um só nível de título por secção («O meu dia», «Os meus dados»,
+   «Indicadores»); dentro delas, os cartões têm só uma etiqueta discreta. */
+.rv-home .rv-section-head { margin: 0 0 8px; }
+.rv-home .rv-section-head h3 { font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-50); }
+.rv-home .rv-section-head a { font-size: 12.5px; }
+.rv-home .rv-w-section { margin-top: 22px; }

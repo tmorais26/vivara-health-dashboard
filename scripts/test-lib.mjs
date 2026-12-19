@@ -641,6 +641,12 @@ test("períodos longos: semanas a começar à segunda e meses, com média", () =
   assert.equal(wd.agrupamentoPara(30), "dia"); assert.equal(wd.agrupamentoPara(365), "semana"); assert.equal(wd.agrupamentoPara(2000), "mes");
 });
 
+test("sinal de hoje: hoje face à mediana dos dias anteriores", () => {
+  assert.deepEqual(wd.faceAMediana([40, 50, 60, 66]), { hoje: 66, mediana: 50, dif: 16, difPct: 32 });
+  assert.deepEqual(wd.faceAMediana([58, 56, 60, 57, 58]), { hoje: 58, mediana: 57.5, dif: 0.5, difPct: 1 });
+  assert.equal(wd.faceAMediana([50, 60, 70]), null, "poucos dias: não se compara");
+});
+
 test("nomes de desporto e durações", () => {
   assert.equal(wd.nomeDesporto("running"), "Corrida"); assert.equal(wd.nomeDesporto("ice-hockey"), "Ice hockey"); assert.equal(wd.nomeDesporto("running", "en"), "Running");
   assert.equal(wd.fmtMin(445), "7 h 25 min"); assert.equal(wd.fmtMin(65, "en"), "1h 5m"); assert.equal(wd.fmtMin(null), "—");

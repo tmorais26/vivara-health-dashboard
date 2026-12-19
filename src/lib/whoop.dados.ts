@@ -217,3 +217,16 @@ export function nomeDesporto(sport: string, lang: "pt" | "en" = "pt"): string {
   const t = k.replace(/-/g, " ");
   return t ? t[0].toUpperCase() + t.slice(1) : "—";
 }
+
+/**
+ * Hoje face à mediana dos dias anteriores (só factos, sem interpretação).
+ * `serie` em ordem cronológica, com hoje no fim. Precisa de 3 dias anteriores.
+ */
+export function faceAMediana(serie: number[]): { hoje: number; mediana: number; difPct: number; dif: number } | null {
+  if (serie.length < 4) return null;
+  const hoje = serie[serie.length - 1];
+  const ant = [...serie.slice(0, -1)].sort((a, b) => a - b);
+  const m = ant.length % 2 ? ant[(ant.length - 1) / 2] : (ant[ant.length / 2 - 1] + ant[ant.length / 2]) / 2;
+  if (!m) return null;
+  return { hoje, mediana: Math.round(m * 10) / 10, dif: Math.round((hoje - m) * 10) / 10, difPct: Math.round(((hoje - m) / m) * 100) };
+}
