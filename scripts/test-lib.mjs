@@ -14,7 +14,7 @@ const bundle = async (entry, name) => {
   await build({ entryPoints: [entry], bundle: true, format: "esm", platform: "node", external: ["pdfjs-dist"], outfile: out, logLevel: "silent" });
   return import(out);
 };
-const { parseLine, parseValues, reconvert, setLinePages, linhaDeDatas, valoresAnteriores } = await bundle("src/lib/lab-parse.ts", "lab-parse.mjs");
+const { parseLine, parseValues, reconvert, setLinePages, linhaDeDatas, valoresAnteriores, detectarTitular, mesmoTitular } = await bundle("src/lib/lab-parse.ts", "lab-parse.mjs");
 const { toCanonical, convertRef, MARKER_UNITS } = await bundle("src/lib/lab-units.ts", "lab-units.mjs");
 const { phenoAge } = await bundle("src/lib/bioage.ts", "bioage.mjs");
 const { answer } = await bundle("src/lib/assistant-rules.ts", "assistant.mjs");
@@ -674,6 +674,22 @@ test("cada bloco usa as suas datas; sem a coluna, nada", () => {
   assert.deepEqual(r.find((v) => v.marker === "Ferro sérico").anteriores.map((a) => a.iso), ["2026-01-15", "2025-04-14"]);
   const sem = parseValues(["17/07/2026 15/01/2026", "Plaquetas 251 x10^9/L 140-440 240 260"]);
   assert.equal(sem[0].anteriores, undefined);
+});
+
+console.log("De quem é a análise");
+test("lê o nome do titular quando o documento o traz", () => {
+  assert.equal(detectarTitular(["Laboratório X", "Exmº. Senhor", "Rui Almeida da Costa", "Rua Y 12"]), "Rui Almeida da Costa");
+  assert.equal(detectarTitular(["Nome: Ana Sofia Lopes  Idade: 34 A"]), "Ana Sofia Lopes");
+  assert.equal(detectarTitular(["Utente – JOANA PEREIRA"]), "JOANA PEREIRA");
+  assert.equal(detectarTitular(["Hemoglobina 14,9 g/dL 13,0-16,5", "Colheita: 11/12/2026"]), null);
+  assert.equal(detectarTitular(["Nome: Glicose em jejum 92"]), null);
+});
+test("compara com o nome da conta", () => {
+  assert.equal(mesmoTitular("Rui Almeida da Costa", "Rui Costa"), "sim");
+  assert.equal(mesmoTitular("JOANA PEREIRA", "Joana Sofia Pereira"), "sim");
+  assert.equal(mesmoTitular("Rui Almeida da Costa", "Maria Antunes"), "nao");
+  assert.equal(mesmoTitular("Rui Almeida", "Rui"), "incerto");
+  assert.equal(mesmoTitular("Rui Almeida", "Rui Tavares"), "incerto");
 });
 
 console.log("Bloqueio da app");

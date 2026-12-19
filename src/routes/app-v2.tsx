@@ -38,6 +38,7 @@ import { gerarOrientacaoNutricional, getOrientacoesNutricionais, pedirValidacaoN
 import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type MarkerReading, type NutritionProfile } from "@/lib/nutrition.rules";
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
 import { clearDeviceHealthData } from "@/lib/device-data";
+import { mesmoTitular } from "@/lib/titular";
 import { listarPartilhas, definirPartilha, juntarNomes, textoPartilha, type PartilhaWhoop } from "@/lib/whoop-partilha";
 import { PIN_LEN, MAX_FALHAS, pinFraco, deveBloquear, novaConfig, confere, type LockCfg } from "@/lib/bloqueio";
 import { loadLock, saveLock, clearLock, ofertaRespondida, marcarOferta } from "@/lib/bloqueio.store";
@@ -3982,6 +3983,11 @@ function ShareUploadScreen() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [doc, setDoc] = useState<ExtractedDoc | null>(null);
+  // De quem é: nome lido no documento (só aqui, nunca guardado) e a confirmação da pessoa.
+  const [titular, setTitular] = useState<string | null>(null);
+  const [confirmaTitular, setConfirmaTitular] = useState(false);
+  const { firstName: nomeCurto, status: contaSt, mode: modoConta } = useAccount();
+  const nomeConta = modoConta === "real" ? (contaSt?.name?.trim() || nomeCurto) : "Maria Antunes";
   const [kind, setKind] = useState<UploadKind>("pdf-text");
   const [values, setValues] = useState<ParsedValue[]>([]);
   const [comAnteriores, setComAnteriores] = useState(true);
@@ -4044,8 +4050,10 @@ function ShareUploadScreen() {
         }
       }
 
-      const { detectFromLines } = await import("@/lib/lab-parse");
+      const { detectFromLines, detectarTitular } = await import("@/lib/lab-parse");
       const meta = detectFromLines(lines);
+      setTitular(detectarTitular(lines));
+      setConfirmaTitular(false);
       const extractedDoc: ExtractedDoc = { lines, pages, lab: meta.lab, collectedISO: meta.collectedISO };
       const parsed = parseValues(lines);
       setDoc(extractedDoc);
@@ -4106,6 +4114,8 @@ function ShareUploadScreen() {
   }));
   const keptCount = values.filter((v) => v.keep && v.value.trim() !== "").length;
   const isOcr = kind !== "pdf-text";
+  const titularOk = titular && nomeConta ? mesmoTitular(titular, nomeConta) : "incerto";
+  const precisaConfirmar = titularOk !== "sim";
   const antCount = values.filter((v) => v.keep && v.anteriores?.length).reduce((n, v) => n + (v.anteriores?.length ?? 0), 0);
 
   return (
@@ -4351,9 +4361,32 @@ function ShareUploadScreen() {
               ))}
             </div>
 
+            {/* De quem é a análise: só se pergunta quando não há nome ou o nome é outro. */}
+            {titularOk === "sim" ? (
+              <div className="rv-src-note" style={{margin: "0 20px 12px"}}>✓ {L(`Em nome de ${titular}`, `In the name of ${titular}`)}</div>
+            ) : (
+              <div className="rv-up-warn" data-tone={titular && titularOk === "nao" ? "alert" : "info"} style={{margin: "0 20px 12px"}}>
+                <strong>
+                  {titular && titularOk === "nao"
+                    ? L(`Esta análise está em nome de ${titular}`, `This result is in the name of ${titular}`)
+                    : titular ? L(`Esta análise está em nome de ${titular}. É sua?`, `This result is in the name of ${titular}. Is it yours?`)
+                    : L("Esta análise é sua?", "Is this result yours?")}
+                </strong>
+                <span>
+                  {titular && titularOk === "nao"
+                    ? L(`O nome não corresponde ao da conta (${nomeConta}). Carregue só análises suas: se é de outra pessoa, ela deve ter a sua própria conta.`, `The name doesn't match the account (${nomeConta}). Only upload your own results: if it belongs to someone else, they should have their own account.`)
+                    : L("Não encontrámos o nome do titular no documento. Carregue só análises suas.", "We couldn't find the holder's name in the document. Only upload your own results.")}
+                </span>
+                <label className="rv-up-confirm">
+                  <input type="checkbox" checked={confirmaTitular} onChange={(e) => setConfirmaTitular(e.target.checked)}/>
+                  <span>{titular && titularOk === "nao" ? L("É minha (o nome no documento é diferente)", "It's mine (the name on the document is different)") : L("Sim, esta análise é minha", "Yes, this result is mine")}</span>
+                </label>
+              </div>
+            )}
+
             <div className="rv-q-actions" style={{margin: "0 20px"}}>
               <button className="rv-cta-ghost" onClick={reset}>{L("Cancelar","Cancel")}</button>
-              <button className="rv-cta-primary" disabled={keptCount === 0} onClick={save}>
+              <button className="rv-cta-primary" disabled={keptCount === 0 || (precisaConfirmar && !confirmaTitular)} onClick={save}>
                 {L(`Guardar ${keptCount}`, `Save ${keptCount}`)}
               </button>
             </div>

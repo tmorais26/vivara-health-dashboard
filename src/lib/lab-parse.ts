@@ -471,3 +471,6 @@ export async function extractFromPdf(file: File): Promise<ExtractedDoc> {
 
   return { lines, pages: doc.numPages, lab: detectLab(lines), collectedISO: detectDate(lines) };
 }
+
+// De quem é a análise: ver titular.ts (módulo pequeno, também usado pelo ecrã).
+export { detectarTitular, mesmoTitular } from "./titular";

@@ -11,6 +11,7 @@ App web do utente da Vivara ligada ao portal das clínicas (mesma base de dados 
 - Bases legais por finalidade (registo, secção A/B).
 - Minimização: diário e sintomas ficam **só no dispositivo**; as análises carregadas ficam no dispositivo e numa cópia na conta (UE, só o próprio acede, pode desligar); para a IA vão só dados nutricionais sem identificação direta; emails sem conteúdo clínico.
 - WHOOP (conta real): guarda-se só um formato compacto dos registos (números usados nos ecrãs, sem identificadores da conta WHOOP), enquanto a Whoop estiver ligada e a conta existir (todo o histórico que a WHOOP tiver, a pedido do responsável em 12/2026); as chaves de acesso ficam cifradas e nunca chegam à app. Desligar apaga tudo e revoga o acesso na WHOOP.
+- Titular das análises: ao carregar, a app lê o nome no documento (só no telemóvel, não é guardado) e compara-o com o da conta; sem nome, ou com outro nome, pede à pessoa que confirme que a análise é sua (evita dados de terceiros na conta).
 - Transparência: consentimentos separados e versionados; política de privacidade (a rever).
 - Direitos: exportar, retirar consentimentos, encerrar conta (ver `procedimentos.md`).
 
