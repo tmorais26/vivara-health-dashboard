@@ -1129,24 +1129,21 @@ function HomeScreenV2() {
         <VitalRings whoop={whoop} />
         <HomeAtalhos />
         <HomeStart />
-        <HomeMonitors whoop={whoop} />
-        <HomeCicloSugestao />
 
+        {/* O que é de hoje vem primeiro, logo a seguir aos atalhos: avisos, a
+            consulta, o que há para fazer, o que se observou e o diário. */}
         <div className="rv-w-section">{L("O meu dia", "My day")}</div>
-        <HomeAsk />
         <HomeSubAviso />
         <HomePagamentosAviso />
         <HomeNextConsulta />
+        {/* Plano de demonstração (medicação e suplementos fictícios): só na conta de demonstração. */}
+        {!isReal && <PlanoHoje />}
 
         {/* O que se observou hoje pertence ao dia (só na demonstração, por agora). */}
         {!isReal && <section className="rv-section">
-          <div className="rv-section-head">
-            <h3>{t("home.signalTitle")}</h3>
-            <a style={{cursor: "pointer"}} onClick={() => go("diary")}>{t("home.history")}</a>
-          </div>
           <div className="rv-insight">
             <div className="rv-insight-head">
-              <span className="rv-insight-head-dot"/>{t("home.observation")}
+              <span className="rv-insight-head-dot"/>{t("home.signalTitle")} · {t("home.observation")}
             </div>
             <div className="rv-insight-text">
               {t("home.insightPre")}<strong>{t("home.insightStrong1")}</strong>{t("home.insightMid")}<strong>{t("home.insightStrong2")}</strong>{t("home.insightPost")}
@@ -1171,6 +1168,12 @@ function HomeScreenV2() {
           </div>
         </section>
 
+
+        <HomeAsk />
+
+        <div className="rv-w-section">{L("Os meus dados", "My data")}</div>
+        <HomeMonitors whoop={whoop} />
+        <HomeCicloSugestao />
 
         <div className="rv-w-section">{L("Indicadores", "Indicators")}</div>
         <BioAgeCard whoop={whoop} />
@@ -1235,9 +1238,6 @@ function HomeScreenV2() {
             </div>
           </div>
         </section>}
-
-        {/* Plano de demonstração (medicação e suplementos fictícios): só na conta de demonstração. */}
-        {!isReal && <PlanoHoje />}
 
         <div style={{height: 20}}/>
       </div>
@@ -8443,7 +8443,8 @@ function AssistantFAB() {
   const currentRoute = typeof current === "string" ? current : current.route;
   // Ecrãs com o seu próprio FAB local (mesma posição) escondem o FAB global,
   // caso contrário o assistente fica por cima e bloqueia o botão do ecrã.
-  if (currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas" || currentRoute === "ciclo" || currentRoute === "levar" || currentRoute === "bloqueio" || currentRoute.startsWith("w-")) return null;
+  // No Início, a pergunta ao assistente já está em «O meu dia».
+  if (currentRoute === "home" || currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas" || currentRoute === "ciclo" || currentRoute === "levar" || currentRoute === "bloqueio" || currentRoute.startsWith("w-")) return null;
   return (
     <button className="rv-fab-global" onClick={() => go("assistente")} aria-label={L("Assistente Vivara", "Vivara Assistant")}>
       {Icon.sparkle}
