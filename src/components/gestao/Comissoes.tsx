@@ -159,7 +159,7 @@ export function Comissoes({ periodo }: { periodo: PeriodoGestao }) {
                     </td>
                     <td className="tabular px-4 py-2 text-right">
                       {euros(l.retencao)}
-                      <div className="text-[10.5px] text-muted-foreground">{l.retencao_pct}%</div>
+                      <div className="text-[11px] text-muted-foreground">{l.retencao_pct}%</div>
                     </td>
                     <td className="tabular px-4 py-2 text-right">{euros(liquido)}</td>
                     <td className="tabular px-4 py-2 text-right">{euros(l.pago)}</td>

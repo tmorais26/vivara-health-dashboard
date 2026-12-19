@@ -287,7 +287,7 @@ export function Insights({
                   />
                 )}
                 <Area
-                  type="monotone"
+                  type="linear"
                   dataKey="valor"
                   stroke="var(--chart-1)"
                   strokeWidth={2.5}

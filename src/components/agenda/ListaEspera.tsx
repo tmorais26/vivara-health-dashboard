@@ -77,7 +77,7 @@ export function ListaEspera({
           <Hourglass className="h-4 w-4 text-muted-foreground" />
           {te.titulo}
           {lista && lista.length > 0 && (
-            <span className="tabular rounded-full bg-accent px-2 py-0.5 text-[10px]">
+            <span className="tabular rounded-full bg-accent px-2 py-0.5 text-[11px]">
               {lista.length}
             </span>
           )}

@@ -80,7 +80,7 @@ function VerificarPage() {
           <span className="h-2 w-2 rounded-full bg-state-ok" />
           Vivara Health
         </div>
-        <div className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">
+        <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
           {t.titulo}
         </div>
 

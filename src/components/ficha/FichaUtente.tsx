@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -7,6 +7,7 @@ import {
   Lock,
   Mail,
   MessageSquare,
+  MoreHorizontal,
   Pencil,
   Phone,
   Trash2,
@@ -26,6 +27,7 @@ import { Pendencias } from "@/components/ficha/Pendencias";
 import { EditarUtenteModal } from "@/components/ficha/EditarUtenteModal";
 import { RegistoAcessos, useRegistarAcessoFicha } from "@/components/ficha/RegistoAcessos";
 import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
+import { BarraUtente } from "@/components/ficha/BarraUtente";
 import { ContaCorrente } from "@/components/ficha/ContaCorrente";
 import { gestaoCompleta } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -43,24 +45,15 @@ import {
 } from "@/lib/dados";
 
 type Tab =
-  | "resumo"
-  | "diario"
-  | "outros"
-  | "observacoes"
-  | "consultas"
-  | "analises"
-  | "medicacao"
-  | "whoop"
-  | "documentos"
-  | "conta";
+  "resumo" | "notas" | "consultas" | "analises" | "medicacao" | "whoop" | "documentos" | "conta";
 type Partilhas = Record<string, string[]>;
 
+type Notas = "diario" | "outros" | "observacoes";
+const NOTAS: Notas[] = ["diario", "outros", "observacoes"];
 const SEPARADORES: Tab[] = [
   "conta",
   "resumo",
-  "diario",
-  "outros",
-  "observacoes",
+  "notas",
   "consultas",
   "analises",
   "medicacao",
@@ -89,12 +82,21 @@ export function FichaUtente({
   const [partilhasD, setPartilhasD] = useState<Partilhas>({});
   const [partilhasO, setPartilhasO] = useState<Partilhas>({});
   const [tab, setTab] = useState<Tab>(
-    SEPARADORES.includes(separadorInicial as Tab) ? (separadorInicial as Tab) : "resumo",
+    SEPARADORES.includes(separadorInicial as Tab)
+      ? (separadorInicial as Tab)
+      : NOTAS.includes(separadorInicial as Notas)
+        ? "notas"
+        : "resumo",
+  );
+  // As três espécies de notas vivem num só separador, com um seletor.
+  const [notas, setNotas] = useState<Notas | null>(
+    NOTAS.includes(separadorInicial as Notas) ? (separadorInicial as Notas) : null,
   );
   const [marcarOpen, setMarcarOpen] = useState(false);
   const [editarOpen, setEditarOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [naApp, setNaApp] = useState(false);
+  const [maisAberto, setMaisAberto] = useState(false);
   const [marcarApp, setMarcarApp] = useState<{
     pode: boolean;
     regra: string;
@@ -229,11 +231,14 @@ export function FichaUtente({
   );
   const elegiveisObs = membros.filter((m) => m.id !== atual.id && m.estado === "ativo");
 
+  const notasVisiveis = NOTAS.filter((n) =>
+    n === "diario" ? sigo : n === "outros" ? souClinico || souAdmin : true,
+  );
+  const notaAtiva: Notas =
+    notas && notasVisiveis.includes(notas) ? notas : (notasVisiveis[0] ?? "observacoes");
   const tabs: { id: Tab; label: string; mostrar: boolean }[] = [
     { id: "resumo", label: tf.tabResumo, mostrar: true },
-    { id: "diario", label: tf.tabDiario, mostrar: sigo },
-    { id: "outros", label: tf.tabOutros, mostrar: souClinico || souAdmin },
-    { id: "observacoes", label: tf.tabObservacoes, mostrar: true },
+    { id: "notas", label: tf.tabNotas, mostrar: true },
     { id: "consultas", label: tf.tabConsultas, mostrar: true },
     { id: "analises", label: t.analises.tab, mostrar: sigo },
     { id: "medicacao", label: t.medicacao.tab, mostrar: sigo },
@@ -324,21 +329,20 @@ export function FichaUtente({
                   </span>
                 )}
               </div>
-              {souClinico && (
-                <span
-                  className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-medium ${sigo ? "bg-state-ok-soft text-state-ok" : "bg-accent text-muted-foreground"}`}
-                >
-                  {sigo ? tf.segue : tf.naoSegue}
+              <BarraUtente utente={utente} clinico={sigo} identificacao={false} />
+              {souClinico && !sigo && (
+                <span className="mr-1.5 mt-2 inline-flex rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  {tf.naoSegue}
                 </span>
               )}
               {naApp && (
-                <span className="ml-1.5 mt-2 inline-flex rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-medium text-foreground">
+                <span className="mr-1.5 mt-2 inline-flex rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-foreground">
                   {tf.appLigada}
                 </span>
               )}
               {marcarApp && (
                 <span
-                  className={`ml-1.5 mt-2 inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-medium ${marcarApp.pode ? "bg-state-ok-soft text-state-ok" : "bg-accent text-muted-foreground"}`}
+                  className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${marcarApp.pode ? "bg-state-ok-soft text-state-ok" : "bg-accent text-muted-foreground"}`}
                 >
                   {tf.marcarApp(
                     marcarApp.pode,
@@ -368,9 +372,6 @@ export function FichaUtente({
               <Pencil className="h-3.5 w-3.5" />
               {t.editarUtente.botao}
             </button>
-            {souAdmin && <RegistoAcessos utenteId={utente.id} />}
-            {sigo && <ConvidarApp utente={utente} />}
-            {sigo && <PedirExportacao utente={utente} />}
             <button
               type="button"
               onClick={() => setMarcarOpen(true)}
@@ -379,6 +380,25 @@ export function FichaUtente({
               <CalendarPlus className="h-3.5 w-3.5" />
               {tf.marcarConsulta}
             </button>
+            {(souAdmin || sigo) && (
+              <button
+                type="button"
+                aria-expanded={maisAberto}
+                aria-label={tf.maisAcoes}
+                title={tf.maisAcoes}
+                onClick={() => setMaisAberto((x) => !x)}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-border hover:bg-accent ${maisAberto ? "bg-accent" : "bg-background"}`}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            )}
+            {maisAberto && (
+              <div className="flex w-full flex-wrap items-center justify-end gap-2">
+                {souAdmin && <RegistoAcessos utenteId={utente.id} />}
+                {sigo && <ConvidarApp utente={utente} />}
+                {sigo && <PedirExportacao utente={utente} />}
+              </div>
+            )}
           </div>
         </header>
 
@@ -442,7 +462,30 @@ export function FichaUtente({
             </div>
           )}
 
-          {tab === "diario" && sigo && (
+          {tab === "notas" && (
+            <div
+              role="group"
+              aria-label={tf.tabNotas}
+              className="mb-4 flex w-fit flex-wrap rounded-full border border-border bg-surface-raised p-0.5 text-xs"
+            >
+              {notasVisiveis.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={notaAtiva === n}
+                  onClick={() => setNotas(n)}
+                  className={`rounded-full px-3 py-1.5 ${notaAtiva === n ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {n === "diario"
+                    ? tf.tabDiario
+                    : n === "outros"
+                      ? tf.tabOutros
+                      : tf.tabObservacoes}
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === "notas" && notaAtiva === "diario" && sigo && (
             <div className="space-y-4">
               <Editor
                 tipo="diario"
@@ -465,7 +508,7 @@ export function FichaUtente({
             </div>
           )}
 
-          {tab === "outros" && (
+          {tab === "notas" && notaAtiva === "outros" && (
             <ListaRegistos
               itens={outrosDiarios}
               partilhas={partilhasD}
@@ -477,7 +520,7 @@ export function FichaUtente({
             />
           )}
 
-          {tab === "observacoes" && (
+          {tab === "notas" && notaAtiva === "observacoes" && (
             <div className="space-y-4">
               <Editor
                 tipo="observacao"
@@ -602,7 +645,7 @@ function ListaConsultas({
                 {c.motivo ? ` · ${c.motivo}` : ""}
               </span>
             </span>
-            <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10.5px] text-foreground">
+            <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] text-foreground">
               {tf.estado[c.estado] ?? c.estado}
             </span>
           </Link>
@@ -724,12 +767,52 @@ export function Editor({
     setTextoLivre(v);
     if (!v) setPartes({ s: "", o: "", a: "", p: "" });
   };
-  const [vis, setVis] = useState<"publico" | "privado">("publico");
+  // O diário é do profissional: por omissão fica privado (só o autor e quem escolher).
+  // As observações são para partilhar, por isso continuam públicas por omissão.
+  const visInicial = tipo === "diario" ? "privado" : "publico";
+  const [vis, setVis] = useState<"publico" | "privado">(visInicial);
   const [escolhidos, setEscolhidos] = useState<string[]>([]);
   const [consultaId, setConsultaId] = useState("");
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
   const id = `editor-${tipo}`;
+
+  // Rascunho: guarda-se enquanto se escreve, só neste separador do browser (sessionStorage),
+  // para não se perder num recarregar ou num clique noutro sítio. Apaga-se ao guardar.
+  const chaveRascunho = `vivara-rascunho:${tipo}:${consultaFixaId ?? utente.id}`;
+  const [rascunhoVisto, setRascunhoVisto] = useState(false);
+  useEffect(() => {
+    try {
+      const r = sessionStorage.getItem(chaveRascunho);
+      if (r) {
+        const o = JSON.parse(r) as { livre?: string; partes?: typeof partes };
+        if (o.partes) setPartes(o.partes);
+        if (o.livre) setTextoLivre(o.livre);
+      }
+    } catch {
+      /* sem armazenamento: segue sem rascunho */
+    }
+    setRascunhoVisto(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveRascunho]);
+  const sujo = texto.trim().length > 0;
+  useEffect(() => {
+    if (!rascunhoVisto) return;
+    const h = setTimeout(() => {
+      try {
+        if (sujo)
+          sessionStorage.setItem(chaveRascunho, JSON.stringify({ livre: textoLivre, partes }));
+        else sessionStorage.removeItem(chaveRascunho);
+      } catch {
+        /* ignora */
+      }
+    }, 400);
+    return () => clearTimeout(h);
+  }, [textoLivre, partes, sujo, chaveRascunho, rascunhoVisto]);
+  useBlocker({
+    shouldBlockFn: () => (sujo && !aGuardar ? !window.confirm(tf.sairSemGuardar) : false),
+    enableBeforeUnload: () => sujo && !aGuardar,
+  });
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
@@ -770,7 +853,12 @@ export function Editor({
     }
     setAGuardar(false);
     setTexto("");
-    setVis("publico");
+    try {
+      sessionStorage.removeItem(chaveRascunho);
+    } catch {
+      /* ignora */
+    }
+    setVis(visInicial);
     setEscolhidos([]);
     setConsultaId("");
     setMsg({ tipo: "ok", texto: tf.guardado });
@@ -896,6 +984,9 @@ export function Editor({
         </fieldset>
       )}
       <div className="mt-3 flex items-center justify-end gap-3">
+        {sujo && !msg && (
+          <span className="mr-auto text-xs text-muted-foreground">{tf.rascunhoGuardado}</span>
+        )}
         {msg && (
           <span
             role={msg.tipo === "erro" ? "alert" : "status"}

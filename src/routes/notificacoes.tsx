@@ -22,7 +22,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { useIdioma, useT } from "@/lib/i18n";
-import { useNotificacoesDb } from "@/lib/notificacoes";
+import { pedeAcao, useNotificacoesDb } from "@/lib/notificacoes";
 import { dataHora, soData, type NotificacaoDb } from "@/lib/dados";
 import { useSessao } from "@/lib/sessao";
 import { euros } from "@/lib/faturacao";
@@ -60,11 +60,35 @@ function NotificacoesPage() {
   const tn = t.notifDb;
   const idioma = useIdioma();
   const navigate = useNavigate();
-  const { lista, naoLidas, marcarLida, marcarTodas, marcarVarias, apagarVarias } =
+  const { lista, naoLidas, porTratar, marcarLida, marcarTodas, marcarVarias, apagarVarias } =
     useNotificacoesDb();
-  const [filtro, setFiltro] = useState<"todas" | "naoLidas">("todas");
+  const [filtro, setFiltro] = useState<"porTratar" | "todas" | "naoLidas" | null>(null);
+  // Abre em «Por tratar» quando há avisos que pedem ação; senão, em «Todas».
+  const filtroAtivo = filtro ?? (lista && porTratar > 0 ? "porTratar" : "todas");
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const visiveis = (lista ?? []).filter((n) => filtro === "todas" || !n.lida);
+  const visiveis = (lista ?? []).filter((n) =>
+    filtroAtivo === "todas" ? true : filtroAtivo === "naoLidas" ? !n.lida : !n.lida && pedeAcao(n),
+  );
+  // Agrupadas por dia: Hoje, Ontem, depois a data.
+  const grupos = (() => {
+    const out: { dia: string; itens: NotificacaoDb[] }[] = [];
+    const hoje = new Date();
+    const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
+    const chave = (d: Date) => d.toDateString();
+    for (const n of visiveis) {
+      const d = new Date(n.criada_em);
+      const k =
+        chave(d) === chave(hoje)
+          ? tn.diaHoje
+          : chave(d) === chave(ontem)
+            ? tn.diaOntem
+            : soData(n.criada_em, idioma);
+      const ult = out[out.length - 1];
+      if (ult && ult.dia === k) ult.itens.push(n);
+      else out.push({ dia: k, itens: [n] });
+    }
+    return out;
+  })();
   const todasSel = visiveis.length > 0 && visiveis.every((n) => sel.has(n.id));
   const idsSel = visiveis.filter((n) => sel.has(n.id)).map((n) => n.id);
   function alternarSel(id: string) {
@@ -209,18 +233,22 @@ function NotificacoesPage() {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <h1 className="font-serif text-3xl text-foreground sm:text-4xl">{tn.titulo}</h1>
           <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
-            {(["todas", "naoLidas"] as const).map((f) => (
+            {(["porTratar", "naoLidas", "todas"] as const).map((f) => (
               <button
                 key={f}
                 type="button"
-                aria-pressed={filtro === f}
+                aria-pressed={filtroAtivo === f}
                 onClick={() => {
                   setFiltro(f);
                   setSel(new Set());
                 }}
-                className={`rounded-full px-3 py-1 text-xs ${filtro === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                className={`rounded-full px-3 py-1 text-xs ${filtroAtivo === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
               >
-                {f === "todas" ? tn.filtroTodas : tn.filtroNaoLidas(naoLidas)}
+                {f === "todas"
+                  ? tn.filtroTodas
+                  : f === "naoLidas"
+                    ? tn.filtroNaoLidas(naoLidas)
+                    : tn.filtroPorTratar(porTratar)}
               </button>
             ))}
           </div>
@@ -273,59 +301,70 @@ function NotificacoesPage() {
           <div className="h-24 animate-pulse rounded-2xl border border-border bg-surface-raised" />
         ) : visiveis.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-border bg-surface-raised px-6 py-12 text-center text-sm text-muted-foreground">
-            {filtro === "naoLidas" ? tn.semNaoLidas : tn.vazio}
+            {filtroAtivo === "naoLidas"
+              ? tn.semNaoLidas
+              : filtroAtivo === "porTratar"
+                ? tn.semPorTratar
+                : tn.vazio}
           </p>
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-raised">
-            {visiveis.map((n) => {
-              const Icone = ICONES[n.tipo] ?? FileText;
-              const titulo = (tn as Record<string, unknown>)[n.tipo];
-              return (
-                <li
-                  key={n.id}
-                  className={`flex items-center ${sel.has(n.id) ? "bg-chart-1/10" : n.lida ? "" : "bg-accent/40"}`}
-                >
-                  <label className="flex cursor-pointer items-center self-stretch pl-4 pr-1">
-                    <input
-                      type="checkbox"
-                      checked={sel.has(n.id)}
-                      onChange={() => alternarSel(n.id)}
-                      aria-label={tn.selecionar}
-                      className="h-4 w-4 accent-foreground"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => abrir(n)}
-                    className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-2 pr-5 text-left hover:bg-accent/60"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground">
-                      <Icone className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2 text-sm text-foreground">
-                        {!n.lida && (
-                          <span
-                            className="inline-block h-1.5 w-1.5 rounded-full bg-state-alert"
-                            aria-hidden
+          <div className="space-y-4">
+            {grupos.map((g) => (
+              <section key={g.dia}>
+                <h2 className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">{g.dia}</h2>
+                <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-raised">
+                  {g.itens.map((n) => {
+                    const Icone = ICONES[n.tipo] ?? FileText;
+                    const titulo = (tn as Record<string, unknown>)[n.tipo];
+                    return (
+                      <li
+                        key={n.id}
+                        className={`flex items-center ${sel.has(n.id) ? "bg-chart-1/10" : n.lida ? "" : "bg-accent/40"}`}
+                      >
+                        <label className="flex cursor-pointer items-center self-stretch pl-4 pr-1">
+                          <input
+                            type="checkbox"
+                            checked={sel.has(n.id)}
+                            onChange={() => alternarSel(n.id)}
+                            aria-label={tn.selecionar}
+                            className="h-4 w-4 accent-foreground"
                           />
-                        )}
-                        <span className={n.lida ? "" : "font-medium"}>
-                          {typeof titulo === "string" ? titulo : n.tipo}
-                        </span>
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {detalhe(n)}
-                      </span>
-                    </span>
-                    <span className="tabular shrink-0 text-[11px] text-muted-foreground">
-                      {dataHora(n.criada_em, idioma)}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => abrir(n)}
+                          className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-2 pr-5 text-left hover:bg-accent/60"
+                        >
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground">
+                            <Icone className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2 text-sm text-foreground">
+                              {!n.lida && (
+                                <span
+                                  className="inline-block h-1.5 w-1.5 rounded-full bg-state-alert"
+                                  aria-hidden
+                                />
+                              )}
+                              <span className={n.lida ? "" : "font-medium"}>
+                                {typeof titulo === "string" ? titulo : n.tipo}
+                              </span>
+                            </span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {detalhe(n)}
+                            </span>
+                          </span>
+                          <span className="tabular shrink-0 text-[11px] text-muted-foreground">
+                            {dataHora(n.criada_em, idioma)}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
         )}
       </main>
       <MobileNavTabs />

@@ -21,7 +21,7 @@ export function StateDot({ estado }: { estado: Estado }) {
 export function StateTag({ estado }: { estado: Estado }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-medium uppercase tracking-wider ${styles[estado]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${styles[estado]}`}
     >
       <StateDot estado={estado} />
       {labels[estado]}

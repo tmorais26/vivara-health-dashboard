@@ -63,6 +63,13 @@ function HojePage() {
   const [dados, setDados] = useState<Dados | null>(null);
   const [membros, setMembros] = useState<MembroDb[]>([]);
   const [aberta, setAberta] = useState<ConsultaDb | null>(null);
+  const [verTodasFechar, setVerTodasFechar] = useState(false);
+  // Hora atual, atualizada a cada minuto (para «A seguir» e consultas que já passaram).
+  const [agoraMs, setAgoraMs] = useState(() => Date.now());
+  useEffect(() => {
+    const h = setInterval(() => setAgoraMs(Date.now()), 60_000);
+    return () => clearInterval(h);
+  }, []);
 
   const carregar = useCallback(async () => {
     if (!atual) return;
@@ -248,6 +255,13 @@ function HojePage() {
     const m = membros.find((x) => x.id === id);
     return m ? rotuloMembro(m, rot) : "";
   };
+  const proxima = dados?.hoje.find(
+    (c) => c.estado === "agendada" && Date.parse(c.inicio) + c.duracao_min * 60000 >= agoraMs,
+  );
+  async function fechar(id: string, estado: "realizada" | "falta") {
+    await supabase.from("consultas").update({ estado }).eq("id", id);
+    void carregar();
+  }
   const h = new Date().getHours();
   const saudacao = h < 13 ? th.bomDia : h < 20 ? th.boaTarde : th.boaNoite;
   // "Dra. Ana Teste" → "Dra. Ana"; "Ana Teste" → "Ana".
@@ -328,70 +342,113 @@ function HojePage() {
                   <Vazio>{th.semConsultas}</Vazio>
                 ) : (
                   <ul className="divide-y divide-border">
-                    {dados.hoje.map((c) => (
-                      <li key={c.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                        <span className="tabular w-12 text-sm text-foreground">
-                          {hora(c.inicio)}
-                        </span>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-[10px] font-medium">
-                          {iniciais(nome(c.utente_id))}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <Link
-                            to="/utentes/$utenteId"
-                            params={{ utenteId: c.utente_id }}
-                            className="text-sm text-foreground hover:underline"
-                          >
-                            {nome(c.utente_id)}
-                          </Link>
-                          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
-                            {c.tipo === "video" && <Video className="h-3 w-3" />}
-                            {!clinico && <span>{prof(c.profissional_id)}</span>}
-                            {c.estado !== "agendada" && (
-                              <span className="rounded-full bg-accent px-1.5 text-foreground">
-                                {t.ficha.estado[c.estado]}
-                              </span>
-                            )}
-                            {c.presenca && (
-                              <span className="rounded-full bg-state-warn-soft px-1.5 text-foreground">
-                                {c.presenca === "chegou" ? t.grelha.naSala : t.grelha.emConsulta}
-                              </span>
-                            )}
-                            <ConfirmacaoBadge c={c} />
-                          </div>
-                        </div>
-                        {clinico &&
-                          c.tipo === "video" &&
-                          c.video_link &&
-                          c.estado === "agendada" && (
-                            <a
-                              href={c.video_link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-full bg-state-ok px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
-                            >
-                              <Video className="h-3 w-3" />
-                              {t.video.entrar}
-                            </a>
-                          )}
-                        <button
-                          type="button"
-                          onClick={() => setAberta(c)}
-                          className={`rounded-full px-3 py-1.5 text-xs font-medium ${clinico ? "border border-border text-foreground hover:bg-accent" : "bg-foreground text-background hover:opacity-90"}`}
+                    {dados.hoje.map((c) => {
+                      const fim = Date.parse(c.inicio) + c.duracao_min * 60000;
+                      const passou = c.estado === "agendada" && fim < agoraMs;
+                      const aSeguir = proxima?.id === c.id;
+                      return (
+                        <li
+                          key={c.id}
+                          className={`flex flex-wrap items-center gap-3 py-2.5 ${aSeguir ? "-mx-3 rounded-xl bg-accent/60 px-3" : ""}`}
                         >
-                          {t.agendaDb.gerir}
-                        </button>
-                        {clinico && (
-                          <Link
-                            to="/consulta/$eventoId"
-                            params={{ eventoId: c.id }}
-                            className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90"
-                          >
-                            {t.agendaDb.abrir}
-                          </Link>
-                        )}
-                      </li>
-                    ))}
+                          <span className="tabular w-12 text-sm text-foreground">
+                            {hora(c.inicio)}
+                          </span>
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-[11px] font-medium">
+                            {iniciais(nome(c.utente_id))}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                to="/utentes/$utenteId"
+                                params={{ utenteId: c.utente_id }}
+                                className="text-sm font-medium text-foreground hover:underline"
+                              >
+                                {nome(c.utente_id)}
+                              </Link>
+                              {aSeguir && (
+                                <span className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background">
+                                  {th.aSeguir}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                              {c.tipo === "video" && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Video className="h-3 w-3" />
+                                  {t.ficha.video}
+                                </span>
+                              )}
+                              {c.motivo && <span className="text-foreground/80">{c.motivo}</span>}
+                              {!clinico && <span>{prof(c.profissional_id)}</span>}
+                              {c.estado !== "agendada" && (
+                                <span className="rounded-full bg-accent px-1.5 text-foreground">
+                                  {t.ficha.estado[c.estado]}
+                                </span>
+                              )}
+                              {c.presenca && (
+                                <span className="rounded-full bg-state-warn-soft px-1.5 text-foreground">
+                                  {c.presenca === "chegou" ? t.grelha.naSala : t.grelha.emConsulta}
+                                </span>
+                              )}
+                              <ConfirmacaoBadge c={c} />
+                            </div>
+                          </div>
+                          {passou ? (
+                            <span className="flex items-center gap-1.5">
+                              <span className="sr-only">{th.correuBem}</span>
+                              <button
+                                type="button"
+                                onClick={() => void fechar(c.id, "realizada")}
+                                className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
+                              >
+                                {t.ficha.estado.realizada}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void fechar(c.id, "falta")}
+                                className="rounded-full border border-border px-3 py-1.5 text-xs text-foreground hover:bg-accent"
+                              >
+                                {th.faltou}
+                              </button>
+                            </span>
+                          ) : (
+                            clinico &&
+                            c.tipo === "video" &&
+                            c.video_link &&
+                            c.estado === "agendada" && (
+                              <a
+                                href={c.video_link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-full bg-state-ok px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                              >
+                                <Video className="h-3 w-3" />
+                                {t.video.entrar}
+                              </a>
+                            )
+                          )}
+                          {!passou && (
+                            <button
+                              type="button"
+                              onClick={() => setAberta(c)}
+                              className={`rounded-full px-3 py-1.5 text-xs font-medium ${clinico || !aSeguir ? "border border-border text-foreground hover:bg-accent" : "bg-foreground text-background hover:opacity-90"}`}
+                            >
+                              {t.agendaDb.gerir}
+                            </button>
+                          )}
+                          {clinico && (
+                            <Link
+                              to="/consulta/$eventoId"
+                              params={{ eventoId: c.id }}
+                              className={`rounded-full px-3 py-1.5 text-xs font-medium ${aSeguir ? "bg-foreground text-background hover:opacity-90" : "border border-border text-foreground hover:bg-accent"}`}
+                            >
+                              {t.agendaDb.abrir}
+                            </Link>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </Cartao>
@@ -433,25 +490,51 @@ function HojePage() {
 
               {dados.porFechar.length > 0 && (
                 <Cartao icone={CalendarCheck} titulo={th.porFechar(dados.porFechar.length)}>
+                  <p className="mb-2 text-xs text-muted-foreground">{th.porFecharAjuda}</p>
                   <ul className="divide-y divide-border">
-                    {dados.porFechar.map((c) => (
-                      <li key={c.id} className="flex items-center justify-between gap-3 py-2">
-                        <span className="text-sm text-foreground">
-                          {nome(c.utente_id)}
-                          <span className="ml-2 text-[11px] text-muted-foreground">
-                            {soData(c.inicio, idioma)}
-                          </span>
-                        </span>
+                    {(verTodasFechar ? dados.porFechar : dados.porFechar.slice(0, 3)).map((c) => (
+                      <li
+                        key={c.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2"
+                      >
                         <Link
                           to="/consulta/$eventoId"
                           params={{ eventoId: c.id }}
-                          className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
+                          className="text-sm text-foreground hover:underline"
                         >
-                          {th.fechar}
+                          {nome(c.utente_id)}
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {soData(c.inicio, idioma)}
+                          </span>
                         </Link>
+                        <span className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void fechar(c.id, "realizada")}
+                            className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
+                          >
+                            {t.ficha.estado.realizada}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void fechar(c.id, "falta")}
+                            className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
+                          >
+                            {th.faltou}
+                          </button>
+                        </span>
                       </li>
                     ))}
                   </ul>
+                  {dados.porFechar.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setVerTodasFechar((x) => !x)}
+                      className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
+                    >
+                      {verTodasFechar ? th.verMenos : th.verTodas(dados.porFechar.length)}
+                    </button>
+                  )}
                 </Cartao>
               )}
             </div>

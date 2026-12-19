@@ -11,9 +11,28 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSessaoOpcional } from "@/lib/sessao";
 import type { NotificacaoDb } from "@/lib/dados";
 
+// Avisos que pedem uma ação do profissional. Os outros (consulta marcada, agenda do dia,
+// pagamento recebido…) são informativos: ficam na lista mas não contam no número do menu,
+// para o número continuar a significar «há coisas para tratar».
+export const TIPOS_ACAO = new Set([
+  "mensagem",
+  "exame_atrasado",
+  "consulta_por_fechar",
+  "medicacao_fim",
+  "exportacao_pedido",
+  "marcacao_online",
+  "consulta_desmarcada",
+  "utente_chegou",
+  "exame",
+  "analise",
+]);
+export const pedeAcao = (n: Pick<NotificacaoDb, "tipo">) => TIPOS_ACAO.has(n.tipo);
+
 type Valor = {
   lista: NotificacaoDb[] | null;
   naoLidas: number;
+  /** Não lidas que pedem ação (o número do menu). */
+  porTratar: number;
   marcarLida: (id: string) => Promise<void>;
   marcarTodas: () => Promise<void>;
   /** Marca várias como lidas (true) ou não lidas (false), sem as abrir. */
@@ -34,6 +53,7 @@ export function useNotificacoesDb(): Valor {
     useContext(Ctx) ?? {
       lista: null,
       naoLidas: 0,
+      porTratar: 0,
       marcarLida: async () => {},
       marcarTodas: async () => {},
       marcarVarias: async () => {},
@@ -109,6 +129,7 @@ function useFonte(): Valor {
     () => ({
       lista,
       naoLidas: (lista ?? []).filter((n) => !n.lida).length,
+      porTratar: (lista ?? []).filter((n) => !n.lida && pedeAcao(n)).length,
       marcarLida,
       marcarTodas,
       marcarVarias,

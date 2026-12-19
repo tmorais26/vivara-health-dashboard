@@ -367,7 +367,7 @@ function TarefaRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${meta.tone}`}
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.tone}`}
           >
             <Icon className="h-3 w-3" />
             {meta.label}
@@ -427,14 +427,14 @@ function MobilePreview({
       <div className="absolute left-1/2 top-0 z-10 h-5 w-28 -translate-x-1/2 rounded-b-2xl bg-foreground/85" />
       <div className="flex h-full flex-col overflow-hidden rounded-[34px] bg-surface">
         {/* status bar */}
-        <div className="tabular flex items-center justify-between px-6 pt-3 text-[10px] text-foreground/60">
+        <div className="tabular flex items-center justify-between px-6 pt-3 text-[11px] text-foreground/60">
           <span>9:41</span>
           <span>vivara</span>
         </div>
 
         {/* header */}
         <div className="px-5 pt-3">
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Hoje</div>
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Hoje</div>
           <h3 className="font-serif mt-0.5 text-2xl text-foreground">
             Olá, {utente.nome.split(" ")[0]}
           </h3>
@@ -485,7 +485,7 @@ function MobilePreview({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <Icon className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
                       {meta.label}
                     </span>
                   </div>
@@ -497,7 +497,7 @@ function MobilePreview({
                     {t.titulo}
                   </div>
                   {t.prazo && (
-                    <div className="tabular mt-1 text-[10px] text-muted-foreground">{t.prazo}</div>
+                    <div className="tabular mt-1 text-[11px] text-muted-foreground">{t.prazo}</div>
                   )}
                 </div>
               </button>
@@ -506,7 +506,7 @@ function MobilePreview({
         </div>
 
         {/* tab bar */}
-        <div className="flex items-center justify-around border-t border-border bg-surface-raised py-3 text-[10px] text-muted-foreground">
+        <div className="flex items-center justify-around border-t border-border bg-surface-raised py-3 text-[11px] text-muted-foreground">
           <span className="text-foreground">Plano</span>
           <span>Marcadores</span>
           <span>Consultas</span>

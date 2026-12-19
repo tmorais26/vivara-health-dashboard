@@ -332,7 +332,7 @@ export function ConciliacaoModal({
                         </td>
                         <td className="px-2 py-1.5">
                           {c.utentes?.nome ?? "—"}
-                          <span className="block text-[10px] text-muted-foreground">
+                          <span className="block text-[11px] text-muted-foreground">
                             {[c.utentes?.numero_beneficiario, c.autorizacao]
                               .filter(Boolean)
                               .join(" · ")}

@@ -120,7 +120,7 @@ function MensagensPage() {
                 <span className="block text-[11px] text-muted-foreground">{tm.geralSub}</span>
               </span>
             </button>
-            <div className="mt-2 px-3 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+            <div className="mt-2 px-3 text-[11px] uppercase tracking-wider text-muted-foreground">
               {tm.diretas}
             </div>
             {outros.map((m) => (
@@ -130,7 +130,7 @@ function MensagensPage() {
                 onClick={() => setConversa(m.id)}
                 className={itemConversa(conversa === m.id)}
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-background text-[10px] font-medium">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-background text-[11px] font-medium">
                   {iniciais(m.nome_exibicao)}
                 </span>
                 <span className="truncate">{rotuloMembro(m, rot)}</span>

@@ -137,7 +137,7 @@ export function CicloMenstrualCard({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+          className="text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
         >
           Registar
         </button>
@@ -150,13 +150,13 @@ export function CicloMenstrualCard({
       >
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${status.tone}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${status.tone}`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
             {status.label}
           </span>
           {previsao && (
-            <span className="ml-auto tabular text-[10.5px] text-muted-foreground">
+            <span className="ml-auto tabular text-[11px] text-muted-foreground">
               ciclo médio · {previsao.cicloMedio}d
             </span>
           )}
@@ -172,7 +172,7 @@ export function CicloMenstrualCard({
               <div className="font-serif tabular mt-0.5 text-[15px] leading-tight text-foreground">
                 {formatarDataCurta(previsao.proximoInicio)}
               </div>
-              <div className="text-[10px] text-muted-foreground">
+              <div className="text-[11px] text-muted-foreground">
                 {previsao.diasParaProxima > 0
                   ? `em ${previsao.diasParaProxima} dias`
                   : previsao.diasParaProxima === 0
@@ -189,7 +189,7 @@ export function CicloMenstrualCard({
                 {formatarDataCurta(previsao.janelaFertilInicio)} –{" "}
                 {formatarDataCurta(previsao.janelaFertilFim)}
               </div>
-              <div className="text-[10px] text-muted-foreground">
+              <div className="text-[11px] text-muted-foreground">
                 ovulação · {formatarDataCurta(previsao.ovulacao)}
               </div>
             </div>
@@ -202,7 +202,7 @@ export function CicloMenstrualCard({
         )}
 
         {/* Resumo do registo de hoje */}
-        <div className="mt-3 flex items-center gap-1.5 border-t border-border/60 pt-2.5 text-[10.5px] text-muted-foreground">
+        <div className="mt-3 flex items-center gap-1.5 border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
           <NotebookPen className="h-3 w-3 shrink-0" />
           {registoHoje &&
           (registoHoje.fluxo ||
@@ -354,37 +354,37 @@ function CicloDrawer({
 
         {previsao && (
           <div className="mt-4 rounded-2xl border border-border bg-surface p-3.5">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
               Previsão
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2.5 text-[12px]">
               <div>
-                <div className="text-[10px] text-muted-foreground">Próxima menstruação</div>
+                <div className="text-[11px] text-muted-foreground">Próxima menstruação</div>
                 <div className="font-serif tabular text-[14px] text-foreground">
                   {formatarData(previsao.proximoInicio)}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-muted-foreground">Janela fértil</div>
+                <div className="text-[11px] text-muted-foreground">Janela fértil</div>
                 <div className="font-serif tabular text-[14px] text-foreground">
                   {formatarDataCurta(previsao.janelaFertilInicio)} –{" "}
                   {formatarDataCurta(previsao.janelaFertilFim)}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-muted-foreground">Ovulação estimada</div>
+                <div className="text-[11px] text-muted-foreground">Ovulação estimada</div>
                 <div className="font-serif tabular text-[14px] text-foreground">
                   {formatarData(previsao.ovulacao)}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-muted-foreground">Ciclo / período médio</div>
+                <div className="text-[11px] text-muted-foreground">Ciclo / período médio</div>
                 <div className="font-serif tabular text-[14px] text-foreground">
                   {previsao.cicloMedio}d · {previsao.duracaoMedia}d
                 </div>
               </div>
             </div>
-            <p className="mt-2 text-[10.5px] leading-snug text-muted-foreground">
+            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
               Estimativa baseada nos últimos {ciclos.length} ciclos. Não substitui aconselhamento
               médico.
             </p>
@@ -393,7 +393,7 @@ function CicloDrawer({
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-border bg-surface p-3.5">
-            <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
               <CalendarIcon className="h-3 w-3" /> Novo início
             </div>
             <input
@@ -414,10 +414,10 @@ function CicloDrawer({
 
           {ultimo && (
             <div className="rounded-2xl border border-border bg-surface p-3.5">
-              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
                 <Pencil className="h-3 w-3" /> Fim do último ciclo
               </div>
-              <div className="mt-1 text-[10.5px] text-muted-foreground">
+              <div className="mt-1 text-[11px] text-muted-foreground">
                 Início · {formatarDataCurta(ultimo.inicio)}
               </div>
               <input
@@ -448,7 +448,7 @@ function CicloDrawer({
         )}
 
         <div className="mt-5">
-          <div className="mb-2 px-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-2 px-1 text-[11px] uppercase tracking-wider text-muted-foreground">
             Histórico
           </div>
           <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
@@ -463,7 +463,7 @@ function CicloDrawer({
                       {formatarDataCurta(c.inicio)}
                       {c.fim && ` – ${formatarDataCurta(c.fim)}`}
                     </div>
-                    <div className="tabular text-[10px] text-muted-foreground">
+                    <div className="tabular text-[11px] text-muted-foreground">
                       {dur ? `${dur} dias` : "a decorrer"}
                       {gap ? ` · ciclo de ${gap}d` : ""}
                     </div>
@@ -576,16 +576,16 @@ function RegistoDiarioSection({
 }) {
   return (
     <div className="mt-5 rounded-2xl border border-border bg-surface p-3.5">
-      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
         <NotebookPen className="h-3 w-3" /> Como te sentes hoje
       </div>
-      <p className="mt-0.5 text-[10.5px] text-muted-foreground">
+      <p className="mt-0.5 text-[11px] text-muted-foreground">
         Toca para registar. Ajuda a relacionar sintomas com o ciclo.
       </p>
 
       {/* Fluxo */}
       <div className="mt-3">
-        <div className="mb-1.5 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-foreground/70">
+        <div className="mb-1.5 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-foreground/70">
           <Droplet className="h-2.5 w-2.5 text-state-alert" /> Fluxo
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -604,7 +604,7 @@ function RegistoDiarioSection({
 
       {/* Energia */}
       <div className="mt-3">
-        <div className="mb-1.5 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-foreground/70">
+        <div className="mb-1.5 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-foreground/70">
           <Activity className="h-2.5 w-2.5" /> Energia
         </div>
         <div className="flex gap-1.5">
@@ -626,7 +626,7 @@ function RegistoDiarioSection({
 
       {/* Humor */}
       <div className="mt-3">
-        <div className="mb-1.5 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-foreground/70">
+        <div className="mb-1.5 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-foreground/70">
           <Heart className="h-2.5 w-2.5 text-primary" /> Humor
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -646,7 +646,7 @@ function RegistoDiarioSection({
 
       {/* Sintomas */}
       <div className="mt-3">
-        <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-foreground/70">
+        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-foreground/70">
           Sintomas
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -665,7 +665,7 @@ function RegistoDiarioSection({
 
       {/* Estilo de vida */}
       <div className="mt-3">
-        <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-foreground/70">
+        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-foreground/70">
           Estilo de vida
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -683,7 +683,7 @@ function RegistoDiarioSection({
 
       {/* Relações sexuais */}
       <div className="mt-3">
-        <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-foreground/70">
+        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-foreground/70">
           Relações sexuais hoje
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -714,7 +714,7 @@ function RegistoDiarioSection({
 
       {/* Nota */}
       <div className="mt-3">
-        <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-foreground/70">
+        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-foreground/70">
           Nota
         </div>
         <textarea

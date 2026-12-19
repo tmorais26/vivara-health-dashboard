@@ -17,7 +17,7 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
           ? "Idioma: Português — mudar para inglês"
           : "Language: English — switch to Portuguese"
       }
-      className={`inline-flex items-center overflow-hidden rounded-full border border-border text-[10px] font-medium ${className}`}
+      className={`inline-flex items-center overflow-hidden rounded-full border border-border text-[11px] font-medium ${className}`}
     >
       <span
         className={`px-1.5 py-0.5 transition-colors ${

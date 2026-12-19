@@ -8,6 +8,7 @@ import {
   ClipboardPenLine,
   FileText,
   LayoutGrid,
+  Table2,
   LineChart as LineChartIcon,
   Plus,
   Target,
@@ -56,6 +57,7 @@ import {
   EtiquetaEstado,
   Eyebrow,
   ResumoIndicadores,
+  TabelaCumulativa,
   estadoDe,
   type SerieIndicador,
 } from "@/components/ficha/Indicadores";
@@ -153,7 +155,7 @@ export function Analises({
   }, [analises, resultados, alvos]);
 
   const [filtro, setFiltro] = useState<"todos" | "fora">("todos");
-  const [vista, setVista] = useState<"cartoes" | "graficos">("graficos");
+  const [vista, setVista] = useState<"cartoes" | "graficos" | "tabela">("graficos");
   const validas = useMemo(() => analises.filter((a) => a.estado !== "erro"), [analises]);
   // Fora da referência primeiro; depois por grupo e nome.
   const ordenadas = useMemo(() => {
@@ -236,7 +238,7 @@ export function Analises({
               </div>
               <div className="flex flex-wrap gap-2">
                 <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
-                  {(["graficos", "cartoes"] as const).map((v) => (
+                  {(["graficos", "tabela", "cartoes"] as const).map((v) => (
                     <button
                       key={v}
                       type="button"
@@ -246,10 +248,16 @@ export function Analises({
                     >
                       {v === "graficos" ? (
                         <LineChartIcon className="h-3 w-3" />
+                      ) : v === "tabela" ? (
+                        <Table2 className="h-3 w-3" />
                       ) : (
                         <LayoutGrid className="h-3 w-3" />
                       )}
-                      {v === "graficos" ? ta.vistaGraficos : ta.vistaCartoes}
+                      {v === "graficos"
+                        ? ta.vistaGraficos
+                        : v === "tabela"
+                          ? ta.vistaTabela
+                          : ta.vistaCartoes}
                     </button>
                   ))}
                 </div>
@@ -271,6 +279,8 @@ export function Analises({
               <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
                 {ta.kpiForaNenhum}
               </p>
+            ) : vista === "tabela" ? (
+              <TabelaCumulativa series={visiveis} analises={validas} idioma={idioma} />
             ) : vista === "graficos" ? (
               <div className="grid gap-3 lg:grid-cols-2">
                 {visiveis.map((s) => (
@@ -385,7 +395,7 @@ export function Analises({
                   {a.estado !== "erro" && (
                     <button
                       type="button"
-                      className={botaoPequeno}
+                      className="px-1 text-xs text-muted-foreground underline-offset-2 hover:text-state-alert hover:underline"
                       onClick={() => void marcarErro(a)}
                     >
                       {ta.marcarErro}
@@ -470,12 +480,12 @@ function LinhaMarcador({
           <Tendencia serie={serie} />
         </span>
         <span className="text-[11px] text-muted-foreground">{soData(ultimo.data, idioma)}</span>
-        <span className={`rounded-full px-2 py-0.5 text-[10.5px] ${COR_ESTADO[estado]}`}>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] ${COR_ESTADO[estado]}`}>
           {ta.estados[estado]}
         </span>
         {fora !== null && (
           <span
-            className={`rounded-full px-2 py-0.5 text-[10.5px] ${fora ? "bg-state-warn-soft text-foreground" : "bg-state-ok-soft text-state-ok"}`}
+            className={`rounded-full px-2 py-0.5 text-[11px] ${fora ? "bg-state-warn-soft text-foreground" : "bg-state-ok-soft text-state-ok"}`}
           >
             {fora ? ta.foraAlvo : ta.noAlvo}
           </span>
@@ -632,7 +642,7 @@ function GraficoMarcador({
             }
           />
           <Line
-            type="monotone"
+            type="linear"
             dataKey="valor"
             stroke="var(--foreground)"
             strokeWidth={2}

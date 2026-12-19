@@ -47,11 +47,31 @@ export const Route = createFileRoute("/definicoes")({
   component: DefinicoesPage,
 });
 
+const GRUPOS = ["conta", "agenda", "faturacao", "avisos", "dados"] as const;
+
+function Grupo({
+  id,
+  titulo,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={`def-${id}`} className="scroll-mt-6">
+      <h2 className="mb-3 text-sm font-medium text-muted-foreground">{titulo}</h2>
+      <div className="space-y-4">{children}</div>
+    </section>
+  );
+}
+
 function DefinicoesPage() {
   const t = useT();
+  const td = t.definicoes;
   return (
     <PortalShell>
-      <main className="mx-auto max-w-[860px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
+      <main className="mx-auto max-w-[1100px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
         <div className="mb-6 sm:mb-8">
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
             {t.comum.portal}
@@ -61,25 +81,53 @@ function DefinicoesPage() {
           </h1>
         </div>
 
-        <div className="space-y-4">
-          <PerfilCard />
-          <ContaCard />
-          <DoisFatoresCard />
-          <IdentidadeProfissionalCard />
-          <NotificacoesGlobais />
-          <LembretesCard />
-          <IaCard />
-          <MarcacaoOnlineCard />
-          <PagamentosOnlineCard />
-          <ProgramaFaturacaoCard />
-          <EntidadesCard />
-          <VideoCard />
-          <RecomendarCard />
-          <AgendaCard />
-          <CalendarioExternoCard />
-          <DadosCard />
-          <IdiomaCard />
-          <MarketingCard />
+        <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
+          {/* Índice: salta para cada grupo (no telemóvel fica em linha, no topo). */}
+          <nav
+            aria-label={td.indice}
+            className="mb-5 flex gap-1.5 overflow-x-auto lg:sticky lg:top-6 lg:mb-0 lg:flex-col lg:self-start"
+          >
+            {GRUPOS.map((g) => (
+              <a
+                key={g}
+                href={`#def-${g}`}
+                className="whitespace-nowrap rounded-full border border-border px-3 py-1.5 text-xs text-foreground hover:bg-accent lg:rounded-lg lg:border-0 lg:px-3 lg:py-2 lg:text-sm"
+              >
+                {td.grupos[g]}
+              </a>
+            ))}
+          </nav>
+
+          <div className="max-w-[860px] space-y-8">
+            <Grupo id="conta" titulo={td.grupos.conta}>
+              <PerfilCard />
+              <ContaCard />
+              <DoisFatoresCard />
+              <IdentidadeProfissionalCard />
+            </Grupo>
+            <Grupo id="agenda" titulo={td.grupos.agenda}>
+              <AgendaCard />
+              <CalendarioExternoCard />
+              <MarcacaoOnlineCard />
+              <LembretesCard />
+              <VideoCard />
+            </Grupo>
+            <Grupo id="faturacao" titulo={td.grupos.faturacao}>
+              <PagamentosOnlineCard />
+              <ProgramaFaturacaoCard />
+              <EntidadesCard />
+            </Grupo>
+            <Grupo id="avisos" titulo={td.grupos.avisos}>
+              <NotificacoesGlobais />
+              <IaCard />
+            </Grupo>
+            <Grupo id="dados" titulo={td.grupos.dados}>
+              <DadosCard />
+              <IdiomaCard />
+              <MarketingCard />
+              <RecomendarCard />
+            </Grupo>
+          </div>
         </div>
       </main>
       <MobileNavTabs />
@@ -648,7 +696,7 @@ function IdiomaCard() {
               >
                 <span className="text-sm font-medium">{i.label}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${
                     activo
                       ? "bg-foreground text-background"
                       : "border border-border text-muted-foreground"

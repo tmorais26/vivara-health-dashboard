@@ -142,7 +142,7 @@ export function LongitudinalChart({ marcador }: { marcador: Marcador }) {
                       : (p.fonte ?? "—");
                 return (
                   <div className="rounded-xl border border-border bg-surface-raised p-3 text-xs shadow-lg">
-                    <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                       {marcador.nomeCurto}
                     </div>
                     <div className="tabular mt-1 text-base font-semibold text-foreground">
@@ -168,7 +168,7 @@ export function LongitudinalChart({ marcador }: { marcador: Marcador }) {
               }}
             />
             <Line
-              type="monotone"
+              type="linear"
               dataKey="valor"
               stroke={stroke}
               strokeWidth={2}

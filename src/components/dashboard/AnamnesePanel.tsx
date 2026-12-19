@@ -238,7 +238,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
               </div>
               <h3 className="font-serif mt-1 text-2xl text-foreground">Nova entrada</h3>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] uppercase tracking-wider text-muted-foreground">
               <Lock className="h-3 w-3" />
               Privado
             </span>
@@ -278,7 +278,7 @@ export function AnamnesePanel({ utente }: { utente: Utente }) {
                     {formatarData(n.data)}
                   </span>
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider ${
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] uppercase tracking-wider ${
                       n.tipo === "primeira"
                         ? "border-primary/30 bg-accent text-foreground"
                         : "border-border bg-background text-muted-foreground"
@@ -355,7 +355,7 @@ function Section({
 function Field({ label, texto, icon }: { label: string; texto: string; icon?: React.ReactNode }) {
   return (
     <div>
-      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
         {icon}
         {label}
       </div>

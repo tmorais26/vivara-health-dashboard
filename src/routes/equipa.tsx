@@ -221,7 +221,7 @@ function EquipaPage() {
                       {rotuloMembro(m, rot)}
                       {eu && <span className="text-muted-foreground"> ({te.tu})</span>}
                     </div>
-                    <div className="flex flex-wrap gap-1.5 text-[10.5px]">
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
                       {m.papel_admin && (
                         <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
                           {m.papel_admin === "dona" ? te.dona : te.manager}
