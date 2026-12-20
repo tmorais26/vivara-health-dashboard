@@ -40,6 +40,7 @@ import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
 import { clearDeviceHealthData } from "@/lib/device-data";
 import { mesmoTitular } from "@/lib/titular";
 import { escolherMedidas, lerMedida, type MedidasUtente } from "@/lib/medidas";
+import { calcularScore, type PilarId, type Score } from "@/lib/score";
 import { carregarMedidas, guardarMedidas, MEDIDAS_EVENT } from "@/lib/medidas.store";
 import { listarPartilhas, definirPartilha, juntarNomes, textoPartilha, type PartilhaWhoop } from "@/lib/whoop-partilha";
 import { PIN_LEN, MAX_FALHAS, pinFraco, deveBloquear, novaConfig, confere, type LockCfg } from "@/lib/bloqueio";
@@ -520,34 +521,45 @@ function BioAgeCard({ whoop }: { whoop: WhoopStatus | null }) {
 // (dependem de análises e peso/composição corporal) — ficam como estimativa
 // de demonstração até isso existir. Recuperação usa o recovery score da
 // Whoop em tempo real assim que há um dispositivo ligado.
-const SCORE_MOCK = { cardio: 71, composicao: 68, recuperacao: 82 };
-const SCORE_LONGEVIDADE_MOCK = 77;
+
+/** Score de longevidade com o que a app sabe: análises, IMC e Whoop (30 dias). */
+function useScoreLongevidade(): Score {
+  const markers = useMarkers();
+  const { mode, uid } = useAccount();
+  const real = mode === "real";
+  const { status: w } = useWhoopStatus();
+  const [u, setU] = useState<MedidasUtente | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const ler = () => { carregarMedidas(real, uid ?? null).then((m) => { if (alive) setU(m); }).catch(() => {}); };
+    ler();
+    window.addEventListener(MEDIDAS_EVENT, ler);
+    return () => { alive = false; window.removeEventListener(MEDIDAS_EVENT, ler); };
+  }, [real, uid]);
+  const medidas = escolherMedidas(u, w?.metrics?.body ?? null, real ? undefined : { heightCm: 168, weightKg: 71.2 });
+  const st = useWhoopDados(30);
+  const hoje = useHojeLisboa();
+  const cardio = markers.filter((m) => m.panel === "cardio" && m.state !== "nodata" && (m.targetRange.min != null || m.targetRange.max != null));
+  const dentro = cardio.filter((m) => m.state === "optimal" || m.state === "good").length;
+  return calcularScore({
+    cardio: cardio.length ? { dentro, total: cardio.length } : null,
+    imc: medidas.imc,
+    recuperacao30: st.v?.ligada ? resumo(st.v.dados, hoje, 30).recovery : null,
+  });
+}
 
 function ScoreLongevidadeCard() {
   const { t, L } = useLang();
-  const getStatus = useServerFn(whoopStatus);
-  const [whoop, setWhoop] = useState<WhoopStatus | null>(null);
-  useEffect(() => {
-    getStatus().then(setWhoop).catch(() => {});
-  }, [getStatus]);
-
-  const liveRecovery = whoop?.connected ? whoop.metrics?.recovery ?? null : null;
-  const recuperacaoValor = liveRecovery ?? SCORE_MOCK.recuperacao;
-  const scoreTotal = liveRecovery != null
-    ? Math.round((SCORE_MOCK.cardio + SCORE_MOCK.composicao + liveRecovery) / 3)
-    : SCORE_LONGEVIDADE_MOCK;
-
-  const pilares: { key: string; valor: number; tone?: "watch"; live?: boolean }[] = [
-    { key: "score.cardio",      valor: SCORE_MOCK.cardio,      tone: "watch" },
-    { key: "score.composition", valor: SCORE_MOCK.composicao,  tone: "watch" },
-    { key: "score.recovery",    valor: recuperacaoValor,       live: liveRecovery != null },
-  ];
-
+  const score = useScoreLongevidade();
+  const total = score.total ?? 0;
+  const nomes: Record<PilarId, string> = { cardio: t("score.cardio"), composicao: t("score.composition"), recuperacao: t("score.recovery") };
+  const fonte: Record<PilarId, string> = { cardio: L("análises", "labs"), composicao: L("IMC", "BMI"), recuperacao: L("Whoop · 30 dias", "Whoop · 30 days") };
+  const falta: Record<string, string> = { analises: L("faltam análises", "needs labs"), medidas: L("falta altura e peso", "needs height & weight"), whoop: L("ligue a Whoop", "connect Whoop") };
   const circumference = 2 * Math.PI * 27;
-  const targetOffset = circumference * (1 - scoreTotal / 100);
+  const targetOffset = circumference * (1 - total / 100);
   const [offset, setOffset] = useState(circumference);
   const [info, setInfo] = useState(false);
-  const shown = useCountUp(scoreTotal);
+  const shown = useCountUp(total);
   useEffect(() => {
     const raf = requestAnimationFrame(() => setOffset(targetOffset));
     return () => cancelAnimationFrame(raf);
@@ -570,39 +582,42 @@ function ScoreLongevidadeCard() {
           </div>
           <div className="rv-score-numblock">
             <div>
-              <span className="rv-score-card-num">{shown}</span>
+              <span className="rv-score-card-num">{score.total != null ? shown : "—"}</span>
               <span className="rv-score-card-max">/100</span>
             </div>
-            <span className="rv-score-card-delta">{t("score.delta")}</span>
+            <span className="rv-score-card-delta">
+              {score.total != null
+                ? L(`Média de ${score.pilares.filter((p) => p.valor != null).length} pilares`, `Average of ${score.pilares.filter((p) => p.valor != null).length} pillars`)
+                : L("Precisa de pelo menos dois pilares", "Needs at least two pillars")}
+            </span>
           </div>
         </div>
         <div className="rv-score-card-disclaim">
           {t("score.disclaim")}
         </div>
         <div className="rv-score-breakdown">
-          {pilares.map((p) => (
-            <div key={p.key} className="rv-score-dim" data-tone={p.tone}>
+          {score.pilares.map((p) => (
+            <div key={p.id} className="rv-score-dim" data-tone={p.valor != null && p.valor < 60 ? "watch" : undefined}>
               <div className="rv-score-dim-label">
-                {t(p.key)}
-                {p.live
-                  ? <span className="rv-score-dim-tag" data-live="true">Whoop</span>
-                  : <span className="rv-score-dim-tag">{L("estimativa","estimate")}</span>}
+                {nomes[p.id]}
+                <span className="rv-score-dim-tag" data-live={p.valor != null && p.id === "recuperacao" ? "true" : undefined}>{p.valor != null ? fonte[p.id] : falta[p.falta ?? ""]}</span>
               </div>
-              <div className="rv-score-dim-val">{p.valor}</div>
-              <div className="rv-score-dim-bar"><div className="rv-score-dim-fill" style={{width: `${p.valor}%`}}/></div>
+              <div className="rv-score-dim-val">{p.valor ?? "—"}</div>
+              <div className="rv-score-dim-bar"><div className="rv-score-dim-fill" style={{width: `${p.valor ?? 0}%`}}/></div>
             </div>
           ))}
         </div>
       </div>
       {info && (
         <InfoDrawer title={t("score.drawerTitle")} onClose={() => setInfo(false)}>
-          <p>{t("score.drawerP1a")}<strong>{t("score.drawerP1strong")}</strong>{t("score.drawerP1b")}</p>
+          <p>{L("Um indicador pessoal de 0 a 100, feito só com o que a app sabe de si. É a média dos pilares que existem (pelo menos dois):",
+                "A personal indicator from 0 to 100, made only from what the app knows about you. It's the average of the pillars available (at least two):")}</p>
           <ul>
-            <li><span className="rv-drawer-pillar-dot" style={{background: "var(--lime)"}}/><span><strong>{t("score.pillarCardioStrong")}</strong>{t("score.pillarCardio")}</span></li>
-            <li><span className="rv-drawer-pillar-dot" style={{background: "var(--watch)"}}/><span><strong>{t("score.pillarCompStrong")}</strong>{t("score.pillarComp")}</span></li>
-            <li><span className="rv-drawer-pillar-dot" style={{background: "var(--accent)"}}/><span><strong>{t("score.pillarRecStrong")}</strong>{t("score.pillarRec")}</span></li>
+            <li><span className="rv-drawer-pillar-dot" style={{background: "var(--lime)"}}/><span><strong>{L("Cardio-metabólico", "Cardiometabolic")}</strong>{L(" — percentagem dos marcadores do painel cardiometabólico das suas análises (glicose, HbA1c, colesterol, triglicéridos, ApoB…) dentro do intervalo do laboratório. Precisa de pelo menos 3.", " — share of the cardiometabolic markers in your labs (glucose, HbA1c, cholesterol, triglycerides, ApoB…) within the lab's range. Needs at least 3.")}</span></li>
+            <li><span className="rv-drawer-pillar-dot" style={{background: "var(--watch)"}}/><span><strong>{L("Composição", "Composition")}</strong>{L(" — IMC da sua altura e do seu peso: 100 entre 18,5 e 24,9; menos 10 pontos por cada ponto fora.", " — BMI from your height and weight: 100 between 18.5 and 24.9; minus 10 points per point outside.")}</span></li>
+            <li><span className="rv-drawer-pillar-dot" style={{background: "var(--accent)"}}/><span><strong>{L("Recuperação", "Recovery")}</strong>{L(" — média da recuperação da Whoop nos últimos 30 dias.", " — average Whoop recovery over the last 30 days.")}</span></li>
           </ul>
-          <p>{t("score.drawerP2")}</p>
+          <p>{L("Muda quando carrega análises novas, quando muda a altura ou o peso, e com a recuperação da Whoop.", "It changes when you upload new labs, change your height or weight, and with your Whoop recovery.")}</p>
           <div className="rv-drawer-note">{t("score.drawerNotePre")}<strong>{t("score.drawerNoteStrong")}</strong>{t("score.drawerNotePost")}</div>
         </InfoDrawer>
       )}
@@ -774,6 +789,7 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
   const markers = useMarkers();
   const today = useAppToday();
   const idade = useIdadeBiologica();
+  const score = useScoreLongevidade();
   const [diary, setDiary] = useState<DiaryEntry[]>([]);
   useStoreReload(() => setDiary(loadDiary()));
 
@@ -797,10 +813,17 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
     </button>
   );
   const verIdade = () => {
-    const el = document.querySelector(".rv-bioage-card");
+    const el = document.querySelector(score.total != null ? ".rv-score-card" : ".rv-bioage-card");
     if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); else go("data");
   };
-  const anelIdade = (
+  const anelIdade = score.total != null ? (
+    <button key="score" type="button" className="rv-ring-btn" onClick={verIdade}>
+      <Ring pct={score.total / 100} c1="var(--ring2a)" c2="var(--ring2b)">
+        <span className="rv-ring-num">{score.total}</span><span className="rv-ring-of">/100</span>
+      </Ring>
+      <span className="rv-ring-label">{L("Longevidade", "Longevity")} {Icon.chev}</span>
+    </button>
+  ) : (
     <button key="idade" type="button" className="rv-ring-btn" onClick={verIdade}>
       <Ring pct={idade.bio != null && idade.real != null ? Math.min(1, Math.max(0.06, 0.5 + (idade.real - idade.bio) / 20)) : 0} c1="var(--ring2a)" c2="var(--ring2b)">
         {idade.bio != null ? <><span className="rv-ring-num">{idade.bio}</span><span className="rv-ring-of">{L("anos", "yrs")}</span></> : <span className="rv-ring-num rv-ring-none">—</span>}
@@ -1205,8 +1228,8 @@ function HomeScreenV2() {
 
         <div className="rv-w-section">{L("Indicadores", "Indicators")}</div>
         <BioAgeCard whoop={whoop} />
-        {/* O score ainda é uma estimativa de demonstração: não aparece em contas reais. */}
-        {!isReal && <ScoreLongevidadeCard />}
+        {/* Score de longevidade: feito com as análises, o IMC e a Whoop (sem números inventados). */}
+        <ScoreLongevidadeCard />
 
 
 

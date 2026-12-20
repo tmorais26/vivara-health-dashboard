@@ -37,6 +37,7 @@ const ciclo = await bundle("src/lib/ciclo.ts", "ciclo.mjs");
 const lock = await bundle("src/lib/bloqueio.ts", "bloqueio.mjs");
 const wd = await bundle("src/lib/whoop.dados.ts", "whoop-dados.mjs");
 const med = await bundle("src/lib/medidas.ts", "medidas.mjs");
+const sc = await bundle("src/lib/score.ts", "score.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -708,6 +709,16 @@ test("lê o que a pessoa escreve, com vírgula, e recusa o impossível", () => {
   assert.equal(med.lerMedida("", "peso"), null);
   assert.equal(med.lerMedida("1,72", "altura"), "erro", "em metros, não em cm");
   assert.equal(med.lerMedida("abc", "peso"), "erro");
+});
+
+console.log("Score de longevidade");
+test("pilares de 0 a 100 e total só com dois ou mais", () => {
+  assert.equal(sc.pontosImc(22), 100); assert.equal(sc.pontosImc(26.9), 80); assert.equal(sc.pontosImc(17.5), 90); assert.equal(sc.pontosImc(40), 0);
+  const r = sc.calcularScore({ cardio: { dentro: 6, total: 8 }, imc: 24.6, recuperacao30: 58.4 });
+  assert.deepEqual(r.pilares.map((p) => p.valor), [75, 100, 58]); assert.equal(r.total, 78);
+  const so1 = sc.calcularScore({ cardio: { dentro: 2, total: 2 }, imc: 23, recuperacao30: null });
+  assert.equal(so1.pilares[0].valor, null, "menos de 3 marcadores: o pilar não conta"); assert.equal(so1.total, null);
+  assert.equal(sc.calcularScore({ cardio: null, imc: 23, recuperacao30: 60 }).total, 80);
 });
 
 console.log("Bloqueio da app");
