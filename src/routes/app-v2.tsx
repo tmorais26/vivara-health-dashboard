@@ -335,6 +335,17 @@ function rhythmOf(hist: number[]): { latest: number; delta: number; n: number } 
 
 const InfoGlyph = <span className="rv-info"><svg width="9" height="9" viewBox="0 0 10 10"><circle cx="5" cy="1.8" r="1.1" fill="currentColor"/><path d="M5 4.4 V8.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg></span>;
 
+/** Idade biológica (PhenoAge) das análises e da idade real, para o anel do Início. */
+function useIdadeBiologica(): { bio: number | null; real: number | null } {
+  const uploads = useUploads();
+  const { mode } = useAccount();
+  const isReal = mode === "real";
+  const [realAge] = useChronoAge(isReal ? null : IDADE_REAL);
+  const inputs = isReal || uploads.length > 0 ? phenoInputsFromUploads(uploads) : phenoInputsFromDemo();
+  const r = realAge != null ? phenoAge(inputs, realAge) : null;
+  return { bio: r && r.status === "ok" ? Math.round(r.age) : null, real: realAge };
+}
+
 function BioAgeCard({ whoop }: { whoop: WhoopStatus | null }) {
   const { t, L, lang } = useLang();
   const { go } = useNav();
@@ -761,24 +772,15 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
   const { L } = useLang();
   const { mode } = useAccount();
   const markers = useMarkers();
-  const api = useConsultasApi();
-  const now = useNow(60_000);
-  const [consultas, setConsultas] = useState<ConsultaApp[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    api.minhasConsultas().then((c) => { if (alive) setConsultas(c); }).catch(() => { if (alive) setConsultas([]); });
-    return () => { alive = false; };
-  }, [api]);
   const today = useAppToday();
+  const idade = useIdadeBiologica();
   const [diary, setDiary] = useState<DiaryEntry[]>([]);
   useStoreReload(() => setDiary(loadDiary()));
 
   // 1) Análises: quantos valores estão dentro do intervalo do laboratório.
   const withState = markers.filter((m) => m.state !== "nodata");
   const inRange = withState.filter((m) => m.state === "optimal" || m.state === "good").length;
-  // 2) Próxima consulta: dias que faltam (o anel enche à medida que se aproxima, numa janela de 30 dias).
-  const next = consultas ? splitConsultasApp(consultas, now).upcoming[0] : null;
-  const days = next ? daysBetweenKeys(lisbonDayKey(now), lisbonDayKey(next.inicio)) : null;
+  // 2) Idade biológica (PhenoAge): o anel enche mais quanto mais abaixo da idade real.
   // 3) Recuperação (número da própria Whoop, se ligada) ou dias com registo na última semana.
   const recovery = whoop?.connected ? whoop.metrics?.recovery ?? null : null;
   const keys = new Set(diary.map((e) => dayKey(new Date(e.at))));
@@ -794,14 +796,16 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
       <span className="rv-ring-label">{L("Análises", "Labs")} {Icon.chev}</span>
     </button>
   );
-  const anelConsulta = (
-    <button key="consulta" type="button" className="rv-ring-btn" onClick={() => go("consultas")}>
-      <Ring pct={days == null ? 0 : Math.max(0.08, 1 - Math.min(days, 30) / 30)} c1="var(--ring2a)" c2="var(--ring2b)">
-        {days == null ? <span className="rv-ring-num rv-ring-none">—</span>
-          : days === 0 ? <span className="rv-ring-num rv-ring-sm">{L("Hoje", "Today")}</span>
-          : <><span className="rv-ring-num">{days}</span><span className="rv-ring-of">{days === 1 ? L("dia", "day") : L("dias", "days")}</span></>}
+  const verIdade = () => {
+    const el = document.querySelector(".rv-bioage-card");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); else go("data");
+  };
+  const anelIdade = (
+    <button key="idade" type="button" className="rv-ring-btn" onClick={verIdade}>
+      <Ring pct={idade.bio != null && idade.real != null ? Math.min(1, Math.max(0.06, 0.5 + (idade.real - idade.bio) / 20)) : 0} c1="var(--ring2a)" c2="var(--ring2b)">
+        {idade.bio != null ? <><span className="rv-ring-num">{idade.bio}</span><span className="rv-ring-of">{L("anos", "yrs")}</span></> : <span className="rv-ring-num rv-ring-none">—</span>}
       </Ring>
-      <span className="rv-ring-label">{L("Consulta", "Appointment")} {Icon.chev}</span>
+      <span className="rv-ring-label">{L("Idade biológica", "Biological age")} {Icon.chev}</span>
     </button>
   );
   const anelRecuperacao = recovery != null && (
@@ -824,7 +828,7 @@ function VitalRings({ whoop }: { whoop: WhoopStatus | null }) {
   // todos os dias. As análises mudam de meses a meses e ficam em terceiro.
   return (
     <div className="rv-rings" role="group" aria-label={L("Resumo de hoje", "Today's summary")}>
-      {anelRecuperacao ? [anelRecuperacao, anelConsulta, anelAnalises] : [anelAnalises, anelConsulta, anelRegistos]}
+      {anelRecuperacao ? [anelRecuperacao, anelIdade, anelAnalises] : [anelAnalises, anelIdade, anelRegistos]}
     </div>
   );
 }
