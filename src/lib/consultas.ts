@@ -25,6 +25,17 @@ export interface ConsultaApp {
   token: string;
   podeAlterar: boolean;
   podeCancelar: boolean;
+  /** Quando o consultório a cancelou (null se foi o utente a desmarcar). */
+  canceladaPelaClinicaEm: string | null;
+  /** O utente pode escolher nova hora (até 30 dias depois do cancelamento). */
+  podeRemarcar: boolean;
+}
+
+/** Cancelada pelo consultório nos últimos 30 dias (para o aviso e o botão «Escolher nova hora»). */
+export function canceladaPelaClinica(c: ConsultaApp, now: Date = new Date()): boolean {
+  if (c.estado !== "cancelada" || !c.canceladaPelaClinicaEm) return false;
+  const t = Date.parse(c.canceladaPelaClinicaEm);
+  return Number.isFinite(t) && now.getTime() - t <= 30 * 86_400_000 && t <= now.getTime() + 60_000;
 }
 
 export interface PedidoApp {
@@ -94,6 +105,8 @@ export function asConsultas(rows: unknown): ConsultaApp[] {
       token: r.token,
       podeAlterar: r.pode_alterar === true,
       podeCancelar: r.pode_cancelar === true,
+      canceladaPelaClinicaEm: validIso(r.cancelada_pela_clinica_em) ? r.cancelada_pela_clinica_em : null,
+      podeRemarcar: r.pode_remarcar === true,
     });
   }
   return out;

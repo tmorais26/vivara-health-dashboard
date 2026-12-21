@@ -60,7 +60,7 @@ import { realApi, createDemoApi, type ConsultasApi } from "@/lib/consultas.api";
 import { realPagamentosApi, createDemoPagamentosApi, type PagamentosApi } from "@/lib/pagamentos.api";
 import { splitPagamentos, payUrl, fmtEuro, fmtMbRef, type PagamentoApp, type DetalhePagamento } from "@/lib/pagamentos";
 import {
-  splitConsultasApp, lisbonDayKey, addDaysKey, windowRange, dayStrip, classifyError, ERRO_TEXT,
+  splitConsultasApp, canceladaPelaClinica, lisbonDayKey, addDaysKey, windowRange, dayStrip, classifyError, ERRO_TEXT,
   type ConsultaApp, type PedidoApp, type ClinicaApp, type PaginaMarcacao, type ServicoMarcacao, type ProfissionalMarcacao,
 } from "@/lib/consultas";
 import "../app-v2.css";
@@ -98,6 +98,7 @@ type NavRoute =
   | RouteId
   | { route: "marker"; marker: BioMarker }
   | { route: "documento"; docId: string; depoisDeCarregar?: boolean }
+  | { route: "consultas"; remarcar: string }
   | { route: "registos"; view: "calendario" };
 
 interface NavCtxValue {
@@ -4538,6 +4539,7 @@ function AvisosScreen() {
                 <div className="rv-aviso-time">{fmtDay(n.iso, lang)}{hhmm(n.iso) ? ` · ${hhmm(n.iso)}` : ""}</div>
                 <div className="rv-aviso-title">{L(n.titlePt, n.titleEn)}</div>
                 <div className="rv-aviso-body">{L(n.bodyPt, n.bodyEn)}</div>
+                {n.acaoPt && <span className="rv-aviso-acao">{L(n.acaoPt, n.acaoEn ?? n.acaoPt)} {Icon.chev}</span>}
               </div>
               {unread && <div className="rv-aviso-unread" aria-label={L("Por ler", "Unread")}/>}
             </button>
@@ -5017,6 +5019,8 @@ interface AppNotif {
   bodyPt: string; bodyEn: string;
   to: NavRoute;
   readByDefault?: boolean;
+  /** Botão do aviso (p. ex. «Escolher nova hora»): abre `to`. */
+  acaoPt?: string; acaoEn?: string;
 }
 
 const APP_NOTIFS: AppNotif[] = [
@@ -5075,14 +5079,37 @@ function paymentNotifs(list: PagamentoApp[] | null): AppNotif[] {
   });
 }
 
+/** «A sua consulta de [dia] às [hora] com [profissional] foi cancelada por [consultório].» */
+function cancelNotifs(list: ConsultaApp[] | null): AppNotif[] {
+  if (!list) return [];
+  return list.filter((c) => canceladaPelaClinica(c)).map((c) => {
+    const quem = (lang: Lang) => [c.profissional ? (lang === "en" ? ` with ${c.profissional}` : ` com ${c.profissional}`) : ""].join("");
+    return {
+      id: `cancelada-${c.id}`, iso: c.canceladaPelaClinicaEm!, kind: "consulta" as const,
+      titlePt: "Consulta cancelada pelo consultório", titleEn: "Appointment cancelled by the practice",
+      bodyPt: `A sua consulta de ${fmtDayLisbon(c.inicio, "pt")} às ${fmtClock(c.inicio, "pt")}${quem("pt")} foi cancelada por ${c.clinica || "o consultório"}.`,
+      bodyEn: `Your appointment on ${fmtDayLisbon(c.inicio, "en")} at ${fmtClock(c.inicio, "en")}${quem("en")} was cancelled by ${c.clinica || "the practice"}.`,
+      to: c.podeRemarcar ? { route: "consultas" as const, remarcar: c.id } : ("consultas" as const),
+      acaoPt: c.podeRemarcar ? "Escolher nova hora" : undefined, acaoEn: c.podeRemarcar ? "Choose a new time" : undefined,
+    };
+  });
+}
+
 function useNotifications() {
   const [read, setRead] = useState<string[]>([]);
   useStoreReload(() => setRead(loadRead()));
   const { list: pagamentos } = usePagamentos();
   const { mode } = useAccount();
+  const api = useConsultasApi();
+  const [consultas, setConsultas] = useState<ConsultaApp[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.minhasConsultas().then((c) => { if (alive) setConsultas(c); }).catch(() => {});
+    return () => { alive = false; };
+  }, [api, mode]);
   const isRead = (n: AppNotif) => !!n.readByDefault || read.includes(n.id);
   // Numa conta real só há notificações verdadeiras; as fictícias são da demonstração.
-  const items = [...paymentNotifs(pagamentos), ...(mode === "real" ? [] : APP_NOTIFS)].sort((a, b) => b.iso.localeCompare(a.iso));
+  const items = [...paymentNotifs(pagamentos), ...cancelNotifs(consultas), ...(mode === "real" ? [] : APP_NOTIFS)].sort((a, b) => b.iso.localeCompare(a.iso));
   return {
     items,
     isRead,
@@ -5738,7 +5765,7 @@ function ConsultaBadge({ c }: { c: ConsultaApp }) {
     if (c.confirmacao === "confirmada") { text = L("Confirmada", "Confirmed"); tone = "ok"; }
     else if (c.confirmacao === "desmarcada") { text = L("Desmarcada", "Cancelled"); tone = "bad"; }
     else { text = L("Por confirmar", "To confirm"); tone = "warn"; }
-  } else if (c.estado === "cancelada") { text = L("Desmarcada", "Cancelled"); tone = "bad"; }
+  } else if (c.estado === "cancelada") { text = c.canceladaPelaClinicaEm ? L("Cancelada pelo consultório", "Cancelled by the practice") : L("Desmarcada", "Cancelled"); tone = "bad"; }
   else if (c.estado === "falta") { text = L("Faltou", "Missed"); tone = "bad"; }
   return text ? <span className="rv-state-badge" data-tone={tone}>{text}</span> : null;
 }
@@ -5779,6 +5806,11 @@ function ConsultaCard({ c, upcoming, onChanged, onReschedule }: { c: ConsultaApp
         </div>
       </div>
       {upcoming && c.videoLink && <VideoButton link={c.videoLink} />}
+      {canceladaPelaClinica(c) && c.podeRemarcar && (
+        <div className="rv-cons-actions">
+          <button type="button" className="rv-act-btn" data-tone="primary" onClick={() => onReschedule(c)}>{L("Escolher nova hora", "Choose a new time")}</button>
+        </div>
+      )}
       {actions && (
         <div className="rv-cons-actions">
           {c.podeCancelar && c.confirmacao === "pendente" && (
@@ -5891,6 +5923,7 @@ function SlotPicker({ load, maxKey, selected, onSelect, notice }: {
 function ReagendarView({ c, onBack, onDone }: { c: ConsultaApp; onBack: () => void; onDone: () => void }) {
   const { L, lang } = useLang();
   const { showToast } = useNav();
+  const cancelada = c.estado === "cancelada";
   const api = useConsultasApi();
   const [sel, setSel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -5903,7 +5936,7 @@ function ReagendarView({ c, onBack, onDone }: { c: ConsultaApp; onBack: () => vo
     setBusy(true); setErr(null);
     try {
       await api.reagendar(c.token, sel);
-      showToast(L("Consulta alterada", "Appointment changed"));
+      showToast(cancelada ? L("Nova hora marcada", "New time booked") : L("Consulta alterada", "Appointment changed"));
       onDone();
     } catch (e) {
       setErr(consultaErro(e, L));
@@ -5912,9 +5945,9 @@ function ReagendarView({ c, onBack, onDone }: { c: ConsultaApp; onBack: () => vo
   };
 
   return (
-    <SubScreen title={L("Alterar data/hora", "Change date/time")} onBack={onBack}>
+    <SubScreen title={cancelada ? L("Escolher nova hora", "Choose a new time") : L("Alterar data/hora", "Change date/time")} onBack={onBack}>
       <div className="rv-src-note" style={{margin: "4px 20px 14px"}}>
-        {L("Marcada para", "Booked for")} <strong>{fmtLongWhen(c.inicio, lang)}</strong> · {c.profissional}{c.clinica ? ` · ${c.clinica}` : ""}
+        {cancelada ? L(`Cancelada por ${c.clinica || "o consultório"}. Estava marcada para`, `Cancelled by ${c.clinica || "the practice"}. It was booked for`) : L("Marcada para", "Booked for")} <strong>{fmtLongWhen(c.inicio, lang)}</strong> · {c.profissional}{c.clinica ? ` · ${c.clinica}` : ""}
       </div>
       <SlotPicker key={reload} load={(de, ate) => api.vagasPorToken(c.token, de, ate)} maxKey={maxKey} selected={sel} onSelect={setSel} notice={err} />
       <div style={{margin: "14px 20px 0"}}>
@@ -6119,7 +6152,7 @@ function useConsultasData() {
   return { consultas, pedidos, clinicas, status, reload: load, retry: () => { setStatus("loading"); load(); } };
 }
 
-function ConsultasScreen() {
+function ConsultasScreen({ remarcar }: { remarcar?: string }) {
   const { go, back } = useNav();
   const { L } = useLang();
   const { mode } = useAccount();
@@ -6129,6 +6162,14 @@ function ConsultasScreen() {
   const { upcoming, past } = consultas ? splitConsultasApp(consultas, now) : { upcoming: [], past: [] };
   const canBook = clinicas.some((c) => c.marcacaoOnline);
   const pedidosAtivos = pedidos;
+  // Vindo do aviso «Escolher nova hora»: abre logo as vagas dessa consulta.
+  const abriuRemarcar = useRef(false);
+  useEffect(() => {
+    if (!remarcar || abriuRemarcar.current || !consultas) return;
+    abriuRemarcar.current = true;
+    const c = consultas.find((x) => x.id === remarcar);
+    if (c && c.podeRemarcar) setView({ alterar: c });
+  }, [remarcar, consultas]);
 
   if (view === "marcar") return <MarcarView clinicas={clinicas} onBack={() => setView("lista")} onDone={() => { setView("lista"); reload(); }} />;
   if (typeof view === "object") return <ReagendarView c={view.alterar} onBack={() => setView("lista")} onDone={() => { setView("lista"); reload(); }} />;
@@ -6177,7 +6218,7 @@ function ConsultasScreen() {
             </div>
 
             {past.length > 0 && <div className="rv-section-head" style={{margin: "16px 20px 8px"}}><h3>{L("Anteriores", "Past")}</h3></div>}
-            {past.map((c) => <ConsultaCard key={c.id} c={c} upcoming={false} onChanged={reload} onReschedule={() => {}} />)}
+            {past.map((c) => <ConsultaCard key={c.id} c={c} upcoming={false} onChanged={reload} onReschedule={(x) => setView({ alterar: x })} />)}
             {mode !== "real" && <p className="rv-field-hint" style={{margin: "12px 20px 0"}}>{L("Conta de demonstração: consultas e marcações fictícias.", "Demo account: fictitious appointments and bookings.")}</p>}
           </>
         )}
@@ -8557,7 +8598,7 @@ function renderScreen(route: NavRoute): ReactNode {
     case "messages":  return <MensagensScreen />;
     case "alerts":    return <AvisosScreen />;
     case "diary":     return <DiarioScreen />;
-    case "consultas": return <ConsultasScreen />;
+    case "consultas": return <ConsultasScreen remarcar={typeof route === "object" && route.route === "consultas" ? route.remarcar : undefined} />;
     case "profile":   return <PerfilScreen />;
     case "devices":   return <DispositivosScreen />;
     case "assistente": return <AssistenteScreen />;
@@ -10397,6 +10438,7 @@ function routeKey(r: NavRoute): string {
   if (typeof r === "string") return r;
   if (r.route === "marker") return `marker:${r.marker.name}`;
   if (r.route === "documento") return `documento:${r.docId}`;
+  if (r.route === "consultas") return "consultas";
   return `${r.route}:${r.view}`;
 }
 

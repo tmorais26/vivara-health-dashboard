@@ -79,11 +79,12 @@ export function createDemoApi(now: () => Date = () => new Date()): ConsultasApi 
   };
 
   const consultas: ConsultaApp[] = [
-    { id: "d1", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dra. Inês Carvalho", inicio: new Date(now().getTime() + 5 * 60_000).toISOString(), duracaoMin: 30, tipo: "video", estado: "agendada", confirmacao: "confirmada", videoLink: "https://meet.example.com/vivara-demo", token: tok(), podeAlterar: false, podeCancelar: true },
-    { id: "d2", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dra. Inês Carvalho", inicio: at(12, "14:30"), duracaoMin: 45, tipo: "presencial", estado: "agendada", confirmacao: "pendente", videoLink: null, token: tok(), podeAlterar: true, podeCancelar: true },
-    { id: "d3", clinica: "Consultório Dr. Silva", clinicaSlug: null, profissional: "Dr. Silva", inicio: at(20, "10:00"), duracaoMin: 30, tipo: "presencial", estado: "agendada", confirmacao: "pendente", videoLink: null, token: tok(), podeAlterar: false, podeCancelar: true },
-    { id: "d4", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dra. Inês Carvalho", inicio: at(-38, "10:00"), duracaoMin: 45, tipo: "presencial", estado: "realizada", confirmacao: "confirmada", videoLink: null, token: tok(), podeAlterar: false, podeCancelar: false },
-    { id: "d5", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dr. Rui Matos", inicio: at(-96, "11:00"), duracaoMin: 30, tipo: "presencial", estado: "cancelada", confirmacao: "desmarcada", videoLink: null, token: tok(), podeAlterar: false, podeCancelar: false },
+    { id: "d1", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dra. Inês Carvalho", inicio: new Date(now().getTime() + 5 * 60_000).toISOString(), duracaoMin: 30, tipo: "video", estado: "agendada", confirmacao: "confirmada", videoLink: "https://meet.example.com/vivara-demo", token: tok(), podeAlterar: false, podeCancelar: true, canceladaPelaClinicaEm: null, podeRemarcar: false },
+    { id: "d2", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dra. Inês Carvalho", inicio: at(12, "14:30"), duracaoMin: 45, tipo: "presencial", estado: "agendada", confirmacao: "pendente", videoLink: null, token: tok(), podeAlterar: true, podeCancelar: true, canceladaPelaClinicaEm: null, podeRemarcar: false },
+    { id: "d3", clinica: "Consultório Dr. Silva", clinicaSlug: null, profissional: "Dr. Silva", inicio: at(20, "10:00"), duracaoMin: 30, tipo: "presencial", estado: "agendada", confirmacao: "pendente", videoLink: null, token: tok(), podeAlterar: false, podeCancelar: true, canceladaPelaClinicaEm: null, podeRemarcar: false },
+    { id: "d4", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dra. Inês Carvalho", inicio: at(-38, "10:00"), duracaoMin: 45, tipo: "presencial", estado: "realizada", confirmacao: "confirmada", videoLink: null, token: tok(), podeAlterar: false, podeCancelar: false, canceladaPelaClinicaEm: null, podeRemarcar: false },
+    { id: "d6", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dr. Rui Matos", inicio: at(3, "09:30"), duracaoMin: 30, tipo: "presencial", estado: "cancelada", confirmacao: "pendente", videoLink: null, token: tok(), podeAlterar: false, podeCancelar: false, canceladaPelaClinicaEm: new Date(now().getTime() - 26 * 3600_000).toISOString(), podeRemarcar: true },
+    { id: "d5", clinica: "Clínica Lumiar", clinicaSlug: "clinica-lumiar", profissional: "Dr. Rui Matos", inicio: at(-96, "11:00"), duracaoMin: 30, tipo: "presencial", estado: "cancelada", confirmacao: "desmarcada", videoLink: null, token: tok(), podeAlterar: false, podeCancelar: false, canceladaPelaClinicaEm: null, podeRemarcar: false },
   ];
   const pedidos: PedidoApp[] = [
     { id: "dp1", clinica: "Clínica Atlântico", profissional: "Dra. Sofia Lopes", servico: "Primeira consulta", inicio: at(9, "10:00"), estado: "pendente" },
@@ -132,6 +133,8 @@ export function createDemoApi(now: () => Date = () => new Date()): ConsultasApi 
       if (!c) throw new Error("Ligação inválida");
       if (!slotsBetween(lisbonDayKey(inicio), lisbonDayKey(inicio), 30, minFrom()).includes(inicio)) throw new Error("Esta vaga já não está disponível. Escolha outra.");
       c.inicio = inicio;
+      // Remarcada depois de cancelada pelo consultório: volta a agendada.
+      if (c.estado === "cancelada") { c.estado = "agendada"; c.confirmacao = "pendente"; c.canceladaPelaClinicaEm = null; c.podeRemarcar = false; c.podeAlterar = true; c.podeCancelar = true; }
     },
     async meusPedidos() { await sleep(); return pedidos.map((p) => ({ ...p })); },
     async minhasClinicas() { await sleep(); return CLINICAS.map((c) => ({ ...c })); },
@@ -156,7 +159,7 @@ export function createDemoApi(now: () => Date = () => new Date()): ConsultasApi 
       taken.add(inicio);
       if (p.auto) {
         const token = tok();
-        consultas.push({ id: `dn${seq}`, clinica: p.espaco, clinicaSlug: slug, profissional: pr.nome, inicio, duracaoMin: s.duracao, tipo: "presencial", estado: "agendada", confirmacao: "pendente", videoLink: null, token, podeAlterar: true, podeCancelar: true });
+        consultas.push({ id: `dn${seq}`, clinica: p.espaco, clinicaSlug: slug, profissional: pr.nome, inicio, duracaoMin: s.duracao, tipo: "presencial", estado: "agendada", confirmacao: "pendente", videoLink: null, token, podeAlterar: true, podeCancelar: true, canceladaPelaClinicaEm: null, podeRemarcar: false });
         return { estado: "marcada", token };
       }
       pedidos.push({ id: `dp${++seq}`, clinica: p.espaco, profissional: pr.nome, servico: s.nome, inicio, estado: "pendente" });

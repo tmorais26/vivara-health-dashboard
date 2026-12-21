@@ -721,6 +721,18 @@ test("pilares de 0 a 100 e total só com dois ou mais", () => {
   assert.equal(sc.calcularScore({ cardio: null, imc: 23, recuperacao30: 60 }).total, 80);
 });
 
+console.log("Consulta cancelada pelo consultório");
+test("lê os campos novos e mostra o aviso só nos 30 dias seguintes", () => {
+  const base = { consulta_id: "c1", inicio: "2026-12-23T09:30:00Z", token: "t", estado: "cancelada", espaco_nome: "Clínica X", profissional: "Dr. Y" };
+  const [c] = cons.asConsultas([{ ...base, cancelada_pela_clinica_em: "2026-12-20T10:00:00Z", pode_remarcar: true }]);
+  assert.equal(c.canceladaPelaClinicaEm, "2026-12-20T10:00:00Z"); assert.equal(c.podeRemarcar, true);
+  assert.equal(cons.canceladaPelaClinica(c, new Date("2026-12-21T10:00:00Z")), true);
+  assert.equal(cons.canceladaPelaClinica(c, new Date("2027-01-25T10:00:00Z")), false, "mais de 30 dias");
+  const [pelo] = cons.asConsultas([{ ...base, cancelada_pela_clinica_em: null }]);
+  assert.equal(cons.canceladaPelaClinica(pelo, new Date("2026-12-21T10:00:00Z")), false, "desmarcada pelo utente");
+  assert.equal(pelo.podeRemarcar, false);
+});
+
 console.log("Bloqueio da app");
 test("código: 6 dígitos, nem repetidos nem sequências", () => {
   assert.equal(lock.pinFraco("12345"), "formato"); assert.equal(lock.pinFraco("12a456"), "formato");

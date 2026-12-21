@@ -2514,3 +2514,5 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-stat-btn { appearance: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .rv-stat-btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .rv-stat-src { margin-top: 4px; font-size: 10.5px; color: var(--fg-50); }
+.rv-aviso-acao { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 6px 12px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 12.5px; font-weight: 600; }
+.rv-aviso-acao svg { width: 12px; height: 12px; }
