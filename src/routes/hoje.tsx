@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarX2,
   DoorOpen,
+  FileText,
   Cake,
   ClipboardList,
   MessageSquare,
@@ -15,6 +16,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
 import { ConfirmacaoBadge, CopiarLigacaoConfirmacao } from "@/components/agenda/Confirmacao";
 import { ConsultaAcoes } from "@/components/agenda/ConsultaAcoes";
+import { ReciboVerde } from "@/components/faturacao/ReciboVerde";
+import { SimpleModal } from "@/components/portal/SimpleModal";
 import { PedidosMarcacao } from "@/components/marcacao/PedidosMarcacao";
 import { membrosDoEspaco, rotuloMembro, soData, type ConsultaDb, type MembroDb } from "@/lib/dados";
 import { euros, gestaoCompleta, podeFaturar } from "@/lib/faturacao";
@@ -34,6 +37,14 @@ type Pedido = {
   prazo: string | null;
 };
 
+type Recibo = {
+  id: string;
+  utente_id: string;
+  valor: number;
+  recebido_em: string;
+  consultas: { inicio: string; servico_id: string | null } | null;
+};
+
 type Dados = {
   hoje: ConsultaDb[];
   amanha: ConsultaDb[];
@@ -43,6 +54,7 @@ type Dados = {
   mensagens: { utente_id: string; criada_em: string }[];
   exames: Pedido[];
   porCobrar: { n: number; valor: number } | null;
+  recibos: Recibo[];
   aniversarios: { id: string; nome: string; anos: number }[];
   nomes: Map<string, string>;
 };
@@ -63,6 +75,7 @@ function HojePage() {
   const [dados, setDados] = useState<Dados | null>(null);
   const [membros, setMembros] = useState<MembroDb[]>([]);
   const [aberta, setAberta] = useState<ConsultaDb | null>(null);
+  const [recibo, setRecibo] = useState<Recibo | null>(null);
   const [verTodasFechar, setVerTodasFechar] = useState(false);
   // Hora atual, atualizada a cada minuto (para «A seguir» e consultas que já passaram).
   const [agoraMs, setAgoraMs] = useState(() => Date.now());
@@ -197,6 +210,28 @@ function HojePage() {
       porCobrar = { n, valor };
     }
 
+    // Médico individual a recibos verdes: pagamentos sem n.º de recibo (os «Fazer depois»).
+    let recibos: Recibo[] = [];
+    if (atual.espaco.tipo !== "clinica" && clinico) {
+      const { data: fc } = await supabase
+        .from("faturacao_config")
+        .select("fornecedor")
+        .eq("espaco_id", atual.espaco_id)
+        .maybeSingle();
+      if (!fc || fc.fornecedor === "manual") {
+        const { data: ps } = await supabase
+          .from("pagamentos")
+          .select("id, utente_id, valor, recebido_em, consultas(inicio, servico_id)")
+          .eq("espaco_id", atual.espaco_id)
+          .eq("estado", "valido")
+          .is("fatura_ref", null)
+          .gte("recebido_em", isoDia(dia(agora, -120)))
+          .order("recebido_em", { ascending: false })
+          .limit(30);
+        recibos = (ps ?? []) as unknown as Recibo[];
+      }
+    }
+
     const mmdd = hojeIso.slice(5);
     const aniversarios = (us.data ?? [])
       .filter((u) => u.data_nascimento?.slice(5) === mmdd)
@@ -216,6 +251,7 @@ function HojePage() {
       mensagens,
       exames,
       porCobrar,
+      recibos,
       aniversarios,
       nomes: new Map((us.data ?? []).map((u) => [u.id, u.nome])),
     });
@@ -617,6 +653,33 @@ function HojePage() {
                 </Cartao>
               )}
 
+              {dados.recibos.length > 0 && (
+                <Cartao icone={FileText} titulo={t.reciboVerde.porPassar(dados.recibos.length)}>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    {t.reciboVerde.porPassarAjuda}
+                  </p>
+                  <ul className="divide-y divide-border">
+                    {dados.recibos.slice(0, 6).map((r) => (
+                      <li key={r.id} className="flex items-center justify-between gap-2 py-2">
+                        <span className="min-w-0 text-sm text-foreground">
+                          {nome(r.utente_id)}
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {soData(r.recebido_em, idioma)} · {euros(Number(r.valor))}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setRecibo(r)}
+                          className="shrink-0 rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
+                        >
+                          {t.reciboVerde.passar}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </Cartao>
+              )}
+
               {dados.porCobrar && (
                 <Cartao icone={Receipt} titulo={th.porCobrar}>
                   {dados.porCobrar.n === 0 ? (
@@ -661,6 +724,28 @@ function HojePage() {
         )}
       </main>
       <MobileNavTabs />
+      <SimpleModal
+        open={recibo !== null}
+        onClose={() => setRecibo(null)}
+        title={t.reciboVerde.titulo}
+      >
+        {recibo && (
+          <ReciboVerde
+            dados={{
+              pagamentoId: recibo.id,
+              utenteId: recibo.utente_id,
+              valor: Number(recibo.valor),
+              data: recibo.recebido_em,
+              consultaInicio: recibo.consultas?.inicio ?? recibo.recebido_em,
+              servicoId: recibo.consultas?.servico_id ?? null,
+            }}
+            onFeito={() => {
+              setRecibo(null);
+              void carregar();
+            }}
+          />
+        )}
+      </SimpleModal>
       <ConsultaAcoes
         consulta={aberta}
         utenteNome={aberta ? nome(aberta.utente_id) : ""}

@@ -136,6 +136,11 @@ export function ConsultaAcoes({
 
   const quando = new Date(c.inicio);
   const futura = quando.getTime() + c.duracao_min * 60000 > Date.now();
+  // Antes da hora, uma consulta ainda não pode ter corrido: «Realizada», «Faltou» e «Cobrar»
+  // aparecem a partir da hora marcada (ou logo que o utente chegue). «Chegou» só no próprio dia.
+  const agoraMs = Date.now();
+  const comecou = quando.getTime() <= agoraMs || !!c.presenca;
+  const hojeDia = new Date(agoraMs).toDateString() === quando.toDateString();
   const falta = c.valor_utente === null ? null : Number(c.valor_utente) - pago;
 
   return (
@@ -228,7 +233,7 @@ export function ConsultaAcoes({
               </div>
             ) : (
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {!c.presenca && (
+                {!c.presenca && hojeDia && (
                   <button
                     type="button"
                     disabled={aGuardar}
@@ -307,28 +312,30 @@ export function ConsultaAcoes({
                 </Link>
               )}
               {c.estado === "agendada" ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={aGuardar}
-                    className={botao}
-                    onClick={() => void atualizar({ estado: "realizada" })}
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    {ta.realizada}
-                  </button>
-                  {!c.presenca && (
+                comecou && (
+                  <>
                     <button
                       type="button"
                       disabled={aGuardar}
                       className={botao}
-                      onClick={() => void atualizar({ estado: "falta" })}
+                      onClick={() => void atualizar({ estado: "realizada" })}
                     >
-                      <UserX className="h-3.5 w-3.5" />
-                      {ta.falta}
+                      <Check className="h-3.5 w-3.5" />
+                      {ta.realizada}
                     </button>
-                  )}
-                </>
+                    {!c.presenca && (
+                      <button
+                        type="button"
+                        disabled={aGuardar}
+                        className={botao}
+                        onClick={() => void atualizar({ estado: "falta" })}
+                      >
+                        <UserX className="h-3.5 w-3.5" />
+                        {ta.falta}
+                      </button>
+                    )}
+                  </>
+                )
               ) : (
                 <button
                   type="button"
@@ -347,16 +354,19 @@ export function ConsultaAcoes({
         <section className="mt-4 border-t border-border pt-4">
           <h3 className={momento}>{ta.momentoDepois}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {cobra && c.estado !== "cancelada" && (falta === null || falta > 0) && (
-              <button
-                type="button"
-                className={c.estado === "realizada" ? principal : botao}
-                onClick={() => setCobrar(true)}
-              >
-                <Receipt className="h-3.5 w-3.5" />
-                {falta ? `${ta.cobrar} ${euros(falta)}` : ta.cobrar}
-              </button>
-            )}
+            {cobra &&
+              c.estado !== "cancelada" &&
+              (comecou || c.estado === "realizada") &&
+              (falta === null || falta > 0) && (
+                <button
+                  type="button"
+                  className={c.estado === "realizada" ? principal : botao}
+                  onClick={() => setCobrar(true)}
+                >
+                  <Receipt className="h-3.5 w-3.5" />
+                  {falta ? `${ta.cobrar} ${euros(falta)}` : ta.cobrar}
+                </button>
+              )}
             {faturacao && c.estado !== "cancelada" && (
               <button type="button" className={botao} onClick={() => setRegimeAberto(true)}>
                 <ShieldPlus className="h-3.5 w-3.5" />
