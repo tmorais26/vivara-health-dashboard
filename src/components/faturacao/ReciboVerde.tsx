@@ -74,16 +74,25 @@ export function ReciboVerde({ dados, onFeito }: { dados: DadosRecibo; onFeito: (
     setUtente((u) => (u ? { ...u, nif: limpo } : u));
   }
 
-  async function guardarNumero() {
-    if (!numero.trim()) return onFeito();
+  async function guardarRef(ref: string) {
     setAGuardar(true);
     const { error } = await supabase
       .from("pagamentos")
-      .update({ fatura_ref: numero.trim().slice(0, 60) })
+      .update({ fatura_ref: ref.slice(0, 60) })
       .eq("id", dados.pagamentoId);
     setAGuardar(false);
     if (error) return setErro(t.erro);
     onFeito();
+  }
+  async function guardarNumero() {
+    if (!numero.trim()) return onFeito();
+    await guardarRef(numero.trim());
+  }
+  // O recibo não é passado aqui (por exemplo, é emitido por uma empresa ou pela clínica):
+  // o pagamento deixa de aparecer em «Recibos por passar».
+  async function naoAplicavel() {
+    if (!window.confirm(t.naoAplicavelConfirmar)) return;
+    await guardarRef(t.naoAplicavelRef);
   }
 
   const linhas: { chave: string; rotulo: string; valor: string }[] = [
@@ -175,6 +184,14 @@ export function ReciboVerde({ dados, onFeito }: { dados: DadosRecibo; onFeito: (
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button
           type="button"
+          disabled={aGuardar}
+          onClick={() => void naoAplicavel()}
+          className="mr-auto rounded-full px-3 py-2 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >
+          {t.naoAplicavel}
+        </button>
+        <button
+          type="button"
           onClick={onFeito}
           className="rounded-full border border-border px-4 py-2 text-xs text-foreground hover:bg-accent"
         >
@@ -189,6 +206,7 @@ export function ReciboVerde({ dados, onFeito }: { dados: DadosRecibo; onFeito: (
           {t.guardarNumero}
         </button>
       </div>
+      <p className="mt-2 text-right text-[11px] text-muted-foreground">{t.depoisAjuda}</p>
     </div>
   );
 }

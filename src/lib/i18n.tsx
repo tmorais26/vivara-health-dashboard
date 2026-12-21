@@ -493,7 +493,8 @@ const pt = {
     vaziaAnteriores: "Sem consultas anteriores.",
     abrir: "Abrir",
     cancelar: "Cancelar",
-    confirmarCancelar: "Cancelar esta consulta?",
+    confirmarCancelar:
+      "Cancelar esta consulta? O utente não é avisado automaticamente: avise-o por telefone, SMS ou pelo chat.",
     hoje: "Hoje",
     nConsultas: (n: number) => (n === 1 ? "1 consulta" : `${n} consultas`),
   },
@@ -1329,6 +1330,16 @@ const pt = {
     numero: "N.º do recibo verde emitido",
     depois: "Fazer depois",
     guardarNumero: "Guardar número",
+    depoisAjuda: "«Fazer depois» guarda o pagamento sem recibo: fica em Hoje › Recibos por passar.",
+    naoAplicavel: "Não aplicável",
+    passar: "Passar recibo",
+    naoAplicavelRef: "Não aplicável",
+    naoAplicavelConfirmar:
+      "Marcar este pagamento como «Não aplicável»? Use só quando o recibo não é passado por si (por exemplo, é emitido por uma empresa ou pela clínica).",
+    porPassar: (n: number) =>
+      n === 1 ? "1 recibo verde por passar" : `${n} recibos verdes por passar`,
+    porPassarAjuda:
+      "Pagamentos registados sem n.º de recibo. Abra para passar o recibo ou marcar como não aplicável.",
     erro: "Não foi possível guardar.",
   },
   progFat: {
@@ -2875,7 +2886,8 @@ const en: Dicionario = {
     vaziaAnteriores: "No past appointments.",
     abrir: "Open",
     cancelar: "Cancel",
-    confirmarCancelar: "Cancel this appointment?",
+    confirmarCancelar:
+      "Cancel this appointment? The patient is not notified automatically: let them know by phone, SMS or chat.",
     hoje: "Today",
     nConsultas: (n: number) => (n === 1 ? "1 appointment" : `${n} appointments`),
   },
@@ -3696,6 +3708,16 @@ const en: Dicionario = {
     numero: "Number of the issued receipt",
     depois: "Do it later",
     guardarNumero: "Save number",
+    depoisAjuda:
+      "«Do it later» saves the payment without a receipt: it stays under Today › Receipts to issue.",
+    naoAplicavel: "Not applicable",
+    passar: "Issue receipt",
+    naoAplicavelRef: "Not applicable",
+    naoAplicavelConfirmar:
+      "Mark this payment as «Not applicable»? Only use it when you don't issue the receipt yourself (for example, a company or the clinic issues it).",
+    porPassar: (n: number) => (n === 1 ? "1 receipt to issue" : `${n} receipts to issue`),
+    porPassarAjuda:
+      "Payments recorded without a receipt number. Open to issue the receipt or mark as not applicable.",
     erro: "Couldn't save.",
   },
   progFat: {

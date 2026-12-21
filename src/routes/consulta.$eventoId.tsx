@@ -1,6 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CalendarPlus, Check, Lock, RotateCcw, UserX, Video } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarPlus,
+  Check,
+  Lock,
+  RotateCcw,
+  UserRound,
+  UserX,
+  Video,
+} from "lucide-react";
 import { MarcarConsultaModal } from "@/components/portal/MarcarConsultaModal";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
@@ -138,7 +147,17 @@ function ConsultaPage() {
         </Link>
         <header className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="font-serif text-3xl text-foreground">{tc.titulo(utente.nome)}</h1>
+            <h1 className="font-serif text-3xl text-foreground">
+              {/* O nome leva à ficha do utente. */}
+              {tc.titulo("").replace(/\s*—\s*$/, "")} —{" "}
+              <Link
+                to="/utentes/$utenteId"
+                params={{ utenteId: utente.id }}
+                className="underline decoration-foreground/20 underline-offset-4 hover:decoration-foreground"
+              >
+                {utente.nome}
+              </Link>
+            </h1>
             <BarraUtente utente={utente} clinico={sigo} />
             <p className="mt-2 text-sm text-muted-foreground">
               {dataHora(consulta.inicio, idioma)} · {tf.duracao(consulta.duracao_min)} ·{" "}
@@ -164,8 +183,9 @@ function ConsultaPage() {
               <Link
                 to="/utentes/$utenteId"
                 params={{ utenteId: utente.id }}
-                className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 font-medium text-foreground hover:bg-accent"
               >
+                <UserRound className="h-3.5 w-3.5" />
                 {tc.abrirFicha}
               </Link>
             </div>
