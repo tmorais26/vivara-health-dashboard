@@ -40,6 +40,7 @@ import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
 import { clearDeviceHealthData } from "@/lib/device-data";
 import { mesmoTitular } from "@/lib/titular";
 import { analiseRepetida } from "@/lib/repetida";
+import { infoMarcador } from "@/lib/marcadores.info";
 import { escolherMedidas, lerMedida, type MedidasUtente } from "@/lib/medidas";
 import { calcularScore, type PilarId, type Score } from "@/lib/score";
 import { carregarMedidas, guardarMedidas, MEDIDAS_EVENT } from "@/lib/medidas.store";
@@ -546,7 +547,8 @@ function useScoreLongevidade(): Score {
   return calcularScore({
     cardio: cardio.length ? { dentro, total: cardio.length } : null,
     imc: medidas.imc,
-    recuperacao30: st.v?.ligada ? resumo(st.v.dados, hoje, 30).recovery : null,
+    // Média de 30 dias; enquanto o histórico não chega, a recuperação de hoje.
+    recuperacao30: (st.v?.ligada ? resumo(st.v.dados, hoje, 30).recovery : null) ?? w?.metrics?.recovery ?? null,
   });
 }
 
@@ -556,7 +558,9 @@ function ScoreLongevidadeCard() {
   const total = score.total ?? 0;
   const nomes: Record<PilarId, string> = { cardio: t("score.cardio"), composicao: t("score.composition"), recuperacao: t("score.recovery") };
   const fonte: Record<PilarId, string> = { cardio: L("análises", "labs"), composicao: L("IMC", "BMI"), recuperacao: L("Whoop · 30 dias", "Whoop · 30 days") };
-  const falta: Record<string, string> = { analises: L("faltam análises", "needs labs"), medidas: L("falta altura e peso", "needs height & weight"), whoop: L("ligue a Whoop", "connect Whoop") };
+  const { status: whoopSt } = useWhoopStatus();
+  const whoopLigada = !!whoopSt?.connected;
+  const falta: Record<string, string> = { analises: L("faltam análises", "needs labs"), medidas: L("falta altura e peso", "needs height & weight"), whoop: whoopLigada ? L("sem dados ainda", "no data yet") : L("ligue a Whoop", "connect Whoop") };
   const circumference = 2 * Math.PI * 27;
   const targetOffset = circumference * (1 - total / 100);
   const [offset, setOffset] = useState(circumference);
@@ -2897,6 +2901,14 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
               : ` · ${L("sem colheita","no sample yet")}`}
           </div>
         </div>
+
+        {(() => { const def = infoMarcador(m.name); return def ? (
+          <div className="rv-marker-oque">
+            <div className="rv-marker-oque-head">{L("O que é", "What it is")}</div>
+            <p>{L(def.pt, def.en)}</p>
+            <small>{L("Informação geral. Não explica o seu resultado: isso é com a sua equipa clínica.", "General information. It doesn't explain your result: that's for your clinical team.")}</small>
+          </div>
+        ) : null; })()}
 
         {hasSeries && <PeriodChips className="rv-marker-period" />}
 

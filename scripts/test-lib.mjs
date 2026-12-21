@@ -39,6 +39,7 @@ const wd = await bundle("src/lib/whoop.dados.ts", "whoop-dados.mjs");
 const med = await bundle("src/lib/medidas.ts", "medidas.mjs");
 const sc = await bundle("src/lib/score.ts", "score.mjs");
 const rep = await bundle("src/lib/repetida.ts", "repetida.mjs");
+const info = await bundle("src/lib/marcadores.info.ts", "marcadores-info.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -745,6 +746,20 @@ test("reconhece a mesma colheita (dia e laboratório) já guardada", () => {
   assert.equal(rep.analiseRepetida(ex, { lab: "Joaquim Chaves", collectedISO: "2026-12-12", values: [] }), null, "outro dia");
   assert.equal(rep.analiseRepetida(ex, { lab: "Unilabs", collectedISO: "2026-12-11", values: [] }), null, "outro laboratório");
   assert.equal(rep.analiseRepetida(ex, { lab: "Joaquim Chaves", collectedISO: null, values: [] }), null, "sem data");
+});
+
+console.log("O que é cada marcador");
+test("todos os marcadores conhecidos têm uma definição simples", () => {
+  const fonte = readFileSync("src/lib/lab-parse.ts", "utf8");
+  const ini = fonte.indexOf("const MARKER_ALIASES"), fim = fonte.indexOf("\n];", ini);
+  const lidos = [...fonte.slice(ini, fim).matchAll(/marker: "([^"]+)"/g)].map((m) => m[1]);
+  const app = readFileSync("src/routes/app-v2.tsx", "utf8");
+  const t0 = app.indexOf("const BIO_TABLE"), t1 = app.indexOf("];", t0);
+  const demo = [...app.slice(t0, t1).matchAll(/^\s*\["([^"]+)"/gm)].map((m) => m[1]);
+  const faltam = [...new Set([...lidos, ...demo])].filter((n) => !info.infoMarcador(n));
+  assert.deepEqual(faltam, []);
+  assert.ok(lidos.length > 50 && demo.length > 50);
+  assert.equal(info.infoMarcador("glicose").pt.startsWith("O açúcar"), true, "sem acentos nem maiúsculas também encontra");
 });
 
 console.log("Bloqueio da app");
