@@ -39,6 +39,7 @@ import { gate, selectAiInput, inputHash, stableStringify, type GateReason, type 
 import { DEMO_GUIDANCE } from "@/lib/nutrition.demo";
 import { clearDeviceHealthData } from "@/lib/device-data";
 import { mesmoTitular } from "@/lib/titular";
+import { analiseRepetida } from "@/lib/repetida";
 import { escolherMedidas, lerMedida, type MedidasUtente } from "@/lib/medidas";
 import { calcularScore, type PilarId, type Score } from "@/lib/score";
 import { carregarMedidas, guardarMedidas, MEDIDAS_EVENT } from "@/lib/medidas.store";
@@ -3845,6 +3846,20 @@ function DocPages({ docId, lab }: { docId: string; lab: string }) {
 
 const CloseIcon = <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
 
+/** Depois de guardar: levar a pessoa aos seus dados (além do X para o Início). */
+function VerNosDados() {
+  const { go } = useNav();
+  const { L } = useLang();
+  return (
+    <div style={{padding: "4px 20px 14px"}}>
+      <button type="button" className="rv-cta-primary" style={{margin: 0, width: "100%"}}
+        onClick={() => { try { localStorage.setItem("rv-dados-aba", "analises"); } catch { /* privado */ } go("data"); }}>
+        {L("Ver nos meus dados", "See in my data")}
+      </button>
+    </div>
+  );
+}
+
 function DocumentoScreen({ docId, fecharParaInicio = false }: { docId?: string; fecharParaInicio?: boolean }) {
   const { go, showToast, back } = useNav();
   const { L, lang } = useLang();
@@ -3922,6 +3937,7 @@ function DocumentoScreen({ docId, fecharParaInicio = false }: { docId?: string; 
       </header>
 
       <div className="rv-body">
+        {fecharParaInicio && <VerNosDados />}
         <div className="rv-doc-meta">
           <div className="rv-doc-file">
             <span className="rv-doc-file-icon">{ORIGIN_ICON.upload}</span>
@@ -3988,8 +4004,8 @@ function DocumentoScreen({ docId, fecharParaInicio = false }: { docId?: string; 
               <div key={i} className="rv-doc-row" data-sel={selected === i || undefined}>
                 <button type="button" className="rv-doc-row-main" onClick={() => setSelected(selected === i ? null : i)}>
                   <span className="rv-doc-row-name">{r.name}</span>
-                  <span className="rv-doc-row-val">{r.value}<span className="rv-doc-row-unit">{r.unit}</span></span>
-                  {r.ref && <span className="rv-doc-row-ref">{L("ref","ref")} {r.ref}</span>}
+                  <span className="rv-doc-row-val">{fmtNum(r.value, lang)}<span className="rv-doc-row-unit">{r.unit}</span></span>
+                  {r.ref && <span className="rv-doc-row-ref">{L("ref","ref")} {fmtNum(r.ref, lang)}</span>}
                 </button>
                 {selected === i && (
                   <div className="rv-doc-row-detail">
@@ -4015,6 +4031,7 @@ function DocumentoScreen({ docId, fecharParaInicio = false }: { docId?: string; 
             : L("Os valores foram conferidos pela sua equipa clínica antes de entrarem no seu historial.",
                 "These values were checked by your clinical team before entering your record.")}
         </div>
+        {fecharParaInicio && <VerNosDados />}
         <div style={{height: 90}}/>
       </div>
     </div>
@@ -4048,6 +4065,8 @@ function ShareUploadScreen() {
   const [kind, setKind] = useState<UploadKind>("pdf-text");
   const [values, setValues] = useState<ParsedValue[]>([]);
   const [comAnteriores, setComAnteriores] = useState(true);
+  const guardadas = useUploads();
+  const [seRepetida, setSeRepetida] = useState<"substituir" | "ambas">("substituir");
   const [savedId, setSavedId] = useState<string | null>(null);
   const [savedFile, setSavedFile] = useState(true);
   const [persisted, setPersisted] = useState(false);
@@ -4151,6 +4170,8 @@ function ShareUploadScreen() {
     const room = await store.hasRoomFor(file.size);
     upload.hasFile = room ? await store.putFile(upload.id, file) : false;
     store.saveUpload(upload);
+    // Mesma colheita já guardada: a nova substitui a anterior (salvo se a pessoa quiser as duas).
+    if (repetida && seRepetida === "substituir") store.deleteUpload(repetida.anterior.id);
     setSavedId(upload.id);
     setSavedFile(upload.hasFile);
     setPersisted(persisted);
@@ -4172,6 +4193,8 @@ function ShareUploadScreen() {
   const keptCount = values.filter((v) => v.keep && v.value.trim() !== "").length;
   const isOcr = kind !== "pdf-text";
   const titularOk = titular && nomeConta ? mesmoTitular(titular, nomeConta) : "incerto";
+  // A mesma colheita (dia e laboratório) já está guardada?
+  const repetida = doc ? analiseRepetida(guardadas, { lab: doc.lab, collectedISO: doc.collectedISO, values }) : null;
   const precisaConfirmar = titularOk !== "sim";
   const antCount = values.filter((v) => v.keep && v.anteriores?.length).reduce((n, v) => n + (v.anteriores?.length ?? 0), 0);
 
@@ -4418,6 +4441,19 @@ function ShareUploadScreen() {
               ))}
             </div>
 
+            {repetida && (
+              <div className="rv-up-warn" data-tone="alert" style={{margin: "0 20px 12px"}}>
+                <strong>{L("Já tem esta análise guardada", "You already have this result saved")}</strong>
+                <span>
+                  {L(`${repetida.anterior.lab ?? "Laboratório"} · colheita de ${fmtDay(repetida.anterior.collectedISO.slice(0, 10), "pt", true)} · carregada a ${fmtDay(repetida.anterior.uploadedISO.slice(0, 10), "pt", true)}`,
+                     `${repetida.anterior.lab ?? "Lab"} · sample of ${fmtDay(repetida.anterior.collectedISO.slice(0, 10), "en", true)} · uploaded ${fmtDay(repetida.anterior.uploadedISO.slice(0, 10), "en", true)}`)}
+                  {repetida.total > 0 && L(` · ${repetida.iguais} de ${repetida.total} valores iguais.`, ` · ${repetida.iguais} of ${repetida.total} values match.`)}
+                </span>
+                <label className="rv-up-confirm"><input type="radio" name="rv-repetida" checked={seRepetida === "substituir"} onChange={() => setSeRepetida("substituir")}/><span>{L("Substituir a anterior por esta", "Replace the earlier one with this")}</span></label>
+                <label className="rv-up-confirm" style={{marginTop: 4}}><input type="radio" name="rv-repetida" checked={seRepetida === "ambas"} onChange={() => setSeRepetida("ambas")}/><span>{L("Guardar as duas (são documentos diferentes)", "Keep both (they're different documents)")}</span></label>
+              </div>
+            )}
+
             {/* De quem é a análise: só se pergunta quando não há nome ou o nome é outro. */}
             {titularOk === "sim" ? (
               <div className="rv-src-note" style={{margin: "0 20px 12px"}}>✓ {L(`Em nome de ${titular}`, `In the name of ${titular}`)}</div>
@@ -4444,7 +4480,7 @@ function ShareUploadScreen() {
             <div className="rv-q-actions" style={{margin: "0 20px"}}>
               <button className="rv-cta-ghost" onClick={reset}>{L("Cancelar","Cancel")}</button>
               <button className="rv-cta-primary" disabled={keptCount === 0 || (precisaConfirmar && !confirmaTitular)} onClick={save}>
-                {L(`Guardar ${keptCount}`, `Save ${keptCount}`)}
+                {repetida && seRepetida === "substituir" ? L(`Substituir (${keptCount})`, `Replace (${keptCount})`) : L(`Guardar ${keptCount}`, `Save ${keptCount}`)}
               </button>
             </div>
             <div className="rv-doc-foot" style={{marginTop: 14}}>

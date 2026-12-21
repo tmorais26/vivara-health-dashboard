@@ -38,6 +38,7 @@ const lock = await bundle("src/lib/bloqueio.ts", "bloqueio.mjs");
 const wd = await bundle("src/lib/whoop.dados.ts", "whoop-dados.mjs");
 const med = await bundle("src/lib/medidas.ts", "medidas.mjs");
 const sc = await bundle("src/lib/score.ts", "score.mjs");
+const rep = await bundle("src/lib/repetida.ts", "repetida.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -731,6 +732,19 @@ test("lê os campos novos e mostra o aviso só nos 30 dias seguintes", () => {
   const [pelo] = cons.asConsultas([{ ...base, cancelada_pela_clinica_em: null }]);
   assert.equal(cons.canceladaPelaClinica(pelo, new Date("2026-12-21T10:00:00Z")), false, "desmarcada pelo utente");
   assert.equal(pelo.podeRemarcar, false);
+});
+
+console.log("Análise repetida");
+test("reconhece a mesma colheita (dia e laboratório) já guardada", () => {
+  const ex = [
+    { id: "a", lab: "Joaquim Chaves", collectedISO: "2026-12-11", uploadedISO: "2026-12-18T10:00:00Z", values: [{ marker: "Glicose", value: "92" }, { marker: "Ferritina", value: "140" }] },
+    { id: "b", lab: "Synlab", collectedISO: "2026-12-11", uploadedISO: "2026-12-18T10:00:00Z", values: [] },
+  ];
+  const r = rep.analiseRepetida(ex, { lab: "joaquim chaves ", collectedISO: "2026-12-11", values: [{ marker: "Glicose", value: "92" }, { marker: "Ferritina", value: "141" }] });
+  assert.equal(r.anterior.id, "a"); assert.equal(r.iguais, 1); assert.equal(r.total, 2);
+  assert.equal(rep.analiseRepetida(ex, { lab: "Joaquim Chaves", collectedISO: "2026-12-12", values: [] }), null, "outro dia");
+  assert.equal(rep.analiseRepetida(ex, { lab: "Unilabs", collectedISO: "2026-12-11", values: [] }), null, "outro laboratório");
+  assert.equal(rep.analiseRepetida(ex, { lab: "Joaquim Chaves", collectedISO: null, values: [] }), null, "sem data");
 });
 
 console.log("Bloqueio da app");
