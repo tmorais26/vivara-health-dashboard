@@ -161,3 +161,86 @@ export async function enviarLembretesDeAmanha(origem?: string) {
   }
   return { estado: "ok" as const, enviados, falhados };
 }
+
+// Email ao utente quando o consultório cancela a consulta. Sem dados de saúde: data, hora,
+// consultório e profissional. Com a ligação pessoal para escolher nova hora, quando possível.
+export function emailCancelamento(c: {
+  inicio: string;
+  utente_nome: string;
+  espaco_nome: string;
+  profissional_nome: string;
+  remarcar_url: string | null;
+}) {
+  const quando = new Date(c.inicio);
+  const dia = quando.toLocaleDateString("pt-PT", {
+    timeZone: ZONA,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const hora = quando.toLocaleTimeString("pt-PT", {
+    timeZone: ZONA,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const primeiro = c.utente_nome.trim().split(/\s+/)[0] ?? "";
+  const assunto = `Consulta de ${dia} cancelada`;
+  const linhas = [
+    `Olá ${primeiro},`,
+    "",
+    `A sua consulta de ${dia}, às ${hora}, com ${c.profissional_nome}, foi cancelada por ${c.espaco_nome}.`,
+    "",
+    ...(c.remarcar_url
+      ? [`Pode escolher uma nova data e hora aqui: ${c.remarcar_url}`, ""]
+      : [`Para marcar nova data, contacte ${c.espaco_nome}.`, ""]),
+    "Pedimos desculpa pelo incómodo.",
+    "",
+    "Este é um email automático; não responda a esta mensagem.",
+  ];
+  const html = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111;max-width:520px">
+<p>Olá ${escapar(primeiro)},</p>
+<p>A sua consulta de <strong>${escapar(dia)}, às ${escapar(hora)}</strong>, com ${escapar(c.profissional_nome)}, foi cancelada por ${escapar(c.espaco_nome)}.</p>
+${
+  c.remarcar_url
+    ? `<p><a href="${escapar(c.remarcar_url)}" style="display:inline-block;background:#111;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Escolher nova hora</a></p>`
+    : `<p>Para marcar nova data, contacte ${escapar(c.espaco_nome)}.</p>`
+}
+<p>Pedimos desculpa pelo incómodo.</p>
+<p style="font-size:12px;color:#666">Este é um email automático; não responda a esta mensagem.</p>
+</div>`;
+  return { assunto, texto: linhas.join("\n"), html };
+}
+
+export async function enviarEmailCancelamento(consultaId: string, origem?: string) {
+  const base = (process.env.APP_URL || origem || "").replace(/\/$/, "");
+  const chave = process.env.RESEND_API_KEY;
+  const remetente = process.env.EMAIL_REMETENTE;
+  if (!chave || !remetente) return { estado: "nao_configurado" as const };
+  const { data, error } = await supabaseAdmin.rpc("dados_email_cancelamento", {
+    p_consulta: consultaId,
+  });
+  const c = (
+    data as
+      | {
+          email: string;
+          utente_nome: string;
+          espaco_nome: string;
+          profissional_nome: string;
+          inicio: string;
+          token: string;
+          pode_remarcar: boolean;
+        }[]
+      | null
+  )?.[0];
+  if (error || !c) return { estado: "sem_email" as const };
+  const { assunto, texto, html } = emailCancelamento({
+    ...c,
+    remarcar_url: c.pode_remarcar && base ? `${base}/confirmar/${c.token}?r=remarcar` : null,
+  });
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: remetente, to: [c.email], subject: assunto, text: texto, html }),
+  }).catch(() => null);
+  return { estado: r?.ok ? ("enviado" as const) : ("falhou" as const) };
+}

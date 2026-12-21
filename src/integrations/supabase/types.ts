@@ -455,6 +455,7 @@ export type Database = {
       painel_receita: { Args: { p_espaco: string; p_de: string; p_ate: string }; Returns: Json }
       marcacao_app_utente: { Args: { p_utente: string }; Returns: Json }
       whoop_da_ficha: { Args: { p_utente: string; p_dias?: number }; Returns: Json }
+      dados_email_cancelamento: { Args: { p_consulta: string }; Returns: Json }
       verificar_documento: { Args: { p_codigo: string }; Returns: Json }
       feed_calendario: { Args: { p_token: string }; Returns: Json }
       definir_faturacao_programa: { Args: { p_espaco: string; p_fornecedor: string; p_conta: string | null; p_api_key: string | null; p_modo: string; p_auto: boolean }; Returns: undefined }

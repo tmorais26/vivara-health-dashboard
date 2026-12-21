@@ -28,6 +28,7 @@ import { euros, gestaoCompleta, podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useSessao } from "@/lib/sessao";
 import { garantirVideoConsulta } from "@/lib/video.functions";
+import { avisarCancelamento } from "@/lib/cancelamento.functions";
 
 const botao =
   "inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50";
@@ -71,12 +72,27 @@ export function ConsultaAcoes({
   const [proxima, setProxima] = useState(false);
   const [regimeAberto, setRegimeAberto] = useState(false);
   const [entidadeNome, setEntidadeNome] = useState<string | null>(null);
+  // Cancelar: confirmação dentro da janela, com a opção de avisar o utente por email.
+  const [aCancelar, setACancelar] = useState(false);
+  const [emailUtente, setEmailUtente] = useState<string | null>(null);
+  const [avisar, setAvisar] = useState(true);
+  const [avisoCancel, setAvisoCancel] = useState<string | null>(null);
 
   useEffect(() => {
     setC(consulta);
     setReagendar(false);
     setErro(null);
+    setACancelar(false);
+    setAvisoCancel(null);
+    setAvisar(true);
+    setEmailUtente(null);
     if (!consulta) return;
+    void supabase
+      .from("utentes")
+      .select("email")
+      .eq("id", consulta.utente_id)
+      .maybeSingle()
+      .then(({ data: u }) => setEmailUtente(u?.email ?? null));
     const d = new Date(consulta.inicio);
     setData(isoDia(d));
     setHora(hhmm(minutosDoDia(d)));
@@ -124,6 +140,22 @@ export function ConsultaAcoes({
     if (nova.tipo === "video" && "inicio" in campos)
       void garantirVideoConsulta({ data: { consultaId: nova.id } }).catch(() => null);
     onMudou();
+  }
+
+  async function cancelar() {
+    const id = c!.id;
+    await atualizar({ estado: "cancelada" });
+    setACancelar(false);
+    if (avisar && emailUtente) {
+      const r = await avisarCancelamento({ data: { consultaId: id } }).catch(() => null);
+      setAvisoCancel(
+        r?.estado === "enviado"
+          ? ta.emailEnviado
+          : r?.estado === "nao_configurado"
+            ? ta.emailNaoConfigurado
+            : ta.emailFalhou,
+      );
+    }
   }
 
   async function guardarNovaHora() {
@@ -190,7 +222,43 @@ export function ConsultaAcoes({
         {c.estado === "agendada" && (
           <section className="mt-4">
             <h3 className={momento}>{ta.momentoAntes}</h3>
-            {reagendar ? (
+            {aCancelar ? (
+              <div className="mt-2 rounded-xl border border-border bg-background p-3">
+                <p className="text-sm text-foreground">{ta.cancelarPergunta}</p>
+                {emailUtente ? (
+                  <label className="mt-2 flex items-start gap-2 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={avisar}
+                      onChange={(e) => setAvisar(e.target.checked)}
+                      className="mt-1 accent-foreground"
+                    />
+                    <span>
+                      {ta.avisarEmail}
+                      <span className="block text-xs text-muted-foreground">
+                        {ta.avisarEmailAjuda(emailUtente)}
+                      </span>
+                    </span>
+                  </label>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">{ta.semEmailCancelar}</p>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={aGuardar}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-state-alert px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                    onClick={() => void cancelar()}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    {ta.confirmarCancelar}
+                  </button>
+                  <button type="button" className={botao} onClick={() => setACancelar(false)}>
+                    {ta.voltar}
+                  </button>
+                </div>
+              </div>
+            ) : reagendar ? (
               <div className="mt-2">
                 <div
                   data-erro-campo={erroHora ? "true" : undefined}
@@ -271,14 +339,7 @@ export function ConsultaAcoes({
                       <CalendarClock className="h-3.5 w-3.5" />
                       {ta.reagendar}
                     </button>
-                    <button
-                      type="button"
-                      className={botao}
-                      onClick={() => {
-                        if (window.confirm(t.agendaDb.confirmarCancelar))
-                          void atualizar({ estado: "cancelada" });
-                      }}
-                    >
+                    <button type="button" className={botao} onClick={() => setACancelar(true)}>
                       <X className="h-3.5 w-3.5" />
                       {ta.cancelar}
                     </button>
@@ -393,6 +454,11 @@ export function ConsultaAcoes({
             </Link>
           </div>
         </section>
+        {avisoCancel && (
+          <p role="status" className="mt-3 rounded-xl bg-accent px-3 py-2 text-xs text-foreground">
+            {avisoCancel}
+          </p>
+        )}
         {erro && (
           <p role="alert" className="mt-3 text-xs text-state-alert">
             {erro}
