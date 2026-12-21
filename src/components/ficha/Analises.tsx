@@ -8,6 +8,7 @@ import {
   ClipboardPenLine,
   FileText,
   LayoutGrid,
+  ScanText,
   Table2,
   LineChart as LineChartIcon,
   Plus,
@@ -62,6 +63,7 @@ import {
   type SerieIndicador,
 } from "@/components/ficha/Indicadores";
 import { useErrosCampo } from "@/lib/validacao";
+import { lerPdfAnalises } from "@/lib/lab/ler-pdf";
 
 type AnaliseDb = Tables<"analises">;
 type ResultadoDb = Tables<"resultados">;
@@ -97,6 +99,7 @@ export function Analises({
   const [pedidos, setPedidos] = useState<PedidoExameDb[]>([]);
   const [aberto, setAberto] = useState<string | null>(null);
   const [registar, setRegistar] = useState(false);
+  const [completar, setCompletar] = useState<AnaliseDb | null>(null);
   const [requisitar, setRequisitar] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -392,6 +395,19 @@ export function Analises({
                       {ta.abrirRelatorio}
                     </button>
                   )}
+                  {a.ficheiro_path &&
+                    /\.pdf$/i.test(a.ficheiro_nome ?? a.ficheiro_path) &&
+                    a.estado !== "erro" &&
+                    nResultados(a.id) === 0 && (
+                      <button
+                        type="button"
+                        className={`${botaoPequeno} inline-flex items-center gap-1`}
+                        onClick={() => setCompletar(a)}
+                      >
+                        <ScanText className="h-3 w-3" />
+                        {ta.lerValores}
+                      </button>
+                    )}
                   {a.estado !== "erro" && (
                     <button
                       type="button"
@@ -408,6 +424,18 @@ export function Analises({
         )}
       </section>
 
+      <RegistarAnalise
+        open={completar !== null}
+        completar={completar}
+        onClose={() => setCompletar(null)}
+        utente={utente}
+        anteriores={resultados}
+        pendentes={[]}
+        onGuardado={() => {
+          setCompletar(null);
+          void carregar();
+        }}
+      />
       <RegistarAnalise
         open={registar}
         onClose={() => setRegistar(false)}
@@ -814,7 +842,15 @@ function DetalheMarcador({
   );
 }
 
-type Linha = { marcador: string; valor: string; unidade: string; refMin: string; refMax: string };
+type Linha = {
+  marcador: string;
+  valor: string;
+  unidade: string;
+  refMin: string;
+  refMax: string;
+  /** Lido do PDF com um valor pouco plausível: pede confirmação. */
+  suspeito?: boolean;
+};
 const LINHA_VAZIA: Linha = { marcador: "", valor: "", unidade: "", refMin: "", refMax: "" };
 
 function RegistarAnalise({
@@ -824,6 +860,7 @@ function RegistarAnalise({
   anteriores,
   pendentes,
   onGuardado,
+  completar,
 }: {
   open: boolean;
   onClose: () => void;
@@ -831,6 +868,8 @@ function RegistarAnalise({
   anteriores: ResultadoDb[];
   pendentes: PedidoExameDb[];
   onGuardado: () => void;
+  /** Relatório já guardado, sem valores: lê o PDF dele e acrescenta os valores. */
+  completar?: AnaliseDb | null;
 }) {
   const ec2 = useErrosCampo();
   const tv = useT().validacao;
@@ -846,9 +885,39 @@ function RegistarAnalise({
   const [erro, setErro] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
   const [responde, setResponde] = useState<string[]>([]);
+  const [leitura, setLeitura] = useState<{ tipo: "a-ler" | "ok" | "nada"; texto: string } | null>(
+    null,
+  );
+
+  // Lê os valores de um PDF (no browser) e põe-nos nas linhas, para o médico rever.
+  async function lerDoPdf(f: File, preencherCabecalho: boolean) {
+    if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) return;
+    setLeitura({ tipo: "a-ler", texto: ta.pdfALer });
+    try {
+      const r = await lerPdfAnalises(
+        f,
+        anteriores.map((x) => x.marcador),
+      );
+      if (r.linhas.length === 0) return setLeitura({ tipo: "nada", texto: ta.pdfSemValores });
+      setLinhas((ls) => {
+        const cheias = ls.filter((l) => l.marcador.trim() || l.valor.trim());
+        const jaTem = new Set(cheias.map((l) => normalizarMarcador(l.marcador)));
+        return [...cheias, ...r.linhas.filter((l) => !jaTem.has(normalizarMarcador(l.marcador)))];
+      });
+      if (preencherCabecalho) {
+        if (r.dataColheita) setData(r.dataColheita);
+        if (r.laboratorio) setLaboratorio((x) => x || r.laboratorio!);
+      }
+      const n = r.linhas.filter((l) => l.suspeito).length;
+      setLeitura({ tipo: "ok", texto: ta.pdfLidos(r.linhas.length, n) });
+    } catch {
+      setLeitura({ tipo: "nada", texto: ta.pdfSemValores });
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
+    setLeitura(null);
     setResponde([]);
     setData(new Date().toISOString().slice(0, 10));
     setLaboratorio("");
@@ -858,7 +927,26 @@ function RegistarAnalise({
     setFicheiro(null);
     setLinhas([{ ...LINHA_VAZIA }]);
     setErro(null);
-  }, [open]);
+    if (completar) {
+      setData(completar.data_colheita);
+      setLaboratorio(completar.laboratorio ?? "");
+      setTipo(completar.tipo);
+      setTitulo(completar.titulo ?? "");
+      setNotas(completar.notas ?? "");
+      if (completar.ficheiro_path)
+        void supabase.storage
+          .from(BUCKET)
+          .download(completar.ficheiro_path)
+          .then(({ data: blob }) => {
+            if (!blob) return setLeitura({ tipo: "nada", texto: ta.pdfSemValores });
+            const f = new File([blob], completar.ficheiro_nome ?? "relatorio.pdf", {
+              type: blob.type || "application/pdf",
+            });
+            void lerDoPdf(f, false);
+          });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, completar?.id]);
 
   // Sugestões: catálogo + marcadores já usados neste utente.
   const sugestoes = useMemo(() => {
@@ -901,6 +989,30 @@ function RegistarAnalise({
       if (!l.valor.trim()) errosLinhas[`v${i}`] = tv.obrigatorio;
     });
     if (ec2.mostrar(errosLinhas)) return;
+    if (completar) {
+      if (preenchidas.length === 0) return setErro(ta.semResultados);
+      setAGuardar(true);
+      const { error: eR } = await supabase.from("resultados").insert(
+        preenchidas.map((l) => {
+          const n = lerNumero(l.valor);
+          return {
+            analise_id: completar.id,
+            espaco_id: utente.espaco_id,
+            utente_id: utente.id,
+            autor_id: atual.id,
+            marcador: l.marcador.trim(),
+            valor: n,
+            valor_texto: n === null ? l.valor.trim() : null,
+            unidade: l.unidade.trim() || null,
+            ref_min: lerNumero(l.refMin),
+            ref_max: lerNumero(l.refMax),
+          };
+        }),
+      );
+      setAGuardar(false);
+      if (eR) return setErro(ta.erro);
+      return onGuardado();
+    }
     if (preenchidas.length === 0 && !ficheiro && !notas.trim()) return setErro(ta.semResultados);
     setAGuardar(true);
 
@@ -973,35 +1085,42 @@ function RegistarAnalise({
   }
 
   return (
-    <SimpleModal open={open} onClose={onClose} title={ta.registar} width="lg">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={ta.dataColheita}>
-          <input
-            className={inputClass}
-            type="date"
-            value={data}
-            onChange={(e) => setData(e.target.value)}
-          />
-        </Field>
-        <Field label={ta.tipo}>
-          <select className={inputClass} value={tipo} onChange={(e) => setTipo(e.target.value)}>
-            {Object.entries(ta.tipos).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={ta.laboratorio}>
-          <input
-            className={inputClass}
-            value={laboratorio}
-            onChange={(e) => setLaboratorio(e.target.value)}
-            maxLength={200}
-          />
-        </Field>
-      </div>
-      {tipo !== "analises" && (
+    <SimpleModal
+      open={open}
+      onClose={onClose}
+      title={completar ? ta.lerValoresTitulo : ta.registar}
+      width="lg"
+    >
+      {!completar && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label={ta.dataColheita}>
+            <input
+              className={inputClass}
+              type="date"
+              value={data}
+              onChange={(e) => setData(e.target.value)}
+            />
+          </Field>
+          <Field label={ta.tipo}>
+            <select className={inputClass} value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              {Object.entries(ta.tipos).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={ta.laboratorio}>
+            <input
+              className={inputClass}
+              value={laboratorio}
+              onChange={(e) => setLaboratorio(e.target.value)}
+              maxLength={200}
+            />
+          </Field>
+        </div>
+      )}
+      {!completar && tipo !== "analises" && (
         <div className="mt-3 grid gap-3">
           <Field label={ta.titulo}>
             <input
@@ -1022,16 +1141,30 @@ function RegistarAnalise({
           </Field>
         </div>
       )}
-      <div className="mt-3">
-        <Field label={ta.ficheiro} hint={ta.ficheiroAjuda}>
-          <input
-            type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp,image/heic"
-            onChange={(e) => setFicheiro(e.target.files?.[0] ?? null)}
-            className="block w-full text-xs text-foreground file:mr-3 file:rounded-full file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-xs"
-          />
-        </Field>
-      </div>
+      {!completar && (
+        <div className="mt-3">
+          <Field label={ta.ficheiro} hint={ta.ficheiroAjuda}>
+            <input
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp,image/heic"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                setFicheiro(f);
+                if (f) void lerDoPdf(f, true);
+              }}
+              className="block w-full text-xs text-foreground file:mr-3 file:rounded-full file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-xs"
+            />
+          </Field>
+        </div>
+      )}
+      {leitura && (
+        <p
+          role="status"
+          className={`mt-2 rounded-xl px-3 py-2 text-xs ${leitura.tipo === "ok" ? "bg-state-ok-soft text-foreground" : "bg-accent text-muted-foreground"}`}
+        >
+          {leitura.texto}
+        </p>
+      )}
 
       {pendentes.length > 0 && (
         <fieldset className="mt-4">
@@ -1088,12 +1221,24 @@ function RegistarAnalise({
               </div>
               <Field label={i === 0 ? ta.valor : ""} {...ec2.campo(`v${i}`)}>
                 <input
-                  className={inputClass}
+                  className={`${inputClass} ${l.suspeito ? "border-state-warn" : ""}`}
                   inputMode="decimal"
                   value={l.valor}
-                  onChange={(e) => set(i, "valor", e.target.value)}
+                  onChange={(e) => {
+                    set(i, "valor", e.target.value);
+                    if (l.suspeito)
+                      setLinhas((ls) =>
+                        ls.map((x, j) => (j === i ? { ...x, suspeito: false } : x)),
+                      );
+                  }}
                   aria-label={`${ta.valor} ${i + 1}`}
+                  title={l.suspeito ? ta.pdfConfirmar : undefined}
                 />
+                {l.suspeito && (
+                  <span className="mt-0.5 block text-[11px] text-foreground">
+                    {ta.pdfConfirmar}
+                  </span>
+                )}
               </Field>
               <Field label={i === 0 ? ta.unidade : ""}>
                 <input

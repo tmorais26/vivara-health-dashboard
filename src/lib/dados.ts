@@ -60,6 +60,8 @@ export type ResumoUtenteDb = UtenteDb & {
   ultima: string | null;
   /** Exames pedidos ainda sem resultado (só para quem segue o utente). */
   examesPendentes: number;
+  /** Marcadores cujo último valor está fora da referência (só para quem segue o utente). */
+  foraReferencia: number;
   segue: boolean;
 };
 
@@ -77,7 +79,7 @@ export async function listarUtentes(espacoId: string, membroId: string): Promise
     supabase.from("seguimentos").select("utente_id").eq("membro_id", membroId),
   ]);
   if (error) throw error;
-  const [{ data: rs }, { data: ps }] = await Promise.all([
+  const [{ data: rs }, { data: ps }, { data: res }] = await Promise.all([
     supabase
       .from("consultas")
       .select("utente_id, inicio")
@@ -91,7 +93,46 @@ export async function listarUtentes(espacoId: string, membroId: string): Promise
       .eq("espaco_id", espacoId)
       .eq("estado", "pendente")
       .limit(5000),
+    supabase
+      .from("resultados")
+      .select("utente_id, marcador, valor, ref_min, ref_max, analises!inner(data_colheita, estado)")
+      .eq("espaco_id", espacoId)
+      .neq("analises.estado", "erro")
+      .limit(20000),
   ]);
+  // Último valor de cada marcador, por utente: conta os que estão fora da referência.
+  type R = {
+    utente_id: string;
+    marcador: string;
+    valor: number | null;
+    ref_min: number | null;
+    ref_max: number | null;
+    analises: { data_colheita: string } | null;
+  };
+  const ultimos = new Map<string, Map<string, R>>();
+  for (const r of (res ?? []) as unknown as R[]) {
+    const k = r.marcador
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+    const porU = ultimos.get(r.utente_id) ?? new Map<string, R>();
+    const at = porU.get(k);
+    if (!at || (r.analises?.data_colheita ?? "") > (at.analises?.data_colheita ?? ""))
+      porU.set(k, r);
+    ultimos.set(r.utente_id, porU);
+  }
+  const fora = new Map<string, number>();
+  for (const [u, m] of ultimos) {
+    let n = 0;
+    for (const r of m.values())
+      if (
+        r.valor !== null &&
+        ((r.ref_min !== null && r.valor < r.ref_min) || (r.ref_max !== null && r.valor > r.ref_max))
+      )
+        n++;
+    if (n) fora.set(u, n);
+  }
   const proximas = new Map<string, ConsultaDb>();
   for (const c of cs ?? []) if (!proximas.has(c.utente_id)) proximas.set(c.utente_id, c);
   const ultimas = new Map<string, string>();
@@ -104,6 +145,7 @@ export async function listarUtentes(espacoId: string, membroId: string): Promise
     proxima: proximas.get(u.id) ?? null,
     ultima: ultimas.get(u.id) ?? null,
     examesPendentes: exames.get(u.id) ?? 0,
+    foraReferencia: fora.get(u.id) ?? 0,
     segue: segue.has(u.id),
   }));
 }
