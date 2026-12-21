@@ -324,12 +324,15 @@ const pt = {
       marcada: "Com consulta marcada",
       semVisita: "Sem consulta há 6 meses",
       exames: "Exames por chegar",
+      fora: "Análises fora da referência",
     },
     colNome: "Utente",
     colUltima: "Última consulta",
     colProxima: "Próxima",
     colAlertas: "A ter em conta",
     examesPendentes: (n: number) => (n === 1 ? "1 exame por chegar" : `${n} exames por chegar`),
+    foraReferencia: (n: number) =>
+      n === 1 ? "1 valor fora da referência" : `${n} valores fora da referência`,
     titulo: "Utentes",
     sub: (n: number) => (n === 1 ? "1 utente" : `${n} utentes`),
     pesquisar: "Pesquisar por nome, cidade ou telefone…",
@@ -930,6 +933,17 @@ const pt = {
     primeiraMedicao: "Primeira medição",
     vistaCartoes: "Cartões",
     vistaTabela: "Tabela",
+    pdfALer: "A ler os valores do PDF…",
+    pdfLidos: (n: number, s: number) =>
+      `Li ${n} ${n === 1 ? "valor" : "valores"} do PDF. Confirme-os antes de guardar.` +
+      (s
+        ? ` ${s === 1 ? "Um parece" : `${s} parecem`} estranho${s === 1 ? "" : "s"}: veja os assinalados.`
+        : ""),
+    pdfSemValores:
+      "Não consegui ler valores deste PDF (pode ser uma fotografia da folha). Escreva-os à mão.",
+    pdfConfirmar: "Confirme este valor",
+    lerValores: "Ler valores do PDF",
+    lerValoresTitulo: "Valores lidos do relatório",
     referencia: "Referência",
     vistaGraficos: "Gráficos",
     umaMedicao: "Uma só medição: a evolução aparece a partir da segunda.",
@@ -2718,12 +2732,14 @@ const en: Dicionario = {
       marcada: "With an appointment",
       semVisita: "No visit in 6 months",
       exames: "Tests pending",
+      fora: "Labs out of range",
     },
     colNome: "Patient",
     colUltima: "Last appointment",
     colProxima: "Next",
     colAlertas: "Notes",
     examesPendentes: (n: number) => (n === 1 ? "1 test pending" : `${n} tests pending`),
+    foraReferencia: (n: number) => (n === 1 ? "1 value out of range" : `${n} values out of range`),
     titulo: "Patients",
     sub: (n: number) => (n === 1 ? "1 patient" : `${n} patients`),
     pesquisar: "Search by name, city or phone…",
@@ -3317,6 +3333,15 @@ const en: Dicionario = {
     primeiraMedicao: "First measurement",
     vistaCartoes: "Cards",
     vistaTabela: "Table",
+    pdfALer: "Reading values from the PDF…",
+    pdfLidos: (n: number, s: number) =>
+      `Read ${n} value${n === 1 ? "" : "s"} from the PDF. Check them before saving.` +
+      (s ? ` ${s} look${s === 1 ? "s" : ""} odd: see the highlighted ones.` : ""),
+    pdfSemValores:
+      "Couldn't read values from this PDF (it may be a photo of the sheet). Type them in.",
+    pdfConfirmar: "Check this value",
+    lerValores: "Read values from PDF",
+    lerValoresTitulo: "Values read from the report",
     referencia: "Reference",
     vistaGraficos: "Charts",
     umaMedicao: "Only one measurement: the trend appears from the second one.",

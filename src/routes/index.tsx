@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Building2,
   ClipboardList,
+  FlaskConical,
   MessageSquare,
   Plus,
   Search,
@@ -43,7 +44,9 @@ function Index() {
   const [filtro, setFiltro] = useState<Filtro>(
     clinico && atual?.espaco.tipo === "clinica" ? "sigo" : "todos",
   );
-  const [situacao, setSituacao] = useState<"todos" | "marcada" | "semVisita" | "exames">("todos");
+  const [situacao, setSituacao] = useState<"todos" | "marcada" | "semVisita" | "exames" | "fora">(
+    "todos",
+  );
   const [novoOpen, setNovoOpen] = useState(false);
   const [importarOpen, setImportarOpen] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -72,7 +75,8 @@ function Index() {
         (situacao === "todos" ||
           (situacao === "marcada" && !!u.proxima) ||
           (situacao === "semVisita" && !u.proxima && (!u.ultima || u.ultima < seisMeses)) ||
-          (situacao === "exames" && u.examesPendentes > 0)) &&
+          (situacao === "exames" && u.examesPendentes > 0) ||
+          (situacao === "fora" && u.foraReferencia > 0)) &&
         (!q ||
           u.nome.toLowerCase().includes(q) ||
           (u.cidade ?? "").toLowerCase().includes(q) ||
@@ -214,7 +218,7 @@ function Index() {
                 aria-label={tu.situacao}
                 className="flex flex-wrap rounded-full border border-border bg-surface-raised p-0.5 text-xs"
               >
-                {(["todos", "marcada", "semVisita", "exames"] as const).map((f) => (
+                {(["todos", "marcada", "semVisita", "fora", "exames"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -313,6 +317,12 @@ function TabelaUtentes({
               .join(" · ");
             const alertas = (
               <div className="flex flex-wrap items-center gap-1.5">
+                {u.foraReferencia > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-state-alert-soft px-2 py-0.5 text-[11px] font-medium text-state-alert">
+                    <FlaskConical className="h-3 w-3" />
+                    {tu.foraReferencia(u.foraReferencia)}
+                  </span>
+                )}
                 {u.examesPendentes > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-state-warn-soft px-2 py-0.5 text-[11px] font-medium text-foreground">
                     <ClipboardList className="h-3 w-3" />
