@@ -8,6 +8,7 @@ import {
   ClipboardPenLine,
   FileText,
   LayoutGrid,
+  Pencil,
   ScanText,
   Table2,
   LineChart as LineChartIcon,
@@ -63,7 +64,7 @@ import {
   type SerieIndicador,
 } from "@/components/ficha/Indicadores";
 import { useErrosCampo } from "@/lib/validacao";
-import { lerPdfAnalises } from "@/lib/lab/ler-pdf";
+import { lerPdfAnalises, type OpcaoRef } from "@/lib/lab/ler-pdf";
 
 type AnaliseDb = Tables<"analises">;
 type ResultadoDb = Tables<"resultados">;
@@ -100,6 +101,7 @@ export function Analises({
   const [aberto, setAberto] = useState<string | null>(null);
   const [registar, setRegistar] = useState(false);
   const [completar, setCompletar] = useState<AnaliseDb | null>(null);
+  const [editar, setEditar] = useState<AnaliseDb | null>(null);
   const [requisitar, setRequisitar] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -408,6 +410,16 @@ export function Analises({
                         {ta.lerValores}
                       </button>
                     )}
+                  {a.estado !== "erro" && nResultados(a.id) > 0 && (
+                    <button
+                      type="button"
+                      className={`${botaoPequeno} inline-flex items-center gap-1`}
+                      onClick={() => setEditar(a)}
+                    >
+                      <Pencil className="h-3 w-3" />
+                      {ta.editarValores}
+                    </button>
+                  )}
                   {a.estado !== "erro" && (
                     <button
                       type="button"
@@ -424,6 +436,18 @@ export function Analises({
         )}
       </section>
 
+      <RegistarAnalise
+        open={editar !== null}
+        editar={editar}
+        onClose={() => setEditar(null)}
+        utente={utente}
+        anteriores={resultados}
+        pendentes={[]}
+        onGuardado={() => {
+          setEditar(null);
+          void carregar();
+        }}
+      />
       <RegistarAnalise
         open={completar !== null}
         completar={completar}
@@ -850,6 +874,12 @@ type Linha = {
   refMax: string;
   /** Lido do PDF com um valor pouco plausível: pede confirmação. */
   suspeito?: boolean;
+  /** Referência lida do relatório: na linha do valor, ou numa linha seguinte (confirmar). */
+  origemRef?: "linha" | "relatorio" | null;
+  /** Várias referências no relatório (ex.: «Desejável», «Aceitável»): o médico escolhe. */
+  opcoesRef?: OpcaoRef[];
+  /** Resultado já guardado (ao editar depois). */
+  id?: string;
 };
 const LINHA_VAZIA: Linha = { marcador: "", valor: "", unidade: "", refMin: "", refMax: "" };
 
@@ -861,6 +891,7 @@ function RegistarAnalise({
   pendentes,
   onGuardado,
   completar,
+  editar,
 }: {
   open: boolean;
   onClose: () => void;
@@ -870,6 +901,8 @@ function RegistarAnalise({
   onGuardado: () => void;
   /** Relatório já guardado, sem valores: lê o PDF dele e acrescenta os valores. */
   completar?: AnaliseDb | null;
+  /** Registo já guardado: editar valores e referências (e acrescentar linhas). */
+  editar?: AnaliseDb | null;
 }) {
   const ec2 = useErrosCampo();
   const tv = useT().validacao;
@@ -915,6 +948,43 @@ function RegistarAnalise({
     }
   }
 
+  // Registo já guardado: lê o PDF de novo só para preencher as referências que faltam.
+  async function lerReferenciasDoPdf() {
+    if (!editar?.ficheiro_path) return;
+    setLeitura({ tipo: "a-ler", texto: ta.pdfALer });
+    const { data: blob } = await supabase.storage.from(BUCKET).download(editar.ficheiro_path);
+    if (!blob) return setLeitura({ tipo: "nada", texto: ta.pdfSemValores });
+    try {
+      const f = new File([blob], editar.ficheiro_nome ?? "relatorio.pdf", {
+        type: blob.type || "application/pdf",
+      });
+      const r = await lerPdfAnalises(
+        f,
+        anteriores.map((x) => x.marcador),
+      );
+      const porNome = new Map(r.linhas.map((l) => [normalizarMarcador(l.marcador), l]));
+      let n = 0;
+      setLinhas((ls) =>
+        ls.map((l) => {
+          if (l.refMin.trim() || l.refMax.trim()) return l;
+          const lida = porNome.get(normalizarMarcador(l.marcador));
+          if (!lida || (!lida.refMin && !lida.refMax && lida.opcoesRef.length === 0)) return l;
+          n++;
+          return {
+            ...l,
+            refMin: lida.refMin,
+            refMax: lida.refMax,
+            origemRef: lida.origemRef,
+            opcoesRef: lida.opcoesRef,
+          };
+        }),
+      );
+      setLeitura({ tipo: "ok", texto: ta.refsLidas(n) });
+    } catch {
+      setLeitura({ tipo: "nada", texto: ta.pdfSemValores });
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
     setLeitura(null);
@@ -927,6 +997,26 @@ function RegistarAnalise({
     setFicheiro(null);
     setLinhas([{ ...LINHA_VAZIA }]);
     setErro(null);
+    if (editar) {
+      setData(editar.data_colheita);
+      setLaboratorio(editar.laboratorio ?? "");
+      setTipo(editar.tipo);
+      setTitulo(editar.titulo ?? "");
+      setNotas(editar.notas ?? "");
+      const rs = anteriores.filter((r) => r.analise_id === editar.id);
+      setLinhas(
+        rs.length
+          ? rs.map((r) => ({
+              id: r.id,
+              marcador: r.marcador,
+              valor: r.valor !== null ? String(r.valor).replace(".", ",") : (r.valor_texto ?? ""),
+              unidade: r.unidade ?? "",
+              refMin: r.ref_min !== null ? String(r.ref_min).replace(".", ",") : "",
+              refMax: r.ref_max !== null ? String(r.ref_max).replace(".", ",") : "",
+            }))
+          : [{ ...LINHA_VAZIA }],
+      );
+    }
     if (completar) {
       setData(completar.data_colheita);
       setLaboratorio(completar.laboratorio ?? "");
@@ -946,7 +1036,7 @@ function RegistarAnalise({
           });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, completar?.id]);
+  }, [open, completar?.id, editar?.id]);
 
   // Sugestões: catálogo + marcadores já usados neste utente.
   const sugestoes = useMemo(() => {
@@ -975,8 +1065,20 @@ function RegistarAnalise({
     );
   }
 
-  const set = (i: number, k: keyof Linha, v: string) =>
-    setLinhas((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
+  const set = (i: number, k: "marcador" | "valor" | "unidade" | "refMin" | "refMax", v: string) =>
+    setLinhas((ls) =>
+      ls.map((l, j) =>
+        j === i
+          ? { ...l, [k]: v, ...(k === "refMin" || k === "refMax" ? { origemRef: null } : {}) }
+          : l,
+      ),
+    );
+  const escolherRef = (i: number, o: OpcaoRef) =>
+    setLinhas((ls) =>
+      ls.map((l, j) =>
+        j === i ? { ...l, refMin: o.min, refMax: o.max, origemRef: "relatorio" as const } : l,
+      ),
+    );
 
   async function guardar() {
     if (!atual) return;
@@ -989,6 +1091,51 @@ function RegistarAnalise({
       if (!l.valor.trim()) errosLinhas[`v${i}`] = tv.obrigatorio;
     });
     if (ec2.mostrar(errosLinhas)) return;
+    if (editar) {
+      setAGuardar(true);
+      const dados = (l: Linha) => {
+        const n = lerNumero(l.valor);
+        return {
+          marcador: l.marcador.trim(),
+          valor: n,
+          valor_texto: n === null ? l.valor.trim() : null,
+          unidade: l.unidade.trim() || null,
+          ref_min: lerNumero(l.refMin),
+          ref_max: lerNumero(l.refMax),
+        };
+      };
+      const { error: eA } = await supabase
+        .from("analises")
+        .update({
+          data_colheita: data,
+          laboratorio: laboratorio.trim() || null,
+          titulo: titulo.trim() || null,
+          notas: notas.trim() || null,
+        })
+        .eq("id", editar.id);
+      const novos = preenchidas.filter((l) => !l.id);
+      const eR = await Promise.all([
+        ...preenchidas
+          .filter((l) => l.id)
+          .map((l) => supabase.from("resultados").update(dados(l)).eq("id", l.id!)),
+        ...(novos.length
+          ? [
+              supabase.from("resultados").insert(
+                novos.map((l) => ({
+                  ...dados(l),
+                  analise_id: editar.id,
+                  espaco_id: utente.espaco_id,
+                  utente_id: utente.id,
+                  autor_id: atual.id,
+                })),
+              ),
+            ]
+          : []),
+      ]);
+      setAGuardar(false);
+      if (eA || eR.some((r) => r.error)) return setErro(ta.erro);
+      return onGuardado();
+    }
     if (completar) {
       if (preenchidas.length === 0) return setErro(ta.semResultados);
       setAGuardar(true);
@@ -1088,7 +1235,7 @@ function RegistarAnalise({
     <SimpleModal
       open={open}
       onClose={onClose}
-      title={completar ? ta.lerValoresTitulo : ta.registar}
+      title={editar ? ta.editarTitulo : completar ? ta.lerValoresTitulo : ta.registar}
       width="lg"
     >
       {!completar && (
@@ -1157,6 +1304,16 @@ function RegistarAnalise({
           </Field>
         </div>
       )}
+      {editar?.ficheiro_path && /\.pdf$/i.test(editar.ficheiro_nome ?? editar.ficheiro_path) && (
+        <button
+          type="button"
+          className={`${botao} mt-3`}
+          onClick={() => void lerReferenciasDoPdf()}
+        >
+          <ScanText className="h-3.5 w-3.5" />
+          {ta.lerReferencias}
+        </button>
+      )}
       {leitura && (
         <p
           role="status"
@@ -1203,83 +1360,110 @@ function RegistarAnalise({
         </datalist>
         <div className="space-y-2">
           {linhas.map((l, i) => (
-            <div
-              key={i}
-              className="grid grid-cols-2 gap-2 sm:grid-cols-[1.6fr_0.8fr_0.8fr_0.7fr_0.7fr_auto] sm:items-end"
-            >
-              <div className="col-span-2 sm:col-span-1">
-                <Field label={i === 0 ? ta.marcador : ""} {...ec2.campo(`m${i}`)}>
+            <Fragment key={i}>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.6fr_0.8fr_0.8fr_0.7fr_0.7fr_auto] sm:items-end">
+                <div className="col-span-2 sm:col-span-1">
+                  <Field label={i === 0 ? ta.marcador : ""} {...ec2.campo(`m${i}`)}>
+                    <input
+                      className={inputClass}
+                      list="marcadores-sugeridos"
+                      value={l.marcador}
+                      onChange={(e) => mudarMarcador(i, e.target.value)}
+                      aria-label={`${ta.marcador} ${i + 1}`}
+                      maxLength={120}
+                    />
+                  </Field>
+                </div>
+                <Field label={i === 0 ? ta.valor : ""} {...ec2.campo(`v${i}`)}>
+                  <input
+                    className={`${inputClass} ${l.suspeito ? "border-state-warn" : ""}`}
+                    inputMode="decimal"
+                    value={l.valor}
+                    onChange={(e) => {
+                      set(i, "valor", e.target.value);
+                      if (l.suspeito)
+                        setLinhas((ls) =>
+                          ls.map((x, j) => (j === i ? { ...x, suspeito: false } : x)),
+                        );
+                    }}
+                    aria-label={`${ta.valor} ${i + 1}`}
+                    title={l.suspeito ? ta.pdfConfirmar : undefined}
+                  />
+                  {l.suspeito && (
+                    <span className="mt-0.5 block text-[11px] text-foreground">
+                      {ta.pdfConfirmar}
+                    </span>
+                  )}
+                </Field>
+                <Field label={i === 0 ? ta.unidade : ""}>
                   <input
                     className={inputClass}
-                    list="marcadores-sugeridos"
-                    value={l.marcador}
-                    onChange={(e) => mudarMarcador(i, e.target.value)}
-                    aria-label={`${ta.marcador} ${i + 1}`}
-                    maxLength={120}
+                    value={l.unidade}
+                    onChange={(e) => set(i, "unidade", e.target.value)}
+                    aria-label={`${ta.unidade} ${i + 1}`}
+                    maxLength={40}
                   />
                 </Field>
+                <Field label={i === 0 ? ta.refMin : ""}>
+                  <input
+                    className={inputClass}
+                    inputMode="decimal"
+                    value={l.refMin}
+                    onChange={(e) => set(i, "refMin", e.target.value)}
+                    aria-label={`${ta.refMin} ${i + 1}`}
+                  />
+                </Field>
+                <Field label={i === 0 ? ta.refMax : ""}>
+                  <input
+                    className={inputClass}
+                    inputMode="decimal"
+                    value={l.refMax}
+                    onChange={(e) => set(i, "refMax", e.target.value)}
+                    aria-label={`${ta.refMax} ${i + 1}`}
+                  />
+                </Field>
+                <button
+                  type="button"
+                  disabled={!!l.id}
+                  title={l.id ? ta.naoApagaGuardado : undefined}
+                  onClick={() =>
+                    setLinhas((ls) =>
+                      ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ ...LINHA_VAZIA }],
+                    )
+                  }
+                  aria-label={`${ta.removerLinha} ${i + 1}`}
+                  className="mb-1 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
-              <Field label={i === 0 ? ta.valor : ""} {...ec2.campo(`v${i}`)}>
-                <input
-                  className={`${inputClass} ${l.suspeito ? "border-state-warn" : ""}`}
-                  inputMode="decimal"
-                  value={l.valor}
-                  onChange={(e) => {
-                    set(i, "valor", e.target.value);
-                    if (l.suspeito)
-                      setLinhas((ls) =>
-                        ls.map((x, j) => (j === i ? { ...x, suspeito: false } : x)),
-                      );
-                  }}
-                  aria-label={`${ta.valor} ${i + 1}`}
-                  title={l.suspeito ? ta.pdfConfirmar : undefined}
-                />
-                {l.suspeito && (
-                  <span className="mt-0.5 block text-[11px] text-foreground">
-                    {ta.pdfConfirmar}
-                  </span>
-                )}
-              </Field>
-              <Field label={i === 0 ? ta.unidade : ""}>
-                <input
-                  className={inputClass}
-                  value={l.unidade}
-                  onChange={(e) => set(i, "unidade", e.target.value)}
-                  aria-label={`${ta.unidade} ${i + 1}`}
-                  maxLength={40}
-                />
-              </Field>
-              <Field label={i === 0 ? ta.refMin : ""}>
-                <input
-                  className={inputClass}
-                  inputMode="decimal"
-                  value={l.refMin}
-                  onChange={(e) => set(i, "refMin", e.target.value)}
-                  aria-label={`${ta.refMin} ${i + 1}`}
-                />
-              </Field>
-              <Field label={i === 0 ? ta.refMax : ""}>
-                <input
-                  className={inputClass}
-                  inputMode="decimal"
-                  value={l.refMax}
-                  onChange={(e) => set(i, "refMax", e.target.value)}
-                  aria-label={`${ta.refMax} ${i + 1}`}
-                />
-              </Field>
-              <button
-                type="button"
-                onClick={() =>
-                  setLinhas((ls) =>
-                    ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ ...LINHA_VAZIA }],
-                  )
-                }
-                aria-label={`${ta.removerLinha} ${i + 1}`}
-                className="mb-1 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
+              {(l.origemRef || (l.opcoesRef && l.opcoesRef.length > 0)) && (
+                <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                  {l.origemRef === "linha" && <span>{ta.refDaLinha}</span>}
+                  {l.origemRef === "relatorio" && <span>{ta.refDoRelatorio}</span>}
+                  {l.opcoesRef && l.opcoesRef.length > 1 && (
+                    <>
+                      {!l.origemRef && <span className="text-foreground">{ta.refEscolha}</span>}
+                      {l.opcoesRef.map((o, k) => {
+                        const ativa = o.min === l.refMin && o.max === l.refMax;
+                        return (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => escolherRef(i, o)}
+                            aria-pressed={ativa}
+                            className={`rounded-full border px-2 py-0.5 ${ativa ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-accent"}`}
+                          >
+                            {o.rotulo ? `${o.rotulo}: ` : ""}
+                            {o.texto}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+                </div>
+              )}
+            </Fragment>
           ))}
         </div>
         <button

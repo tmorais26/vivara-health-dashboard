@@ -944,6 +944,17 @@ const pt = {
     pdfConfirmar: "Confirme este valor",
     lerValores: "Ler valores do PDF",
     lerValoresTitulo: "Valores lidos do relatório",
+    refDaLinha: "Referência lida do relatório.",
+    refDoRelatorio: "Referência sugerida a partir do relatório: confirme ou escolha outra.",
+    refEscolha: "O relatório tem várias referências. Escolha:",
+    naoApagaGuardado: "Um valor guardado não se apaga: corrija-o, ou marque o registo como errado.",
+    editarValores: "Editar valores",
+    lerReferencias: "Ler referências do PDF",
+    refsLidas: (n: number) =>
+      n === 0
+        ? "Não encontrei mais referências no PDF."
+        : `Preenchi ${n} ${n === 1 ? "referência" : "referências"} a partir do PDF. Confirme antes de guardar.`,
+    editarTitulo: "Editar valores e referências",
     referencia: "Referência",
     vistaGraficos: "Gráficos",
     umaMedicao: "Uma só medição: a evolução aparece a partir da segunda.",
@@ -3354,6 +3365,18 @@ const en: Dicionario = {
     pdfConfirmar: "Check this value",
     lerValores: "Read values from PDF",
     lerValoresTitulo: "Values read from the report",
+    refDaLinha: "Reference read from the report.",
+    refDoRelatorio: "Reference suggested from the report: confirm it or pick another.",
+    refEscolha: "The report has several references. Choose:",
+    naoApagaGuardado:
+      "A saved value can't be deleted: correct it, or mark the record as entered in error.",
+    editarValores: "Edit values",
+    lerReferencias: "Read references from PDF",
+    refsLidas: (n: number) =>
+      n === 0
+        ? "No more references found in the PDF."
+        : `Filled ${n} reference${n === 1 ? "" : "s"} from the PDF. Check before saving.`,
+    editarTitulo: "Edit values and references",
     referencia: "Reference",
     vistaGraficos: "Charts",
     umaMedicao: "Only one measurement: the trend appears from the second one.",
