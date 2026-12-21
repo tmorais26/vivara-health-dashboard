@@ -16,7 +16,14 @@ export const Route = createFileRoute("/confirmar/$token")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>) => ({
-    r: s.r === "nao" ? ("nao" as const) : s.r === "sim" ? ("sim" as const) : undefined,
+    r:
+      s.r === "nao"
+        ? ("nao" as const)
+        : s.r === "sim"
+          ? ("sim" as const)
+          : s.r === "remarcar"
+            ? ("remarcar" as const)
+            : undefined,
   }),
   component: ConfirmarPage,
 });
@@ -33,6 +40,8 @@ type Info = {
   profissional: string;
   pode_alterar?: boolean;
   alterar_ate_h?: number;
+  /** Cancelada pelo consultório: o utente pode escolher nova hora (durante 30 dias). */
+  pode_remarcar?: boolean;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,6 +56,10 @@ function ConfirmarPage() {
   const [aEnviar, setAEnviar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aAlterar, setAAlterar] = useState(false);
+  // Vindo do email de cancelamento («Escolher nova hora»): abre logo as vagas.
+  useEffect(() => {
+    if (r === "remarcar" && info?.pode_remarcar) setAAlterar(true);
+  }, [r, info?.pode_remarcar]);
   const [nova, setNova] = useState("");
   const [alterada, setAlterada] = useState(false);
   const carregarVagas = useCallback(
@@ -175,10 +188,24 @@ function ConfirmarPage() {
                 </div>
               </div>
             ) : info.estado === "cancelada" ? (
-              <Estado
-                icone="x"
-                texto={info.confirmacao === "nao_vem" ? tc.desmarcada : tc.cancelada}
-              />
+              <>
+                <Estado
+                  icone="x"
+                  texto={info.confirmacao === "nao_vem" ? tc.desmarcada : tc.cancelada}
+                />
+                {info.pode_remarcar && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErro(null);
+                      setAAlterar(true);
+                    }}
+                    className="mt-4 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+                  >
+                    {tc.escolherNovaHora}
+                  </button>
+                )}
+              </>
             ) : info.passou || info.estado !== "agendada" ? (
               <Estado icone="x" texto={tc.passou} />
             ) : info.confirmacao === "confirmada" && !aDesmarcar ? (

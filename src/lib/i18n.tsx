@@ -1905,6 +1905,17 @@ const pt = {
       "Clique ou arraste numa vaga para marcar; arraste uma consulta para a mudar de hora (ou puxe a borda de baixo para mudar a duração).",
   },
   acoesConsulta: {
+    cancelarPergunta: "Cancelar esta consulta?",
+    avisarEmail: "Avisar o utente por email",
+    avisarEmailAjuda: (email: string) =>
+      `Vai para ${email}, com a data cancelada e uma ligação para escolher nova hora.`,
+    semEmailCancelar: "O utente não tem email na ficha: avise-o por telefone, SMS ou pelo chat.",
+    confirmarCancelar: "Cancelar consulta",
+    emailEnviado: "Consulta cancelada. O utente foi avisado por email.",
+    emailNaoConfigurado:
+      "Consulta cancelada, mas o envio de emails ainda não está configurado: avise o utente por outra via.",
+    emailFalhou:
+      "Consulta cancelada, mas não foi possível enviar o email: avise o utente por outra via.",
     momentoAntes: "Antes",
     momentoConsulta: "Consulta",
     momentoDepois: "Depois",
@@ -2037,6 +2048,7 @@ const pt = {
     desmarcada:
       "Consulta desmarcada. Obrigado por avisar. Para marcar outra data, contacte o consultório.",
     cancelada: "Esta consulta foi cancelada.",
+    escolherNovaHora: "Escolher nova hora",
     passou: "Esta consulta já não pode ser confirmada nem desmarcada por aqui.",
     erro: "Não foi possível registar a resposta. Tente novamente.",
     nota: (e: string) => `Ligação pessoal enviada por ${e}. Não a partilhe.`,
@@ -4282,6 +4294,17 @@ const en: Dicionario = {
       "Click or drag on a free slot to book; drag an appointment to move it (or pull its bottom edge to change the duration).",
   },
   acoesConsulta: {
+    cancelarPergunta: "Cancel this appointment?",
+    avisarEmail: "Notify the patient by email",
+    avisarEmailAjuda: (email: string) =>
+      `Goes to ${email}, with the cancelled date and a link to choose a new time.`,
+    semEmailCancelar: "The patient has no email on file: let them know by phone, SMS or chat.",
+    confirmarCancelar: "Cancel appointment",
+    emailEnviado: "Appointment cancelled. The patient was notified by email.",
+    emailNaoConfigurado:
+      "Appointment cancelled, but email sending isn't set up yet: let the patient know another way.",
+    emailFalhou:
+      "Appointment cancelled, but the email couldn't be sent: let the patient know another way.",
     momentoAntes: "Before",
     momentoConsulta: "Appointment",
     momentoDepois: "After",
@@ -4414,6 +4437,7 @@ const en: Dicionario = {
     desmarcada:
       "Appointment cancelled. Thanks for letting us know. To book another date, contact the practice.",
     cancelada: "This appointment was cancelled.",
+    escolherNovaHora: "Choose a new time",
     passou: "This appointment can no longer be confirmed or cancelled here.",
     erro: "Could not save your answer. Please try again.",
     nota: (e: string) => `Personal link sent by ${e}. Please don't share it.`,
