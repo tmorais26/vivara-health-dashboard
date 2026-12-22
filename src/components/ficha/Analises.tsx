@@ -60,7 +60,11 @@ import {
   Eyebrow,
   ResumoIndicadores,
   TabelaCumulativa,
+  eFora,
   estadoDe,
+  estadoPonto,
+  estadoVisivel,
+  temAlvo,
   type SerieIndicador,
 } from "@/components/ficha/Indicadores";
 import { useErrosCampo } from "@/lib/validacao";
@@ -532,7 +536,9 @@ function LinhaMarcador({
           <Tendencia serie={serie} />
         </span>
         <span className="text-[11px] text-muted-foreground">{soData(ultimo.data, idioma)}</span>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] ${COR_ESTADO[estado]}`}>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[11px] ${fora !== null ? COR_ESTADO.sem_ref : COR_ESTADO[estado]}`}
+        >
           {ta.estados[estado]}
         </span>
         {fora !== null && (
@@ -575,7 +581,7 @@ function PainelGrafico({
             {ultimo.valor !== null ? formatarNumero(ultimo.valor) : ultimo.valor_texto}{" "}
             <span className="text-[11px] text-muted-foreground">{ultimo.unidade}</span>
           </div>
-          <EtiquetaEstado estado={estadoDe(serie)} />
+          <EtiquetaEstado estado={estadoVisivel(serie)} />
         </div>
       </div>
       {nNumericos >= 1 && (
@@ -588,6 +594,12 @@ function PainelGrafico({
         <span>
           {(ultimo.ref_min !== null || ultimo.ref_max !== null) &&
             ta.ref(formatarIntervalo(ultimo.ref_min, ultimo.ref_max))}
+          {temAlvo(serie.alvo) && (
+            <span className="text-state-ok">
+              {" "}
+              · {ta.alvo(formatarIntervalo(serie.alvo.alvo_min, serie.alvo.alvo_max))}
+            </span>
+          )}
         </span>
         <button type="button" className={botaoPequeno} onClick={onDetalhe}>
           {ta.verDetalhe}
@@ -597,7 +609,7 @@ function PainelGrafico({
   );
 }
 
-// Evolução de um marcador: faixa verde da referência, alvo tracejado, pontos fora a vermelho.
+// Evolução de um marcador: faixa verde do alvo (ou da referência, se não houver alvo) e pontos fora a cor.
 function GraficoMarcador({
   serie,
   idioma,
@@ -642,24 +654,34 @@ function GraficoMarcador({
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={dados} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
           <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
+          {/* Com alvo: a zona verde é o alvo e a referência do laboratório fica tracejada a cinzento. */}
           {(ultimo.ref_min !== null || ultimo.ref_max !== null) && (
             <ReferenceArea
               y1={ultimo.ref_min ?? eixo.dominio[0]}
               y2={ultimo.ref_max ?? eixo.dominio[1]}
-              fill="var(--state-ok)"
-              fillOpacity={0.07}
-              stroke="var(--state-ok)"
-              strokeOpacity={0.25}
+              {...(temAlvo(serie.alvo)
+                ? {
+                    fill: "none",
+                    stroke: "var(--muted-foreground)",
+                    strokeOpacity: 0.5,
+                    strokeDasharray: "4 4",
+                  }
+                : {
+                    fill: "var(--state-ok)",
+                    fillOpacity: 0.07,
+                    stroke: "var(--state-ok)",
+                    strokeOpacity: 0.25,
+                  })}
             />
           )}
-          {serie.alvo && (
+          {temAlvo(serie.alvo) && (
             <ReferenceArea
               y1={serie.alvo.alvo_min ?? eixo.dominio[0]}
               y2={serie.alvo.alvo_max ?? eixo.dominio[1]}
-              fill="none"
+              fill="var(--state-ok)"
+              fillOpacity={0.09}
               stroke="var(--state-ok)"
-              strokeOpacity={0.8}
-              strokeDasharray="4 4"
+              strokeOpacity={0.6}
             />
           )}
           <XAxis
@@ -702,16 +724,22 @@ function GraficoMarcador({
             activeDot={{ r: 5 }}
             dot={(props: { cx?: number; cy?: number; index?: number }) => {
               const p = numericos[props.index ?? 0];
-              const e = estadoReferencia(p?.valor ?? null, p?.ref_min ?? null, p?.ref_max ?? null);
-              const fora = e === "alto" || e === "baixo";
+              const e = estadoPonto(
+                p?.valor ?? null,
+                p?.ref_min ?? null,
+                p?.ref_max ?? null,
+                serie.alvo,
+              );
+              const fora = eFora(e);
+              const corFora = e === "fora_alvo" ? "var(--state-warn)" : "var(--state-alert)";
               return (
                 <circle
                   key={`d-${props.index}`}
                   cx={props.cx}
                   cy={props.cy}
                   r={4}
-                  fill={fora ? "var(--state-alert)" : "var(--surface-raised)"}
-                  stroke={fora ? "var(--state-alert)" : "var(--foreground)"}
+                  fill={fora ? corFora : "var(--surface-raised)"}
+                  stroke={fora ? corFora : "var(--foreground)"}
                   strokeWidth={1.75}
                 />
               );
