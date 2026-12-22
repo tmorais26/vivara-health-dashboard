@@ -14,6 +14,7 @@ import { precisaSegundoFator, VerificarSegundoFator } from "@/components/conta/D
 import { estadoConsentimento } from "@/lib/consent.functions";
 import { SessaoProvider, useSessao } from "@/lib/sessao";
 import { NotificacoesProvider } from "@/lib/notificacoes";
+import { AvisoVersaoNova } from "@/components/portal/AvisoVersaoNova";
 
 import appCss from "../styles.css?url";
 
@@ -121,9 +122,12 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   return (
-    <AuthGate>
-      <Outlet />
-    </AuthGate>
+    <>
+      <AuthGate>
+        <Outlet />
+      </AuthGate>
+      <AvisoVersaoNova />
+    </>
   );
 }
 

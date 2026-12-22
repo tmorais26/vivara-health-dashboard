@@ -48,6 +48,8 @@ const pt = {
     dadosSaude: "Dados de saúde · uso profissional",
   },
   comum: {
+    versaoNova: "Há uma versão nova da Vivara. Recarregue a página para continuar.",
+    recarregar: "Recarregar",
     portal: "Portal",
     portalClinico: "Portal clínico",
     fechar: "Fechar",
@@ -2327,6 +2329,9 @@ const pt = {
     semExames: "Adicione pelo menos um exame.",
     semEntidade: "Indique o nome do seguro ou subsistema.",
     erro: "Não foi possível emitir a requisição. Tente novamente.",
+    erroPdf:
+      "A requisição ficou guardada, mas o PDF não foi gerado. Tente descarregar outra vez; se não der, recarregue a página e descarregue-a na lista.",
+    descarregarPdf: "Descarregar PDF",
   },
   editarUtente: {
     botao: "Editar dados",
@@ -2672,6 +2677,8 @@ const en: Dicionario = {
     dadosSaude: "Health data · professional use",
   },
   comum: {
+    versaoNova: "A new version of Vivara is available. Reload the page to continue.",
+    recarregar: "Reload",
     portal: "Portal",
     portalClinico: "Clinical portal",
     fechar: "Close",
@@ -4914,6 +4921,9 @@ const en: Dicionario = {
     semExames: "Add at least one test.",
     semEntidade: "Enter the insurer or scheme name.",
     erro: "Could not issue the request. Please try again.",
+    erroPdf:
+      "The request was saved, but the PDF was not generated. Try downloading again; if it fails, reload the page and download it from the list.",
+    descarregarPdf: "Download PDF",
   },
   editarUtente: {
     botao: "Edit details",
