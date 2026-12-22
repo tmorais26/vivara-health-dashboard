@@ -50,7 +50,9 @@ export function decifrar(s: string): Tokens | null {
 }
 
 export interface Ligacao {
-  user_id: string; tokens_cifrados: string; scopes: string; corpo: Record<string, unknown> | null;
+  user_id: string;
+  /** Identificador da conta Whoop (vem nos registos); serve para encaminhar os avisos. */
+  whoop_user_id?: string | null; tokens_cifrados: string; scopes: string; corpo: Record<string, unknown> | null;
   ligada_em: string; sincronizada_em: string | null; historico_desde: string | null;
 }
 
@@ -92,7 +94,7 @@ async function apiGet(path: string, token: string): Promise<unknown> {
 
 const CAMINHO: Record<TipoWhoop, string> = { recovery: "/recovery", sleep: "/activity/sleep", cycle: "/cycle", workout: "/activity/workout" };
 
-async function buscar(tipo: TipoWhoop, token: string, desde: Date, ate: Date): Promise<Array<{ whoop_id: string; inicio: string; dados: unknown }>> {
+async function buscar(tipo: TipoWhoop, token: string, desde: Date, ate: Date, ctx?: { whoopUser?: string }): Promise<Array<{ whoop_id: string; inicio: string; dados: unknown }>> {
   const out: Array<{ whoop_id: string; inicio: string; dados: unknown }> = [];
   let next = "";
   for (let p = 0; p < PAGINAS_MAX; p++) {
@@ -100,6 +102,8 @@ async function buscar(tipo: TipoWhoop, token: string, desde: Date, ate: Date): P
     if (next) q.set("nextToken", next);
     const j = (await apiGet(`${CAMINHO[tipo]}?${q}`, token)) as { records?: unknown[]; next_token?: string | null };
     for (const r of j.records ?? []) {
+      const u = (r as { user_id?: unknown })?.user_id;
+      if (ctx && u != null && !ctx.whoopUser) ctx.whoopUser = String(u);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const c = compactar(tipo as any, r);
       if (c) out.push({ whoop_id: c.id, inicio: inicioDe(tipo, c), dados: c });
@@ -126,13 +130,14 @@ export async function sincronizar(uid: string, l: Ligacao, token: string, forcar
   const temTreinos = /\bread:workout\b/.test(l.scopes);
   if (!forcar && l.sincronizada_em && agora.getTime() - Date.parse(l.sincronizada_em) < SINC_MIN_INTERVALO_MS) return { feito: false, treinos: temTreinos };
   const limite = new Date(INICIO_WHOOP);
+  const ctx: { whoopUser?: string } = {};
   const tipos: TipoWhoop[] = temTreinos ? ["recovery", "sleep", "cycle", "workout"] : ["recovery", "sleep", "cycle"];
 
   // 1) recente: desde a última sincronização (com 3 dias de folga, a Whoop recalcula) ou 30 dias
   const desde = l.sincronizada_em
     ? new Date(Math.max(Date.parse(l.sincronizada_em) - 3 * 86_400_000, limite.getTime()))
     : new Date(agora.getTime() - PRIMEIRA_JANELA_DIAS * 86_400_000);
-  for (const t of tipos) await gravar(uid, t, await buscar(t, token, desde, agora));
+  for (const t of tipos) await gravar(uid, t, await buscar(t, token, desde, agora, ctx));
 
   // 2) histórico para trás, um bloco de cada vez, até ao início da conta Whoop.
   //    Um bloco vazio pode ser só uma pausa: espreita mais um ano antes de dar
@@ -141,7 +146,7 @@ export async function sincronizar(uid: string, l: Ligacao, token: string, forcar
   if (historico > limite) {
     const bloco = async (de: Date, ate: Date) => {
       let n = 0;
-      for (const t of tipos) { const r = await buscar(t, token, de, ate); n += r.length; await gravar(uid, t, r); }
+      for (const t of tipos) { const r = await buscar(t, token, de, ate, ctx); n += r.length; await gravar(uid, t, r); }
       return n;
     };
     const de = new Date(Math.max(historico.getTime() - BLOCO_ATRAS_DIAS * 86_400_000, limite.getTime()));
@@ -163,6 +168,7 @@ export async function sincronizar(uid: string, l: Ligacao, token: string, forcar
 
   await db.from("app_whoop_ligacoes").update({
     sincronizada_em: agora.toISOString(), historico_desde: historico.toISOString(), corpo,
+    ...(ctx.whoopUser && ctx.whoopUser !== l.whoop_user_id ? { whoop_user_id: ctx.whoopUser } : {}),
   }).eq("user_id", uid);
   return { feito: true, treinos: temTreinos };
 }
@@ -220,4 +226,71 @@ export async function apagarWhoop(uid: string): Promise<void> {
   if (r1.error) throw new Error(`whoop apagar registos: ${r1.error.message}`);
   const r2 = await db.from("app_whoop_ligacoes").delete().eq("user_id", uid);
   if (r2.error) throw new Error(`whoop apagar ligação: ${r2.error.message}`);
+}
+
+// ─── Sem a app aberta: avisos da Whoop e tarefa diária ───────────────────────
+
+const TOKEN_URL = "https://api.prod.whoop.com/oauth/oauth2/token";
+const SCOPES = "read:recovery read:sleep read:cycles read:workout read:body_measurement offline";
+
+/** Renova a chave de acesso (sem pedido do navegador: avisos e tarefa diária). */
+export async function renovarWhoop(refresh: string): Promise<Tokens> {
+  const id = process.env.WHOOP_CLIENT_ID?.trim(), segredo = process.env.WHOOP_CLIENT_SECRET?.trim();
+  if (!id || !segredo) throw new Error("whoop não configurada");
+  const res = await fetch(TOKEN_URL, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: id, client_secret: segredo, grant_type: "refresh_token", refresh_token: refresh, scope: SCOPES }),
+  });
+  if (!res.ok) throw new Error(`token ${res.status}`);
+  const t = (await res.json()) as { access_token: string; refresh_token?: string; expires_in: number; scope?: string };
+  return { access: t.access_token, refresh: t.refresh_token ?? null, exp: Date.now() + (t.expires_in - 60) * 1000, scope: t.scope || SCOPES };
+}
+
+async function ligacaoPorWhoopUser(whoopUser: string): Promise<Ligacao | null> {
+  const { data, error } = await db.from("app_whoop_ligacoes").select("*").eq("whoop_user_id", whoopUser).maybeSingle();
+  if (error) throw new Error(`whoop aviso: ${error.message}`);
+  return (data as Ligacao | null) ?? null;
+}
+
+/**
+ * Aviso da Whoop (já verificado): apaga o registo que a Whoop apagou e traz o
+ * que for novo. Devolve o que fez (para o registo do servidor).
+ */
+export async function tratarAviso(a: { userId: string; id: string; tipo: "recovery" | "sleep" | "workout"; apagado: boolean }): Promise<string> {
+  const l = await ligacaoPorWhoopUser(a.userId);
+  if (!l) return "sem ligação";
+  if (a.apagado) {
+    const q = db.from("app_whoop_registos").delete().eq("user_id", l.user_id);
+    const r = a.tipo === "recovery"
+      ? await q.eq("tipo", "recovery").eq("dados->>sid", a.id)
+      : await q.eq("tipo", a.tipo).eq("whoop_id", a.id);
+    if (r.error) throw new Error(`whoop apagar: ${r.error.message}`);
+  }
+  const token = await acessoValido(l.user_id, l, renovarWhoop);
+  if (!token) return "sem acesso";
+  await sincronizar(l.user_id, l, token, true);
+  return a.apagado ? "apagado e sincronizado" : "sincronizado";
+}
+
+/** Tarefa diária: sincroniza todas as ligações (as mais antigas primeiro), dentro do tempo. */
+export async function sincronizarTodas(prazoMs = 50_000): Promise<{ feitas: number; semAcesso: number; erros: number; porFazer: number }> {
+  const fim = Date.now() + prazoMs;
+  const { data, error } = await db.from("app_whoop_ligacoes").select("*")
+    .order("sincronizada_em", { ascending: true, nullsFirst: true }).limit(500);
+  if (error) throw new Error(`whoop todas: ${error.message}`);
+  const lista = (data ?? []) as Ligacao[];
+  let feitas = 0, semAcesso = 0, erros = 0, i = 0;
+  for (; i < lista.length && Date.now() < fim; i++) {
+    const l = lista[i];
+    try {
+      const token = await acessoValido(l.user_id, l, renovarWhoop);
+      if (!token) { semAcesso++; continue; }
+      await sincronizar(l.user_id, l, token, true);
+      feitas++;
+    } catch (e) {
+      erros++;
+      console.error("[whoop diária]", e instanceof Error ? e.message : e);
+    }
+  }
+  return { feitas, semAcesso, erros, porFazer: lista.length - i };
 }

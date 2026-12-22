@@ -1316,11 +1316,30 @@ function roundLike(v: number, ref: number): number {
   return Math.round(v * 100) / 100;
 }
 
-function mkSpark(end: number, deltaPct: number): number[] {
+/** Número pseudoaleatório determinístico a partir de um texto (o mesmo no servidor e no cliente). */
+function semente(txt: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 10_000) / 10_000; };
+}
+
+/**
+ * Série de demonstração: vai do valor inicial ao atual, mas cada marcador tem
+ * a sua forma (o ritmo da mudança e as oscilações dependem do nome), para os
+ * gráficos não serem todos iguais.
+ */
+function mkSpark(end: number, deltaPct: number, nome = ""): number[] {
   const start = deltaPct === 0 ? end * 0.98 : end / (1 + deltaPct / 100);
   const span = end - start;
-  const amp = Math.abs(span) * 0.25 || Math.abs(end) * 0.015;
-  return SPARK_WOBBLE.map((w, i) => roundLike(start + span * (i / 6) + w * amp, end));
+  const amp = Math.abs(span) * 0.3 || Math.abs(end) * 0.02;
+  const r = semente(nome || String(end));
+  const curva = 0.5 + r() * 1.8; // <1: muda cedo; >1: muda tarde
+  return SPARK_WOBBLE.map((_, i) => {
+    if (i === 0) return roundLike(start, end);
+    if (i === 6) return roundLike(end, end);
+    const t = Math.pow(i / 6, curva);
+    return roundLike(start + span * t + (r() - 0.5) * 2 * amp, end);
+  });
 }
 
 function deltaLabel(pct: number): string {
@@ -1435,7 +1454,7 @@ const BIOMARKERS: BioMarker[] = BIO_TABLE.map(([name, value, unit, target, min, 
   name, value, unit, target,
   targetRange: { min, max },
   delta: state === "nodata" ? "—" : deltaLabel(deltaPct),
-  spark: state === "nodata" ? [] : mkSpark(Number(value), deltaPct),
+  spark: state === "nodata" ? [] : mkSpark(Number(value), deltaPct, name),
   tone: toneFromState(state, deltaPct),
   state, panel,
 }));

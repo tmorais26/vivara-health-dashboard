@@ -5,7 +5,7 @@
 
 export type TipoWhoop = "recovery" | "sleep" | "cycle" | "workout";
 
-export interface WRecovery { /** id do ciclo da Whoop a que pertence */ id: string; t: string; recovery: number | null; hrv: number | null; rhr: number | null; spo2: number | null; skinTemp: number | null }
+export interface WRecovery { /** id do ciclo da Whoop a que pertence */ id: string; /** id do sono a que se refere */ sid?: string; t: string; recovery: number | null; hrv: number | null; rhr: number | null; spo2: number | null; skinTemp: number | null }
 export interface WSleep {
   id: string; start: string; end: string; nap: boolean;
   /** minutos */ light: number | null; deep: number | null; rem: number | null; awake: number | null; inBed: number | null; need: number | null;
@@ -43,7 +43,7 @@ export function compactar(tipo: TipoWhoop, r: unknown): WRecovery | WSleep | WCy
   if (tipo === "recovery") {
     const id = str(o.cycle_id), t = iso(o.created_at);
     if (!id || !t) return null;
-    return { id, t, recovery: num(s.recovery_score), hrv: num(s.hrv_rmssd_milli), rhr: num(s.resting_heart_rate), spo2: num(s.spo2_percentage, 1), skinTemp: num(s.skin_temp_celsius, 1) };
+    return { id, ...(o.sleep_id ? { sid: str(o.sleep_id) } : {}), t, recovery: num(s.recovery_score), hrv: num(s.hrv_rmssd_milli), rhr: num(s.resting_heart_rate), spo2: num(s.spo2_percentage, 1), skinTemp: num(s.skin_temp_celsius, 1) };
   }
   if (tipo === "sleep") {
     const id = str(o.id), start = iso(o.start), end = iso(o.end);

@@ -40,6 +40,7 @@ const med = await bundle("src/lib/medidas.ts", "medidas.mjs");
 const sc = await bundle("src/lib/score.ts", "score.mjs");
 const rep = await bundle("src/lib/repetida.ts", "repetida.mjs");
 const info = await bundle("src/lib/marcadores.info.ts", "marcadores-info.mjs");
+const aviso = await bundle("src/lib/whoop.aviso.ts", "whoop-aviso.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -585,7 +586,7 @@ console.log("Whoop: dados guardados");
 test("registos da Whoop ficam só com os números precisos", () => {
   const rec = wd.compactar("recovery", { cycle_id: 93845, sleep_id: "a", created_at: "2026-12-10T07:12:00Z", score_state: "SCORED", user_calibrating: false,
     score: { recovery_score: 61.4, resting_heart_rate: 54.6, hrv_rmssd_milli: 41.27, spo2_percentage: 95.64, skin_temp_celsius: 33.71 } });
-  assert.deepEqual(rec, { id: "93845", t: "2026-12-10T07:12:00.000Z", recovery: 61, hrv: 41, rhr: 55, spo2: 95.6, skinTemp: 33.7 });
+  assert.deepEqual(rec, { id: "93845", sid: "a", t: "2026-12-10T07:12:00.000Z", recovery: 61, hrv: 41, rhr: 55, spo2: 95.6, skinTemp: 33.7 });
   const sono = wd.compactar("sleep", { id: "s1", start: "2026-12-09T23:10:00Z", end: "2026-12-10T07:00:00Z", nap: false, user_id: 9,
     score: { stage_summary: { total_in_bed_time_milli: 28200000, total_awake_time_milli: 1800000, total_light_sleep_time_milli: 13200000, total_slow_wave_sleep_time_milli: 6000000, total_rem_sleep_time_milli: 7200000, disturbance_count: 7 },
       sleep_needed: { baseline_milli: 27000000, need_from_sleep_debt_milli: 1200000, need_from_recent_strain_milli: 300000, need_from_recent_nap_milli: 0 },
@@ -760,6 +761,22 @@ test("todos os marcadores conhecidos têm uma definição simples", () => {
   assert.deepEqual(faltam, []);
   assert.ok(lidos.length > 50 && demo.length > 50);
   assert.equal(info.infoMarcador("glicose").pt.startsWith("O açúcar"), true, "sem acentos nem maiúsculas também encontra");
+});
+
+console.log("Avisos da Whoop");
+test("só aceita avisos assinados pela Whoop e recentes", () => {
+  const seg = "segredo-de-teste", corpo = '{"user_id":10129,"id":"ecfc6a15","type":"sleep.updated","trace_id":"x"}';
+  const ts = String(Date.parse("2026-12-22T10:00:00Z")), agora = Date.parse("2026-12-22T10:01:00Z");
+  const sig = aviso.assinaturaWhoop(seg, ts, corpo);
+  assert.equal(aviso.avisoValido(seg, ts, corpo, sig, agora), true);
+  assert.equal(aviso.avisoValido(seg, ts, corpo + " ", sig, agora), false, "corpo mexido");
+  assert.equal(aviso.avisoValido("outro", ts, corpo, sig, agora), false, "outro segredo");
+  assert.equal(aviso.avisoValido(seg, ts, corpo, sig, agora + 60 * 60_000), false, "aviso antigo");
+  assert.equal(aviso.avisoValido(seg, null, corpo, sig, agora), false);
+  assert.deepEqual(aviso.lerAviso(corpo), { userId: "10129", id: "ecfc6a15", tipo: "sleep", apagado: false });
+  assert.equal(aviso.lerAviso('{"user_id":1,"id":"a","type":"workout.deleted"}').apagado, true);
+  assert.equal(aviso.lerAviso('{"user_id":1,"id":"a","type":"cycle.updated"}'), null);
+  assert.equal(aviso.lerAviso("lixo"), null);
 });
 
 console.log("Bloqueio da app");

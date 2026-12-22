@@ -21,7 +21,9 @@ import { Route as ApiVersaoRouteImport } from './routes/api/versao'
 import { Route as ConsultaEventoIdRouteImport } from './routes/consulta.$eventoId'
 import { Route as UtentesUtenteIdRouteImport } from './routes/utentes.$utenteId'
 import { Route as ApiCronApagarContasRouteImport } from './routes/api/cron/apagar-contas'
+import { Route as ApiCronWhoopRouteImport } from './routes/api/cron/whoop'
 import { Route as ApiEasypayNotificacaoRouteImport } from './routes/api/easypay/notificacao'
+import { Route as ApiWhoopAvisosRouteImport } from './routes/api/whoop/avisos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -83,9 +85,19 @@ const ApiCronApagarContasRoute = ApiCronApagarContasRouteImport.update({
   path: '/api/cron/apagar-contas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronWhoopRoute = ApiCronWhoopRouteImport.update({
+  id: '/api/cron/whoop',
+  path: '/api/cron/whoop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiEasypayNotificacaoRoute = ApiEasypayNotificacaoRouteImport.update({
   id: '/api/easypay/notificacao',
   path: '/api/easypay/notificacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWhoopAvisosRoute = ApiWhoopAvisosRouteImport.update({
+  id: '/api/whoop/avisos',
+  path: '/api/whoop/avisos',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -102,7 +114,9 @@ export interface FileRoutesByFullPath {
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
+  '/api/cron/whoop': typeof ApiCronWhoopRoute
   '/api/easypay/notificacao': typeof ApiEasypayNotificacaoRoute
+  '/api/whoop/avisos': typeof ApiWhoopAvisosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -117,7 +131,9 @@ export interface FileRoutesByTo {
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
+  '/api/cron/whoop': typeof ApiCronWhoopRoute
   '/api/easypay/notificacao': typeof ApiEasypayNotificacaoRoute
+  '/api/whoop/avisos': typeof ApiWhoopAvisosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -133,7 +149,9 @@ export interface FileRoutesById {
   '/consulta/$eventoId': typeof ConsultaEventoIdRoute
   '/utentes/$utenteId': typeof UtentesUtenteIdRoute
   '/api/cron/apagar-contas': typeof ApiCronApagarContasRoute
+  '/api/cron/whoop': typeof ApiCronWhoopRoute
   '/api/easypay/notificacao': typeof ApiEasypayNotificacaoRoute
+  '/api/whoop/avisos': typeof ApiWhoopAvisosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -150,7 +168,9 @@ export interface FileRouteTypes {
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
     | '/api/cron/apagar-contas'
+    | '/api/cron/whoop'
     | '/api/easypay/notificacao'
+    | '/api/whoop/avisos'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -165,7 +185,9 @@ export interface FileRouteTypes {
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
     | '/api/cron/apagar-contas'
+    | '/api/cron/whoop'
     | '/api/easypay/notificacao'
+    | '/api/whoop/avisos'
   id:
     | '__root__'
     | '/'
@@ -180,7 +202,9 @@ export interface FileRouteTypes {
     | '/consulta/$eventoId'
     | '/utentes/$utenteId'
     | '/api/cron/apagar-contas'
+    | '/api/cron/whoop'
     | '/api/easypay/notificacao'
+    | '/api/whoop/avisos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -196,7 +220,9 @@ export interface RootRouteChildren {
   ConsultaEventoIdRoute: typeof ConsultaEventoIdRoute
   UtentesUtenteIdRoute: typeof UtentesUtenteIdRoute
   ApiCronApagarContasRoute: typeof ApiCronApagarContasRoute
+  ApiCronWhoopRoute: typeof ApiCronWhoopRoute
   ApiEasypayNotificacaoRoute: typeof ApiEasypayNotificacaoRoute
+  ApiWhoopAvisosRoute: typeof ApiWhoopAvisosRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -285,11 +311,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronApagarContasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/whoop': {
+      id: '/api/cron/whoop'
+      path: '/api/cron/whoop'
+      fullPath: '/api/cron/whoop'
+      preLoaderRoute: typeof ApiCronWhoopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/easypay/notificacao': {
       id: '/api/easypay/notificacao'
       path: '/api/easypay/notificacao'
       fullPath: '/api/easypay/notificacao'
       preLoaderRoute: typeof ApiEasypayNotificacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/whoop/avisos': {
+      id: '/api/whoop/avisos'
+      path: '/api/whoop/avisos'
+      fullPath: '/api/whoop/avisos'
+      preLoaderRoute: typeof ApiWhoopAvisosRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -308,7 +348,9 @@ const rootRouteChildren: RootRouteChildren = {
   ConsultaEventoIdRoute: ConsultaEventoIdRoute,
   UtentesUtenteIdRoute: UtentesUtenteIdRoute,
   ApiCronApagarContasRoute: ApiCronApagarContasRoute,
+  ApiCronWhoopRoute: ApiCronWhoopRoute,
   ApiEasypayNotificacaoRoute: ApiEasypayNotificacaoRoute,
+  ApiWhoopAvisosRoute: ApiWhoopAvisosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

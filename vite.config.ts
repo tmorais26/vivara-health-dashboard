@@ -11,12 +11,13 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 // não devem sair da UE. Só se aplica ao preset "vercel"; os outros ignoram.
 // O tipo do defineConfig só declara algumas opções do nitro; as restantes
 // (como `vercel`) passam tal e qual para o nitro.
-// Tarefa diária: apaga as contas encerradas cuja janela de exportação acabou
-// (incluindo os ficheiros da cópia das análises). Ver src/routes/api/cron.
+// Tarefas diárias: apaga as contas encerradas cuja janela de exportação acabou
+// (incluindo os ficheiros da cópia das análises) e sincroniza todas as ligações
+// à Whoop. Ver src/routes/api/cron.
 const nitro = {
   vercel: {
     functions: { regions: ["fra1"], maxDuration: 60 },
-    config: { crons: [{ path: "/api/cron/apagar-contas", schedule: "7 3 * * *" }] },
+    config: { crons: [{ path: "/api/cron/apagar-contas", schedule: "7 3 * * *" }, { path: "/api/cron/whoop", schedule: "23 4 * * *" }] },
   },
 } as unknown as { preset?: string };
 
