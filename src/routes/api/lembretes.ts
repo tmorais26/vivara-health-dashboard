@@ -12,6 +12,10 @@ export const Route = createFileRoute("/api/lembretes")({
           return new Response("Não autorizado", { status: 401 });
         }
         try {
+          // Também apaga gravações de consultas que tenham ficado para trás.
+          await import("@/lib/rascunho-ia.server")
+            .then((m) => m.limparPendurados())
+            .catch(() => null);
           const resultado = await enviarLembretesDeAmanha(new URL(request.url).origin);
           return Response.json(resultado, { status: resultado.estado === "ok" ? 200 : 503 });
         } catch {

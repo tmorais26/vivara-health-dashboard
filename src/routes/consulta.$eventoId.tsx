@@ -34,11 +34,36 @@ import { garantirVideoConsulta } from "@/lib/video.functions";
 
 export const Route = createFileRoute("/consulta/$eventoId")({
   head: () => ({ meta: [{ title: "Consulta — Vivara Health" }] }),
+  validateSearch: (s: Record<string, unknown>): { rascunho?: string } =>
+    typeof s.rascunho === "string" && /^[0-9a-f-]{36}$/i.test(s.rascunho)
+      ? { rascunho: s.rascunho }
+      : {},
   component: ConsultaPage,
 });
 
 function ConsultaPage() {
   const { eventoId } = Route.useParams();
+  const { rascunho: rascunhoParam } = Route.useSearch();
+  const [rascunho, setRascunho] = useState<{
+    id: string;
+    conteudo: { s: string; o: string; a: string; p: string };
+  } | null>(null);
+  // Vindo de «Validações»: carrega o rascunho por aprovar no diário da consulta.
+  useEffect(() => {
+    if (!rascunhoParam) return;
+    void supabase
+      .from("rascunhos_ia")
+      .select("id, conteudo, estado")
+      .eq("id", rascunhoParam)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.estado === "pendente" && data.conteudo)
+          setRascunho({
+            id: data.id,
+            conteudo: data.conteudo as { s: string; o: string; a: string; p: string },
+          });
+      });
+  }, [rascunhoParam]);
   const t = useT();
   const tc = t.consultaDb;
   const tf = t.ficha;
@@ -233,6 +258,7 @@ function ConsultaPage() {
                 consultas={[consulta]}
                 rot={rot}
                 consultaFixaId={consulta.id}
+                rascunhoInicial={rascunho}
                 onGuardado={carregar}
               />
             ) : (

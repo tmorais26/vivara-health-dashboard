@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Activity,
@@ -12,6 +12,7 @@ import {
   Sunrise,
   ShieldCheck,
   Users,
+  Sparkles,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "./LanguageToggle";
@@ -30,6 +31,7 @@ type NavItem = {
     | "/agenda"
     | "/mensagens"
     | "/notificacoes"
+    | "/validacoes"
     | "/equipa"
     | "/faturacao"
     | "/definicoes";
@@ -39,12 +41,39 @@ type NavItem = {
   badge?: number;
 };
 
+// Rascunhos da IA à espera de decisão (do próprio). Atualiza a cada minuto.
+function usePorValidar(espacoId?: string, membroId?: string) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!espacoId || !membroId) return;
+    let vivo = true;
+    const ler = () =>
+      void supabase
+        .from("rascunhos_ia")
+        .select("id", { count: "exact", head: true })
+        .eq("espaco_id", espacoId)
+        .eq("autor_id", membroId)
+        .eq("estado", "pendente")
+        .then(({ count }) => vivo && setN(count ?? 0));
+    ler();
+    const h = setInterval(ler, 60_000);
+    return () => {
+      vivo = false;
+      clearInterval(h);
+    };
+  }, [espacoId, membroId]);
+  return n;
+}
+
 function useNavItems(): NavItem[] {
   const t = useT();
   const { porTratar } = useNotificacoesDb();
   const { usarAgenda } = usePrefsMedico();
   const sessao = useSessaoOpcional();
   const clinica = sessao?.atual?.espaco.tipo === "clinica";
+  const porValidar = usePorValidar(sessao?.atual?.espaco_id, sessao?.atual?.id);
+  const mostrarValidacoes =
+    e_clinico(sessao?.atual ?? null) && (!!sessao?.atual?.espaco.ia_transcricao || porValidar > 0);
   const items: NavItem[] = [
     { label: t.hoje.nav, to: "/hoje", icon: Sunrise },
     {
@@ -76,6 +105,17 @@ function useNavItems(): NavItem[] {
             },
           ]
         : []),
+    ...(mostrarValidacoes
+      ? [
+          {
+            label: t.validacoes.nav,
+            to: "/validacoes" as const,
+            icon: Sparkles,
+            badge: porValidar,
+            soDesktop: true,
+          },
+        ]
+      : []),
     { label: t.notifDb.titulo, to: "/notificacoes", icon: Bell, badge: porTratar },
     ...(clinica
       ? [{ label: t.equipa.nav, to: "/equipa" as const, icon: UsersRound, soDesktop: true }]
