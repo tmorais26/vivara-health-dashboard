@@ -484,8 +484,28 @@ function IaCard() {
   const admin = e_admin(atual);
   const [ativo, setAtivo] = useState(!!atual?.espaco.ia_resumo);
   const [erro, setErro] = useState<string | null>(null);
+  const tr = useT().rascunhoIaDef;
+  const [transcricao, setTranscricao] = useState(!!atual?.espaco.ia_transcricao);
 
   useEffect(() => setAtivo(!!atual?.espaco.ia_resumo), [atual?.espaco.ia_resumo]);
+  useEffect(() => setTranscricao(!!atual?.espaco.ia_transcricao), [atual?.espaco.ia_transcricao]);
+
+  async function mudarTranscricao(v: boolean) {
+    if (!atual || !admin) return;
+    if (v && !window.confirm(tr.confirmarLigar)) return;
+    setTranscricao(v);
+    setErro(null);
+    const { error } = await supabase.rpc("definir_ia_transcricao", {
+      p_espaco: atual.espaco_id,
+      p_ligar: v,
+    });
+    if (error) {
+      setTranscricao(!v);
+      setErro(tc.erroGenerico);
+      return;
+    }
+    await sessao.recarregar();
+  }
 
   async function mudar(v: boolean) {
     if (!atual || !admin) return;
@@ -524,6 +544,25 @@ function IaCard() {
           <Toggle checked={ativo} onChange={(v) => void mudar(v)} labelledBy="pref-ia" />
         ) : (
           <span className="text-xs text-muted-foreground">{ativo ? "✓" : "—"}</span>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-4 px-5 py-4">
+        <div>
+          <p id="pref-ia-transcricao" className="text-sm text-foreground">
+            {tr.ligar}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {admin ? tr.explicacao : t.soAdmin}
+          </p>
+        </div>
+        {admin ? (
+          <Toggle
+            checked={transcricao}
+            onChange={(v) => void mudarTranscricao(v)}
+            labelledBy="pref-ia-transcricao"
+          />
+        ) : (
+          <span className="text-xs text-muted-foreground">{transcricao ? "✓" : "—"}</span>
         )}
       </div>
     </Card>

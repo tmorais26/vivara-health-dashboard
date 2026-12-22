@@ -21,6 +21,7 @@ import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as NovaPalavraPasseRouteImport } from './routes/nova-palavra-passe'
 import { Route as ReconsentimentoRouteImport } from './routes/reconsentimento'
+import { Route as ValidacoesRouteImport } from './routes/validacoes'
 import { Route as ApiCobrancasRouteImport } from './routes/api/cobrancas'
 import { Route as ApiEasypayRouteImport } from './routes/api/easypay'
 import { Route as ApiLembretesRouteImport } from './routes/api/lembretes'
@@ -93,6 +94,11 @@ const ReconsentimentoRoute = ReconsentimentoRouteImport.update({
   path: '/reconsentimento',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ValidacoesRoute = ValidacoesRouteImport.update({
+  id: '/validacoes',
+  path: '/validacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCobrancasRoute = ApiCobrancasRouteImport.update({
   id: '/api/cobrancas',
   path: '/api/cobrancas',
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/validacoes': typeof ValidacoesRoute
   '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/validacoes': typeof ValidacoesRoute
   '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
@@ -213,6 +221,7 @@ export interface FileRoutesById {
   '/notificacoes': typeof NotificacoesRoute
   '/nova-palavra-passe': typeof NovaPalavraPasseRoute
   '/reconsentimento': typeof ReconsentimentoRoute
+  '/validacoes': typeof ValidacoesRoute
   '/api/cobrancas': typeof ApiCobrancasRoute
   '/api/easypay': typeof ApiEasypayRoute
   '/api/lembretes': typeof ApiLembretesRoute
@@ -240,6 +249,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/validacoes'
     | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/validacoes'
     | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
@@ -290,6 +301,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/nova-palavra-passe'
     | '/reconsentimento'
+    | '/validacoes'
     | '/api/cobrancas'
     | '/api/easypay'
     | '/api/lembretes'
@@ -316,6 +328,7 @@ export interface RootRouteChildren {
   NotificacoesRoute: typeof NotificacoesRoute
   NovaPalavraPasseRoute: typeof NovaPalavraPasseRoute
   ReconsentimentoRoute: typeof ReconsentimentoRoute
+  ValidacoesRoute: typeof ValidacoesRoute
   ApiCobrancasRoute: typeof ApiCobrancasRoute
   ApiEasypayRoute: typeof ApiEasypayRoute
   ApiLembretesRoute: typeof ApiLembretesRoute
@@ -415,6 +428,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReconsentimentoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/validacoes': {
+      id: '/validacoes'
+      path: '/validacoes'
+      fullPath: '/validacoes'
+      preLoaderRoute: typeof ValidacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cobrancas': {
       id: '/api/cobrancas'
       path: '/api/cobrancas'
@@ -508,6 +528,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificacoesRoute: NotificacoesRoute,
   NovaPalavraPasseRoute: NovaPalavraPasseRoute,
   ReconsentimentoRoute: ReconsentimentoRoute,
+  ValidacoesRoute: ValidacoesRoute,
   ApiCobrancasRoute: ApiCobrancasRoute,
   ApiEasypayRoute: ApiEasypayRoute,
   ApiLembretesRoute: ApiLembretesRoute,

@@ -28,6 +28,7 @@ import { EditarUtenteModal } from "@/components/ficha/EditarUtenteModal";
 import { RegistoAcessos, useRegistarAcessoFicha } from "@/components/ficha/RegistoAcessos";
 import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
 import { BarraUtente } from "@/components/ficha/BarraUtente";
+import { GravarConsulta, type Soap } from "@/components/ficha/GravarConsulta";
 import { ContaCorrente } from "@/components/ficha/ContaCorrente";
 import { gestaoCompleta } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -678,7 +679,8 @@ export function ListaRegistos({
   tabela: "diarios" | "observacoes";
   onApagado?: () => void;
 }) {
-  const tf = useT().ficha;
+  const t = useT();
+  const tf = t.ficha;
   if (itens.length === 0)
     return <p className="py-6 text-center text-sm text-muted-foreground">{vazio}</p>;
 
@@ -700,6 +702,11 @@ export function ListaRegistos({
                 {mostrarAutor && ` · ${nomeDe(r.autor_id)}`}
               </span>
               <span className="flex items-center gap-2">
+                {"gerado_por_ia" in r && r.gerado_por_ia && (
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-foreground">
+                    {t.rascunhoIa.etiqueta}
+                  </span>
+                )}
                 <span
                   className={`rounded-full px-2 py-0.5 ${r.visibilidade === "privado" ? "bg-state-warn-soft text-state-warn" : "bg-accent text-foreground"}`}
                 >
@@ -741,6 +748,7 @@ export function Editor({
   onGuardado,
   consultaFixaId,
   soap,
+  rascunhoInicial,
 }: {
   tipo: "diario" | "observacao";
   utente: UtenteDb;
@@ -750,6 +758,8 @@ export function Editor({
   onGuardado: () => void;
   consultaFixaId?: string;
   soap?: boolean;
+  /** Rascunho da IA por aprovar (vindo da fila «Validações»). */
+  rascunhoInicial?: { id: string; conteudo: Soap } | null;
 }) {
   const t = useT();
   const tf = t.ficha;
@@ -757,6 +767,15 @@ export function Editor({
   const { atual } = useSessao();
   const [textoLivre, setTextoLivre] = useState("");
   const [partes, setPartes] = useState({ s: "", o: "", a: "", p: "" });
+  // Rascunho da IA em revisão: ao guardar, fica aprovado (e a nota marcada como feita com IA).
+  const [rascunhoId, setRascunhoId] = useState<string | null>(null);
+  function usarRascunho(id: string, c: Soap) {
+    setRascunhoId(id);
+    setPartes({ s: c.s ?? "", o: c.o ?? "", a: c.a ?? "", p: c.p ?? "" });
+  }
+  useEffect(() => {
+    if (rascunhoInicial) usarRascunho(rascunhoInicial.id, rascunhoInicial.conteudo);
+  }, [rascunhoInicial]);
   const texto = soap
     ? (["s", "o", "a", "p"] as const)
         .filter((k) => partes[k].trim())
@@ -851,6 +870,10 @@ export function Editor({
         return setMsg({ tipo: "erro", texto: t.conta.erroGenerico });
       }
     }
+    if (rascunhoId && tipo === "diario") {
+      await supabase.rpc("aprovar_rascunho_ia", { p_rascunho: rascunhoId, p_diario: res.data.id });
+      setRascunhoId(null);
+    }
     setAGuardar(false);
     setTexto("");
     try {
@@ -879,7 +902,26 @@ export function Editor({
       {soap ? (
         <>
           <h2 className="text-sm font-medium text-foreground">{tc.soap}</h2>
-          <p className="text-[11px] text-muted-foreground">{tc.soapAjuda}</p>
+          <p className="mb-3 text-[11px] text-muted-foreground">{tc.soapAjuda}</p>
+          {consultaFixaId && atual?.espaco.ia_transcricao && !rascunhoId && (
+            <GravarConsulta utente={utente} consultaId={consultaFixaId} onRascunho={usarRascunho} />
+          )}
+          {rascunhoId && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent px-3 py-2 text-xs text-foreground">
+              <span>{t.rascunhoIa.emRevisao}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  void supabase.rpc("rejeitar_rascunho_ia", { p_rascunho: rascunhoId });
+                  setRascunhoId(null);
+                  setPartes({ s: "", o: "", a: "", p: "" });
+                }}
+                className="rounded-full border border-border bg-background px-2.5 py-1 hover:bg-surface-raised"
+              >
+                {t.rascunhoIa.rejeitar}
+              </button>
+            </div>
+          )}
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {(["s", "o", "a", "p"] as const).map((k) => (
               <label key={k} className="block">

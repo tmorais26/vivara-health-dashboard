@@ -14,7 +14,7 @@ export type RespostaResumo =
   | { estado: "ok"; resumo: ResumoIa; geradoEm: string }
   | { estado: "nao_configurado" | "desligado" | "sem_acesso" | "sem_dados" | "erro" };
 
-const MODELO = "claude-opus-5-5";
+export const MODELO = "claude-opus-5-5";
 
 const SISTEMA = `És um assistente que prepara um profissional de saúde para a próxima consulta, numa plataforma clínica usada em Portugal.
 Recebes dados estruturados da ficha de um utente (sem nome nem contactos). Escreve em português de Portugal, de forma clínica, direta e curta.

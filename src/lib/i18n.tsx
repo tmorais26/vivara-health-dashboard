@@ -963,6 +963,47 @@ const pt = {
     evolucoes: { melhorou: "melhorou", piorou: "piorou" } as Record<string, string>,
     semReferencia: "Sem intervalo de referência",
   },
+  rascunhoIaDef: {
+    ligar: "Permitir o rascunho do diário a partir da conversa (IA)",
+    explicacao:
+      "Na página da consulta aparece «Gravar a consulta». Com o acordo do utente, a conversa é transcrita (AssemblyAI, na UE) e a IA (Claude, da Anthropic) prepara um rascunho em S/O/A/P. A gravação e a transcrição são apagadas logo a seguir; fica só o rascunho, visível apenas a quem gravou, até o aprovar ou rejeitar em «Validações». Nada entra na ficha sem aprovação.",
+    confirmarLigar:
+      "Ligar o rascunho por IA? A conversa das consultas gravadas é enviada para transcrição (AssemblyAI, UE) e para a Anthropic (Claude), para preparar o rascunho. Antes de usar com utentes reais, confirme que estes subcontratantes constam da política de privacidade e da avaliação de impacto.",
+  },
+  rascunhoIa: {
+    consentimento:
+      "Informei o utente de que a consulta vai ser gravada para preparar, com IA, um rascunho da nota clínica, e o utente concordou. A gravação é apagada logo depois de transcrita.",
+    gravar: "Gravar a consulta",
+    ajuda: "No fim, a IA prepara um rascunho do diário. Revê e edita antes de guardar.",
+    aGravar: "A gravar",
+    terminar: "Terminar e preparar rascunho",
+    aEnviar: "A enviar a gravação…",
+    aPreparar:
+      "A transcrever e a preparar o rascunho… (pode demorar 1 a 2 minutos; pode continuar a trabalhar)",
+    semMicrofone: "Não foi possível usar o microfone. Verifique a permissão do browser.",
+    erroEnviar: "Não foi possível enviar a gravação. Tente de novo.",
+    erroTranscrever: "Não foi possível preparar o rascunho. Escreva a nota à mão ou tente de novo.",
+    naoConfigurado: "O rascunho por IA ainda não está configurado no servidor.",
+    demorou:
+      "Está a demorar mais do que o normal. O rascunho aparece em «Validações» quando estiver pronto.",
+    emRevisao:
+      "Rascunho preparado por IA a partir da conversa. Reveja e corrija antes de guardar: só fica no diário quando guardar.",
+    rejeitar: "Rejeitar rascunho",
+    etiqueta: "Feito com IA · revisto",
+  },
+  validacoes: {
+    nav: "Validações",
+    titulo: "Validações",
+    sub: "O que a IA preparou e espera a sua decisão. Nada entra na ficha sem a sua aprovação.",
+    vazio: "Nada por validar.",
+    diarioConsulta: "Rascunho do diário da consulta",
+    aProcessar: "A preparar…",
+    erro: "Não foi possível preparar",
+    rever: "Rever e aprovar",
+    rejeitar: "Rejeitar",
+    confirmarRejeitar: "Rejeitar este rascunho? O texto proposto é apagado.",
+    consulta: (d: string) => `Consulta de ${d}`,
+  },
   contextoConsulta: {
     titulo: "Contexto do utente",
     ultimaNota: "Última nota",
@@ -3384,6 +3425,45 @@ const en: Dicionario = {
     desde: (data: string) => `since ${data}`,
     evolucoes: { melhorou: "improved", piorou: "worsened" } as Record<string, string>,
     semReferencia: "No reference range",
+  },
+  rascunhoIaDef: {
+    ligar: "Allow drafting the note from the conversation (AI)",
+    explicacao:
+      "The appointment page shows «Record the appointment». With the patient's agreement, the conversation is transcribed (AssemblyAI, EU) and AI (Claude, by Anthropic) prepares a S/O/A/P draft. The recording and transcript are deleted right after; only the draft remains, visible only to whoever recorded it, until approved or rejected under «Reviews». Nothing enters the record without approval.",
+    confirmarLigar:
+      "Turn on AI drafting? Conversations of recorded appointments are sent for transcription (AssemblyAI, EU) and to Anthropic (Claude) to prepare the draft. Before using it with real patients, make sure these processors are in the privacy policy and the impact assessment.",
+  },
+  rascunhoIa: {
+    consentimento:
+      "I told the patient the appointment will be recorded so that AI can prepare a draft of the clinical note, and the patient agreed. The recording is deleted right after transcription.",
+    gravar: "Record the appointment",
+    ajuda: "At the end, AI prepares a draft note. Review and edit it before saving.",
+    aGravar: "Recording",
+    terminar: "Stop and prepare draft",
+    aEnviar: "Sending the recording…",
+    aPreparar: "Transcribing and preparing the draft… (may take 1–2 minutes; you can keep working)",
+    semMicrofone: "Couldn't use the microphone. Check the browser permission.",
+    erroEnviar: "Couldn't send the recording. Try again.",
+    erroTranscrever: "Couldn't prepare the draft. Write the note by hand or try again.",
+    naoConfigurado: "AI drafting isn't configured on the server yet.",
+    demorou: "This is taking longer than usual. The draft will appear under «Reviews» when ready.",
+    emRevisao:
+      "Draft prepared by AI from the conversation. Review and correct it before saving: it only goes into the journal when you save.",
+    rejeitar: "Reject draft",
+    etiqueta: "Made with AI · reviewed",
+  },
+  validacoes: {
+    nav: "Reviews",
+    titulo: "Reviews",
+    sub: "What AI prepared, waiting for your decision. Nothing goes into the record without your approval.",
+    vazio: "Nothing to review.",
+    diarioConsulta: "Draft appointment note",
+    aProcessar: "Preparing…",
+    erro: "Couldn't prepare",
+    rever: "Review and approve",
+    rejeitar: "Reject",
+    confirmarRejeitar: "Reject this draft? The proposed text is deleted.",
+    consulta: (d: string) => `Appointment on ${d}`,
   },
   contextoConsulta: {
     titulo: "Patient context",
