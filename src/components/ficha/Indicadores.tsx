@@ -61,14 +61,42 @@ export function estadoDe(s: SerieIndicador): EstadoRef {
   return estadoReferencia(u.valor, u.ref_min, u.ref_max);
 }
 
-const COR: Record<EstadoRef, { texto: string; fundo: string; traco: string }> = {
+// O que se mostra em destaque: o alvo definido pelo médico manda, se existir;
+// senão, a referência do laboratório. A referência continua visível como informação.
+export type EstadoVisivel = EstadoRef | "no_alvo" | "fora_alvo";
+
+export function temAlvo(alvo: AlvoDb | null): alvo is AlvoDb {
+  return !!alvo && (alvo.alvo_min !== null || alvo.alvo_max !== null);
+}
+
+export function estadoPonto(
+  valor: number | null,
+  refMin: number | null,
+  refMax: number | null,
+  alvo: AlvoDb | null,
+): EstadoVisivel {
+  if (valor !== null && temAlvo(alvo))
+    return foraDoAlvo(valor, alvo.alvo_min, alvo.alvo_max) ? "fora_alvo" : "no_alvo";
+  return estadoReferencia(valor, refMin, refMax);
+}
+
+export function estadoVisivel(s: SerieIndicador): EstadoVisivel {
+  const u = s.pontos[s.pontos.length - 1];
+  return estadoPonto(u.valor, u.ref_min, u.ref_max, s.alvo);
+}
+
+export const eFora = (e: EstadoVisivel) => e === "alto" || e === "baixo" || e === "fora_alvo";
+
+const COR: Record<EstadoVisivel, { texto: string; fundo: string; traco: string }> = {
+  no_alvo: { texto: "text-state-ok", fundo: "bg-state-ok-soft", traco: "var(--state-ok)" },
+  fora_alvo: { texto: "text-foreground", fundo: "bg-state-warn-soft", traco: "var(--state-warn)" },
   alto: { texto: "text-state-alert", fundo: "bg-state-alert-soft", traco: "var(--state-alert)" },
   baixo: { texto: "text-state-alert", fundo: "bg-state-alert-soft", traco: "var(--state-alert)" },
   normal: { texto: "text-state-ok", fundo: "bg-state-ok-soft", traco: "var(--state-ok)" },
   sem_ref: { texto: "text-muted-foreground", fundo: "bg-muted", traco: "var(--muted-foreground)" },
 };
 
-export function EtiquetaEstado({ estado }: { estado: EstadoRef }) {
+export function EtiquetaEstado({ estado }: { estado: EstadoVisivel }) {
   const ta = useT().analises;
   const c = COR[estado];
   return (
@@ -216,12 +244,11 @@ export function CartaoMarcador({
 }) {
   const ta = useT().analises;
   const ultimo = serie.pontos[serie.pontos.length - 1];
-  const estado = estadoDe(serie);
+  const estadoRef = estadoDe(serie);
+  const estado = estadoVisivel(serie);
   const evol = evolucaoDe(serie);
-  const fora = serie.alvo
-    ? foraDoAlvo(ultimo.valor, serie.alvo.alvo_min, serie.alvo.alvo_max)
-    : null;
-  const foraRef = estado === "alto" || estado === "baixo";
+  const comAlvo = temAlvo(serie.alvo);
+  const foraRef = estadoRef === "alto" || estadoRef === "baixo";
 
   return (
     <button
@@ -232,7 +259,11 @@ export function CartaoMarcador({
         ativo ? "border-foreground/40 ring-1 ring-foreground/20" : "border-border"
       }`}
     >
-      {foraRef && <span className="absolute inset-y-0 left-0 w-[3px] bg-state-alert" />}
+      {eFora(estado) && (
+        <span
+          className={`absolute inset-y-0 left-0 w-[3px] ${estado === "fora_alvo" ? "bg-state-warn" : "bg-state-alert"}`}
+        />
+      )}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <Eyebrow>{serie.grupo}</Eyebrow>
@@ -263,11 +294,7 @@ export function CartaoMarcador({
         <Delta evol={evol} unidade={serie.unidade} idioma={idioma} />
         <span className="text-muted-foreground">
           {soData(ultimo.data, idioma)}
-          {fora !== null && (
-            <span className={`ml-2 ${fora ? "text-state-warn" : "text-state-ok"}`}>
-              · {fora ? ta.foraAlvo : ta.noAlvo}
-            </span>
-          )}
+          {comAlvo && foraRef && <span className="ml-2">· {ta.estados[estadoRef]}</span>}
         </span>
       </div>
     </button>
@@ -320,9 +347,17 @@ export function BarraReferencia({
   min: number | null;
   max: number | null;
   alvo: AlvoDb | null;
-  estado: EstadoRef;
+  estado: EstadoVisivel;
 }) {
   const ta = useT().analises;
+  // Com alvo, a zona verde é o alvo e a referência fica tracejada a cinzento.
+  const comAlvo = temAlvo(alvo);
+  const refMin = min;
+  const refMax = max;
+  if (comAlvo) {
+    min = alvo.alvo_min;
+    max = alvo.alvo_max;
+  }
   if (valor === null || (min === null && max === null)) {
     return (
       <div className="mt-3 h-[22px] text-[11px] text-muted-foreground">{ta.semReferencia}</div>
@@ -343,6 +378,14 @@ export function BarraReferencia({
   }
   lo = Math.min(lo, valor - Math.abs(valor) * 0.05);
   hi = Math.max(hi, valor + Math.abs(valor) * 0.05);
+  if (comAlvo) {
+    for (const r of [refMin, refMax]) {
+      if (r !== null) {
+        lo = Math.min(lo, r);
+        hi = Math.max(hi, r);
+      }
+    }
+  }
   if (min === null && lo < 0 && valor >= 0) lo = 0;
   const pct = (x: number) => `${(((x - lo) / (hi - lo)) * 100).toFixed(2)}%`;
   const zIni = min ?? lo;
@@ -356,12 +399,12 @@ export function BarraReferencia({
           className="absolute inset-y-0 rounded-full bg-state-ok/25"
           style={{ left: pct(zIni), width: `calc(${pct(zFim)} - ${pct(zIni)})` }}
         />
-        {alvo && (alvo.alvo_min !== null || alvo.alvo_max !== null) && (
+        {comAlvo && (refMin !== null || refMax !== null) && (
           <div
-            className="absolute -inset-y-[3px] rounded-sm border border-dashed border-state-ok/70"
+            className="absolute -inset-y-[3px] rounded-sm border border-dashed border-muted-foreground/50"
             style={{
-              left: pct(Math.max(lo, alvo.alvo_min ?? lo)),
-              width: `calc(${pct(Math.min(hi, alvo.alvo_max ?? hi))} - ${pct(Math.max(lo, alvo.alvo_min ?? lo))})`,
+              left: pct(Math.max(lo, refMin ?? lo)),
+              width: `calc(${pct(Math.min(hi, refMax ?? hi))} - ${pct(Math.max(lo, refMin ?? lo))})`,
             }}
           />
         )}
@@ -395,7 +438,10 @@ function MiniEvolucao({ serie }: { serie: SerieIndicador }) {
   const P = 4;
   const ultimo = pts[pts.length - 1];
   const vals = pts.map((p) => p.valor as number);
-  const refs = [ultimo.ref_min, ultimo.ref_max].filter((x): x is number => x !== null);
+  const comAlvo = temAlvo(serie.alvo);
+  const zMin = comAlvo ? serie.alvo!.alvo_min : ultimo.ref_min;
+  const zMax = comAlvo ? serie.alvo!.alvo_max : ultimo.ref_max;
+  const refs = [zMin, zMax].filter((x): x is number => x !== null);
   let lo = Math.min(...vals);
   let hi = Math.max(...vals);
   // Inclui a referência só se estiver perto dos valores (para não achatar a linha).
@@ -416,8 +462,8 @@ function MiniEvolucao({ serie }: { serie: SerieIndicador }) {
     .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.valor as number).toFixed(1)}`)
     .join(" ");
   const area = `${d} L${x(pts.length - 1).toFixed(1)},${H} L${x(0).toFixed(1)},${H} Z`;
-  const yMin = ultimo.ref_min !== null ? y(Math.max(lo, ultimo.ref_min)) : H;
-  const yMax = ultimo.ref_max !== null ? y(Math.min(hi, ultimo.ref_max)) : 0;
+  const yMin = zMin !== null ? y(Math.max(lo, zMin)) : H;
+  const yMax = zMax !== null ? y(Math.min(hi, zMax)) : 0;
   const id = `g-${serie.chave.replace(/[^a-z0-9]/gi, "")}`;
   return (
     <svg
@@ -454,8 +500,9 @@ function MiniEvolucao({ serie }: { serie: SerieIndicador }) {
         strokeLinejoin="round"
       />
       {pts.map((p, i) => {
-        const e = estadoReferencia(p.valor, p.ref_min, p.ref_max);
-        const foraP = e === "alto" || e === "baixo";
+        const e = estadoPonto(p.valor, p.ref_min, p.ref_max, serie.alvo);
+        const foraP = eFora(e);
+        const corFora = e === "fora_alvo" ? "var(--state-warn)" : "var(--state-alert)";
         const ult = i === pts.length - 1;
         return (
           <circle
@@ -463,10 +510,8 @@ function MiniEvolucao({ serie }: { serie: SerieIndicador }) {
             cx={x(i)}
             cy={y(p.valor as number)}
             r={ult ? 3 : 2}
-            fill={
-              foraP ? "var(--state-alert)" : ult ? "var(--foreground)" : "var(--surface-raised)"
-            }
-            stroke={foraP ? "var(--state-alert)" : "var(--foreground)"}
+            fill={foraP ? corFora : ult ? "var(--foreground)" : "var(--surface-raised)"}
+            stroke={foraP ? corFora : "var(--foreground)"}
             strokeOpacity={0.8}
             strokeWidth={1.25}
           />
