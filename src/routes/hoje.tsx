@@ -1,6 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   CalendarCheck,
   CalendarClock,
   CalendarX2,
@@ -10,7 +14,10 @@ import {
   ClipboardList,
   MessageSquare,
   Receipt,
+  LayoutGrid,
+  Plus,
   Video,
+  X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalShell, MobileNavTabs } from "@/components/portal/PortalShell";
@@ -19,6 +26,29 @@ import { ConsultaAcoes } from "@/components/agenda/ConsultaAcoes";
 import { ReciboVerde } from "@/components/faturacao/ReciboVerde";
 import { SimpleModal } from "@/components/portal/SimpleModal";
 import { PedidosMarcacao } from "@/components/marcacao/PedidosMarcacao";
+import { Cartao, Vazio } from "@/components/hoje/Cartao";
+import {
+  adicionar,
+  MODULOS,
+  MODULOS_NOVOS,
+  MODULOS_URGENTES,
+  mover,
+  PREDEFINICAO,
+  remover,
+  trocarColuna,
+  useDisposicao,
+  type Coluna,
+  type ModuloId,
+} from "@/components/hoje/disposicao";
+import {
+  ModuloAtalhos,
+  ModuloFaturacaoMes,
+  ModuloForaReferencia,
+  ModuloNota,
+  ModuloProximos7,
+  ModuloSemConsulta,
+  ModuloValidacoes,
+} from "@/components/hoje/ModulosNovos";
 import { membrosDoEspaco, rotuloMembro, soData, type ConsultaDb, type MembroDb } from "@/lib/dados";
 import { euros, gestaoCompleta, podeFaturar } from "@/lib/faturacao";
 import { useIdioma, useT } from "@/lib/i18n";
@@ -77,6 +107,11 @@ function HojePage() {
   const [aberta, setAberta] = useState<ConsultaDb | null>(null);
   const [recibo, setRecibo] = useState<Recibo | null>(null);
   const [verTodasFechar, setVerTodasFechar] = useState(false);
+  const tmh = t.modulosHoje;
+  const { disposicao: disp, guardar, nota, guardarNota, erro: erroDisp } = useDisposicao(atual?.id);
+  const [editar, setEditar] = useState(false);
+  // Coluna para onde vai o módulo escolhido no catálogo (null = catálogo fechado).
+  const [catalogo, setCatalogo] = useState<Coluna | null>(null);
   // Hora atual, atualizada a cada minuto (para «A seguir» e consultas que já passaram).
   const [agoraMs, setAgoraMs] = useState(() => Date.now());
   useEffect(() => {
@@ -304,422 +339,586 @@ function HojePage() {
   const partes = nomeAtual(sessao).trim().split(/\s+/);
   const primeiro = (partes[0]?.endsWith(".") ? partes.slice(0, 2) : partes.slice(0, 1)).join(" ");
 
-  return (
-    <PortalShell>
-      <main className="mx-auto max-w-[1100px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
-        <div className="mb-6">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {new Date().toLocaleDateString(local, {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            })}
-          </div>
-          <h1 className="font-serif mt-2 text-3xl text-foreground sm:text-4xl">
-            {saudacao}
-            {primeiro ? `, ${primeiro}` : ""}
-          </h1>
-        </div>
-
-        {dados === null ? (
-          <div className="h-40 animate-pulse rounded-2xl border border-border bg-surface-raised" />
-        ) : (
-          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-            <div className="space-y-4">
-              <PedidosMarcacao nomeDe={prof} onMudou={() => void carregar()} />
-              {clinico &&
-                atual &&
-                dados.hoje.some(
-                  (c) => c.presenca === "chegou" && c.profissional_id === atual.id,
-                ) && (
-                  <Cartao icone={DoorOpen} titulo={th.salaEspera}>
-                    <ul className="divide-y divide-border">
-                      {dados.hoje
-                        .filter((c) => c.presenca === "chegou" && c.profissional_id === atual.id)
-                        .map((c) => (
-                          <li
-                            key={c.id}
-                            className="flex flex-wrap items-center justify-between gap-2 py-2"
-                          >
-                            <span className="text-sm text-foreground">
-                              {nome(c.utente_id)}
-                              <span className="ml-2 text-[11px] text-muted-foreground">
-                                {th.marcadaChegou(
-                                  hora(c.inicio),
-                                  c.chegou_em ? hora(c.chegou_em) : "—",
-                                )}
-                              </span>
-                            </span>
-                            <Link
-                              to="/consulta/$eventoId"
-                              params={{ eventoId: c.id }}
-                              className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90"
-                            >
-                              {t.agendaDb.abrir}
-                            </Link>
-                          </li>
-                        ))}
-                    </ul>
-                  </Cartao>
-                )}
-              <Cartao
-                icone={CalendarCheck}
-                titulo={th.consultasHoje(dados.hoje.length)}
-                acao={
-                  <Link
-                    to="/agenda"
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    {th.verAgenda}
-                  </Link>
-                }
-              >
-                {dados.hoje.length === 0 ? (
-                  <Vazio>{th.semConsultas}</Vazio>
-                ) : (
-                  <ul className="divide-y divide-border">
-                    {dados.hoje.map((c) => {
-                      const fim = Date.parse(c.inicio) + c.duracao_min * 60000;
-                      const passou = c.estado === "agendada" && fim < agoraMs;
-                      const aSeguir = proxima?.id === c.id;
-                      return (
-                        <li
-                          key={c.id}
-                          className={`flex flex-wrap items-center gap-3 py-2.5 ${aSeguir ? "-mx-3 rounded-xl bg-accent/60 px-3" : ""}`}
-                        >
-                          <span className="tabular w-12 text-sm text-foreground">
-                            {hora(c.inicio)}
-                          </span>
-                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-[11px] font-medium">
-                            {iniciais(nome(c.utente_id))}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Link
-                                to="/utentes/$utenteId"
-                                params={{ utenteId: c.utente_id }}
-                                className="text-sm font-medium text-foreground hover:underline"
-                              >
-                                {nome(c.utente_id)}
-                              </Link>
-                              {aSeguir && (
-                                <span className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background">
-                                  {th.aSeguir}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                              {c.tipo === "video" && (
-                                <span className="inline-flex items-center gap-1">
-                                  <Video className="h-3 w-3" />
-                                  {t.ficha.video}
-                                </span>
-                              )}
-                              {c.motivo && <span className="text-foreground/80">{c.motivo}</span>}
-                              {!clinico && <span>{prof(c.profissional_id)}</span>}
-                              {c.estado !== "agendada" && (
-                                <span className="rounded-full bg-accent px-1.5 text-foreground">
-                                  {t.ficha.estado[c.estado]}
-                                </span>
-                              )}
-                              {c.presenca && (
-                                <span className="rounded-full bg-state-warn-soft px-1.5 text-foreground">
-                                  {c.presenca === "chegou" ? t.grelha.naSala : t.grelha.emConsulta}
-                                </span>
-                              )}
-                              <ConfirmacaoBadge c={c} />
-                            </div>
-                          </div>
-                          {passou ? (
-                            <span className="flex items-center gap-1.5">
-                              <span className="sr-only">{th.correuBem}</span>
-                              <button
-                                type="button"
-                                onClick={() => void fechar(c.id, "realizada")}
-                                className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
-                              >
-                                {t.ficha.estado.realizada}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void fechar(c.id, "falta")}
-                                className="rounded-full border border-border px-3 py-1.5 text-xs text-foreground hover:bg-accent"
-                              >
-                                {th.faltou}
-                              </button>
-                            </span>
-                          ) : (
-                            clinico &&
-                            c.tipo === "video" &&
-                            c.video_link &&
-                            c.estado === "agendada" && (
-                              <a
-                                href={c.video_link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-full bg-state-ok px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
-                              >
-                                <Video className="h-3 w-3" />
-                                {t.video.entrar}
-                              </a>
-                            )
-                          )}
-                          {!passou && (
-                            <button
-                              type="button"
-                              onClick={() => setAberta(c)}
-                              className={`rounded-full px-3 py-1.5 text-xs font-medium ${clinico || !aSeguir ? "border border-border text-foreground hover:bg-accent" : "bg-foreground text-background hover:opacity-90"}`}
-                            >
-                              {t.agendaDb.gerir}
-                            </button>
-                          )}
-                          {clinico && (
-                            <Link
-                              to="/consulta/$eventoId"
-                              params={{ eventoId: c.id }}
-                              className={`rounded-full px-3 py-1.5 text-xs font-medium ${aSeguir ? "bg-foreground text-background hover:opacity-90" : "border border-border text-foreground hover:bg-accent"}`}
-                            >
-                              {t.agendaDb.abrir}
-                            </Link>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </Cartao>
-
-              <Cartao icone={CalendarClock} titulo={th.amanhaPorConfirmar(dados.amanha.length)}>
-                {dados.amanha.length === 0 ? (
-                  <Vazio>{th.amanhaTudo}</Vazio>
-                ) : (
-                  <>
-                    <p className="mb-2 text-[11px] text-muted-foreground">{th.amanhaAjuda}</p>
-                    <ul className="divide-y divide-border">
-                      {dados.amanha.map((c) => (
-                        <li key={c.id} className="flex flex-wrap items-center gap-3 py-2">
-                          <span className="tabular w-12 text-sm text-foreground">
-                            {hora(c.inicio)}
-                          </span>
-                          <Link
-                            to="/utentes/$utenteId"
-                            params={{ utenteId: c.utente_id }}
-                            className="min-w-0 flex-1 text-sm text-foreground hover:underline"
-                          >
-                            {nome(c.utente_id)}
-                            {!clinico && (
-                              <span className="ml-2 text-[11px] text-muted-foreground">
-                                {prof(c.profissional_id)}
-                              </span>
-                            )}
-                          </Link>
-                          <span className="text-[11px]">
-                            <ConfirmacaoBadge c={c} />
-                          </span>
-                          <CopiarLigacaoConfirmacao c={c} />
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </Cartao>
-
-              {dados.porFechar.length > 0 && (
-                <Cartao icone={CalendarCheck} titulo={th.porFechar(dados.porFechar.length)}>
-                  <p className="mb-2 text-xs text-muted-foreground">{th.porFecharAjuda}</p>
-                  <ul className="divide-y divide-border">
-                    {(verTodasFechar ? dados.porFechar : dados.porFechar.slice(0, 3)).map((c) => (
+  const modulos: Record<ModuloId, () => ReactNode> | null =
+    dados === null
+      ? null
+      : {
+          pedidos: () => <PedidosMarcacao nomeDe={prof} onMudou={() => void carregar()} />,
+          sala: () =>
+            clinico &&
+            atual &&
+            dados.hoje.some((c) => c.presenca === "chegou" && c.profissional_id === atual.id) && (
+              <Cartao icone={DoorOpen} titulo={th.salaEspera}>
+                <ul className="divide-y divide-border">
+                  {dados.hoje
+                    .filter((c) => c.presenca === "chegou" && c.profissional_id === atual.id)
+                    .map((c) => (
                       <li
                         key={c.id}
                         className="flex flex-wrap items-center justify-between gap-2 py-2"
                       >
+                        <span className="text-sm text-foreground">
+                          {nome(c.utente_id)}
+                          <span className="ml-2 text-[11px] text-muted-foreground">
+                            {th.marcadaChegou(
+                              hora(c.inicio),
+                              c.chegou_em ? hora(c.chegou_em) : "—",
+                            )}
+                          </span>
+                        </span>
                         <Link
                           to="/consulta/$eventoId"
                           params={{ eventoId: c.id }}
-                          className="text-sm text-foreground hover:underline"
+                          className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90"
+                        >
+                          {t.agendaDb.abrir}
+                        </Link>
+                      </li>
+                    ))}
+                </ul>
+              </Cartao>
+            ),
+          hoje: () => (
+            <Cartao
+              icone={CalendarCheck}
+              titulo={th.consultasHoje(dados.hoje.length)}
+              acao={
+                <Link to="/agenda" className="text-xs text-muted-foreground hover:text-foreground">
+                  {th.verAgenda}
+                </Link>
+              }
+            >
+              {dados.hoje.length === 0 ? (
+                <Vazio>{th.semConsultas}</Vazio>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {dados.hoje.map((c) => {
+                    const fim = Date.parse(c.inicio) + c.duracao_min * 60000;
+                    const passou = c.estado === "agendada" && fim < agoraMs;
+                    const aSeguir = proxima?.id === c.id;
+                    return (
+                      <li
+                        key={c.id}
+                        className={`flex flex-wrap items-center gap-3 py-2.5 ${aSeguir ? "-mx-3 rounded-xl bg-accent/60 px-3" : ""}`}
+                      >
+                        <span className="tabular w-12 text-sm text-foreground">
+                          {hora(c.inicio)}
+                        </span>
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-[11px] font-medium">
+                          {iniciais(nome(c.utente_id))}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              to="/utentes/$utenteId"
+                              params={{ utenteId: c.utente_id }}
+                              className="text-sm font-medium text-foreground hover:underline"
+                            >
+                              {nome(c.utente_id)}
+                            </Link>
+                            {aSeguir && (
+                              <span className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background">
+                                {th.aSeguir}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            {c.tipo === "video" && (
+                              <span className="inline-flex items-center gap-1">
+                                <Video className="h-3 w-3" />
+                                {t.ficha.video}
+                              </span>
+                            )}
+                            {c.motivo && <span className="text-foreground/80">{c.motivo}</span>}
+                            {!clinico && <span>{prof(c.profissional_id)}</span>}
+                            {c.estado !== "agendada" && (
+                              <span className="rounded-full bg-accent px-1.5 text-foreground">
+                                {t.ficha.estado[c.estado]}
+                              </span>
+                            )}
+                            {c.presenca && (
+                              <span className="rounded-full bg-state-warn-soft px-1.5 text-foreground">
+                                {c.presenca === "chegou" ? t.grelha.naSala : t.grelha.emConsulta}
+                              </span>
+                            )}
+                            <ConfirmacaoBadge c={c} />
+                          </div>
+                        </div>
+                        {passou ? (
+                          <span className="flex items-center gap-1.5">
+                            <span className="sr-only">{th.correuBem}</span>
+                            <button
+                              type="button"
+                              onClick={() => void fechar(c.id, "realizada")}
+                              className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
+                            >
+                              {t.ficha.estado.realizada}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void fechar(c.id, "falta")}
+                              className="rounded-full border border-border px-3 py-1.5 text-xs text-foreground hover:bg-accent"
+                            >
+                              {th.faltou}
+                            </button>
+                          </span>
+                        ) : (
+                          clinico &&
+                          c.tipo === "video" &&
+                          c.video_link &&
+                          c.estado === "agendada" && (
+                            <a
+                              href={c.video_link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-state-ok px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                            >
+                              <Video className="h-3 w-3" />
+                              {t.video.entrar}
+                            </a>
+                          )
+                        )}
+                        {!passou && (
+                          <button
+                            type="button"
+                            onClick={() => setAberta(c)}
+                            className={`rounded-full px-3 py-1.5 text-xs font-medium ${clinico || !aSeguir ? "border border-border text-foreground hover:bg-accent" : "bg-foreground text-background hover:opacity-90"}`}
+                          >
+                            {t.agendaDb.gerir}
+                          </button>
+                        )}
+                        {clinico && (
+                          <Link
+                            to="/consulta/$eventoId"
+                            params={{ eventoId: c.id }}
+                            className={`rounded-full px-3 py-1.5 text-xs font-medium ${aSeguir ? "bg-foreground text-background hover:opacity-90" : "border border-border text-foreground hover:bg-accent"}`}
+                          >
+                            {t.agendaDb.abrir}
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Cartao>
+          ),
+          amanha: () => (
+            <Cartao icone={CalendarClock} titulo={th.amanhaPorConfirmar(dados.amanha.length)}>
+              {dados.amanha.length === 0 ? (
+                <Vazio>{th.amanhaTudo}</Vazio>
+              ) : (
+                <>
+                  <p className="mb-2 text-[11px] text-muted-foreground">{th.amanhaAjuda}</p>
+                  <ul className="divide-y divide-border">
+                    {dados.amanha.map((c) => (
+                      <li key={c.id} className="flex flex-wrap items-center gap-3 py-2">
+                        <span className="tabular w-12 text-sm text-foreground">
+                          {hora(c.inicio)}
+                        </span>
+                        <Link
+                          to="/utentes/$utenteId"
+                          params={{ utenteId: c.utente_id }}
+                          className="min-w-0 flex-1 text-sm text-foreground hover:underline"
                         >
                           {nome(c.utente_id)}
-                          <span className="ml-2 text-xs text-muted-foreground">
-                            {soData(c.inicio, idioma)}
-                          </span>
-                        </Link>
-                        <span className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => void fechar(c.id, "realizada")}
-                            className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
-                          >
-                            {t.ficha.estado.realizada}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void fechar(c.id, "falta")}
-                            className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
-                          >
-                            {th.faltou}
-                          </button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {dados.porFechar.length > 3 && (
-                    <button
-                      type="button"
-                      onClick={() => setVerTodasFechar((x) => !x)}
-                      className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
-                    >
-                      {verTodasFechar ? th.verMenos : th.verTodas(dados.porFechar.length)}
-                    </button>
-                  )}
-                </Cartao>
-              )}
-            </div>
-
-            <div className="space-y-4">
-              {(dados.vagas.length > 0 || dados.espera > 0) && (
-                <Cartao icone={CalendarX2} titulo={th.vagas}>
-                  {dados.vagas.length === 0 ? (
-                    <Vazio>{th.semVagas}</Vazio>
-                  ) : (
-                    <ul className="space-y-1 text-sm text-foreground">
-                      {dados.vagas.map((c) => (
-                        <li key={c.id}>
-                          {soData(c.inicio, idioma)} · {hora(c.inicio)}
                           {!clinico && (
-                            <span className="text-[11px] text-muted-foreground">
-                              {" "}
-                              · {prof(c.profissional_id)}
+                            <span className="ml-2 text-[11px] text-muted-foreground">
+                              {prof(c.profissional_id)}
                             </span>
                           )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <Link
-                    to="/agenda"
-                    hash="lista-espera"
-                    className="mt-3 inline-block text-xs text-muted-foreground underline hover:text-foreground"
-                  >
-                    {th.emEspera(dados.espera)}
-                  </Link>
-                </Cartao>
-              )}
-
-              {clinico && (
-                <Cartao icone={MessageSquare} titulo={th.mensagens(dados.mensagens.length)}>
-                  {dados.mensagens.length === 0 ? (
-                    <Vazio>{th.semMensagens}</Vazio>
-                  ) : (
-                    <ul className="space-y-1.5">
-                      {dados.mensagens.map((m) => (
-                        <li
-                          key={m.utente_id}
-                          className="flex items-center justify-between gap-2 text-sm"
-                        >
-                          <Link
-                            to="/utentes/$utenteId"
-                            params={{ utenteId: m.utente_id }}
-                            className="text-foreground hover:underline"
-                          >
-                            {nome(m.utente_id)}
-                          </Link>
-                          <span className="text-[11px] text-muted-foreground">
-                            {soData(m.criada_em, idioma)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Cartao>
-              )}
-
-              {clinico && dados.exames.length > 0 && (
-                <Cartao icone={ClipboardList} titulo={th.exames(dados.exames.length)}>
-                  <ul className="space-y-1.5">
-                    {dados.exames.slice(0, 8).map((p) => (
-                      <li key={p.id} className="text-sm">
-                        <Link
-                          to="/utentes/$utenteId"
-                          params={{ utenteId: p.utente_id }}
-                          search={{ separador: "analises" }}
-                          className="text-foreground hover:underline"
-                        >
-                          {nome(p.utente_id)}
                         </Link>
-                        <span className="text-[11px] text-muted-foreground"> · {p.descricao}</span>
+                        <span className="text-[11px]">
+                          <ConfirmacaoBadge c={c} />
+                        </span>
+                        <CopiarLigacaoConfirmacao c={c} />
                       </li>
                     ))}
                   </ul>
-                </Cartao>
+                </>
               )}
-
-              {dados.recibos.length > 0 && (
-                <Cartao icone={FileText} titulo={t.reciboVerde.porPassar(dados.recibos.length)}>
-                  <p className="mb-2 text-xs text-muted-foreground">
-                    {t.reciboVerde.porPassarAjuda}
-                  </p>
-                  <ul className="divide-y divide-border">
-                    {dados.recibos.slice(0, 6).map((r) => (
-                      <li key={r.id} className="flex items-center justify-between gap-2 py-2">
-                        <span className="min-w-0 text-sm text-foreground">
-                          {nome(r.utente_id)}
-                          <span className="ml-2 text-xs text-muted-foreground">
-                            {soData(r.recebido_em, idioma)} · {euros(Number(r.valor))}
-                          </span>
+            </Cartao>
+          ),
+          porFechar: () =>
+            dados.porFechar.length > 0 && (
+              <Cartao icone={CalendarCheck} titulo={th.porFechar(dados.porFechar.length)}>
+                <p className="mb-2 text-xs text-muted-foreground">{th.porFecharAjuda}</p>
+                <ul className="divide-y divide-border">
+                  {(verTodasFechar ? dados.porFechar : dados.porFechar.slice(0, 3)).map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <Link
+                        to="/consulta/$eventoId"
+                        params={{ eventoId: c.id }}
+                        className="text-sm text-foreground hover:underline"
+                      >
+                        {nome(c.utente_id)}
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          {soData(c.inicio, idioma)}
                         </span>
+                      </Link>
+                      <span className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setRecibo(r)}
-                          className="shrink-0 rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
+                          onClick={() => void fechar(c.id, "realizada")}
+                          className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
                         >
-                          {t.reciboVerde.passar}
+                          {t.ficha.estado.realizada}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => void fechar(c.id, "falta")}
+                          className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
+                        >
+                          {th.faltou}
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {dados.porFechar.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setVerTodasFechar((x) => !x)}
+                    className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
+                  >
+                    {verTodasFechar ? th.verMenos : th.verTodas(dados.porFechar.length)}
+                  </button>
+                )}
+              </Cartao>
+            ),
+          vagas: () =>
+            (dados.vagas.length > 0 || dados.espera > 0) && (
+              <Cartao icone={CalendarX2} titulo={th.vagas}>
+                {dados.vagas.length === 0 ? (
+                  <Vazio>{th.semVagas}</Vazio>
+                ) : (
+                  <ul className="space-y-1 text-sm text-foreground">
+                    {dados.vagas.map((c) => (
+                      <li key={c.id}>
+                        {soData(c.inicio, idioma)} · {hora(c.inicio)}
+                        {!clinico && (
+                          <span className="text-[11px] text-muted-foreground">
+                            {" "}
+                            · {prof(c.profissional_id)}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
-                </Cartao>
-              )}
-
-              {dados.porCobrar && (
-                <Cartao icone={Receipt} titulo={th.porCobrar}>
-                  {dados.porCobrar.n === 0 ? (
-                    <Vazio>{th.nadaPorCobrar}</Vazio>
-                  ) : (
-                    <p className="text-sm text-foreground">
-                      {th.porCobrarN(dados.porCobrar.n, euros(dados.porCobrar.valor))}
-                    </p>
-                  )}
-                  <Link
-                    to="/faturacao"
-                    className="mt-2 inline-block text-xs text-muted-foreground underline hover:text-foreground"
-                  >
-                    {th.verFaturacao}
-                  </Link>
-                </Cartao>
-              )}
-
-              {dados.aniversarios.length > 0 && (
-                <Cartao icone={Cake} titulo={th.aniversarios}>
-                  <ul className="space-y-1 text-sm">
-                    {dados.aniversarios.map((u) => (
-                      <li key={u.id}>
+                )}
+                <Link
+                  to="/agenda"
+                  hash="lista-espera"
+                  className="mt-3 inline-block text-xs text-muted-foreground underline hover:text-foreground"
+                >
+                  {th.emEspera(dados.espera)}
+                </Link>
+              </Cartao>
+            ),
+          mensagens: () =>
+            clinico && (
+              <Cartao icone={MessageSquare} titulo={th.mensagens(dados.mensagens.length)}>
+                {dados.mensagens.length === 0 ? (
+                  <Vazio>{th.semMensagens}</Vazio>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {dados.mensagens.map((m) => (
+                      <li
+                        key={m.utente_id}
+                        className="flex items-center justify-between gap-2 text-sm"
+                      >
                         <Link
                           to="/utentes/$utenteId"
-                          params={{ utenteId: u.id }}
+                          params={{ utenteId: m.utente_id }}
                           className="text-foreground hover:underline"
                         >
-                          {u.nome}
+                          {nome(m.utente_id)}
                         </Link>
                         <span className="text-[11px] text-muted-foreground">
-                          {" "}
-                          · {th.anos(u.anos)}
+                          {soData(m.criada_em, idioma)}
                         </span>
                       </li>
                     ))}
                   </ul>
-                </Cartao>
+                )}
+              </Cartao>
+            ),
+          exames: () =>
+            clinico &&
+            dados.exames.length > 0 && (
+              <Cartao icone={ClipboardList} titulo={th.exames(dados.exames.length)}>
+                <ul className="space-y-1.5">
+                  {dados.exames.slice(0, 8).map((p) => (
+                    <li key={p.id} className="text-sm">
+                      <Link
+                        to="/utentes/$utenteId"
+                        params={{ utenteId: p.utente_id }}
+                        search={{ separador: "analises" }}
+                        className="text-foreground hover:underline"
+                      >
+                        {nome(p.utente_id)}
+                      </Link>
+                      <span className="text-[11px] text-muted-foreground"> · {p.descricao}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Cartao>
+            ),
+          recibos: () =>
+            dados.recibos.length > 0 && (
+              <Cartao icone={FileText} titulo={t.reciboVerde.porPassar(dados.recibos.length)}>
+                <p className="mb-2 text-xs text-muted-foreground">{t.reciboVerde.porPassarAjuda}</p>
+                <ul className="divide-y divide-border">
+                  {dados.recibos.slice(0, 6).map((r) => (
+                    <li key={r.id} className="flex items-center justify-between gap-2 py-2">
+                      <span className="min-w-0 text-sm text-foreground">
+                        {nome(r.utente_id)}
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          {soData(r.recebido_em, idioma)} · {euros(Number(r.valor))}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setRecibo(r)}
+                        className="shrink-0 rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
+                      >
+                        {t.reciboVerde.passar}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Cartao>
+            ),
+          porCobrar: () =>
+            dados.porCobrar && (
+              <Cartao icone={Receipt} titulo={th.porCobrar}>
+                {dados.porCobrar.n === 0 ? (
+                  <Vazio>{th.nadaPorCobrar}</Vazio>
+                ) : (
+                  <p className="text-sm text-foreground">
+                    {th.porCobrarN(dados.porCobrar.n, euros(dados.porCobrar.valor))}
+                  </p>
+                )}
+                <Link
+                  to="/faturacao"
+                  className="mt-2 inline-block text-xs text-muted-foreground underline hover:text-foreground"
+                >
+                  {th.verFaturacao}
+                </Link>
+              </Cartao>
+            ),
+          aniversarios: () =>
+            dados.aniversarios.length > 0 && (
+              <Cartao icone={Cake} titulo={th.aniversarios}>
+                <ul className="space-y-1 text-sm">
+                  {dados.aniversarios.map((u) => (
+                    <li key={u.id}>
+                      <Link
+                        to="/utentes/$utenteId"
+                        params={{ utenteId: u.id }}
+                        className="text-foreground hover:underline"
+                      >
+                        {u.nome}
+                      </Link>
+                      <span className="text-[11px] text-muted-foreground">
+                        {" "}
+                        · {th.anos(u.anos)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Cartao>
+            ),
+          faturacaoMes: () => <ModuloFaturacaoMes />,
+          foraReferencia: () => <ModuloForaReferencia />,
+          semConsulta: () =>
+            disp && (
+              <ModuloSemConsulta
+                meses={disp.opcoes.semConsultaMeses}
+                onMeses={(m) =>
+                  guardar({ ...disp, opcoes: { ...disp.opcoes, semConsultaMeses: m } })
+                }
+              />
+            ),
+          proximos7: () => <ModuloProximos7 />,
+          validacoes: () => <ModuloValidacoes />,
+          atalhos: () =>
+            disp && (
+              <ModuloAtalhos
+                atalhos={disp.opcoes.atalhos}
+                editar={editar}
+                onAtalhos={(a) => guardar({ ...disp, opcoes: { ...disp.opcoes, atalhos: a } })}
+                onMarcada={() => void carregar()}
+              />
+            ),
+          nota: () => <ModuloNota inicial={nota} guardar={guardarNota} />,
+        };
+
+  const disponivel = (id: ModuloId) => {
+    switch (id) {
+      case "sala":
+      case "mensagens":
+      case "exames":
+      case "foraReferencia":
+      case "semConsulta":
+        return clinico;
+      case "recibos":
+        return clinico && atual?.espaco.tipo !== "clinica";
+      case "porCobrar":
+        return cobrancas;
+      case "faturacaoMes":
+        return faturacao;
+      case "validacoes":
+        return clinico && !!atual?.espaco.ia_transcricao;
+      default:
+        return true;
+    }
+  };
+  const naPagina = disp ? new Set([...disp.esquerda, ...disp.direita]) : new Set<ModuloId>();
+  const vazio = (el: ReactNode) => el === null || el === undefined || el === false;
+
+  function coluna(col: Coluna) {
+    if (!disp || !modulos) return null;
+    const ids = disp[col].filter(disponivel);
+    // Pedidos e sala de espera removidos aparecem no topo quando há algo por tratar.
+    const urgentes =
+      col === "esquerda" && !editar && disp.urgentesSempre
+        ? MODULOS_URGENTES.filter((id) => !naPagina.has(id) && disponivel(id))
+        : [];
+    if (!editar)
+      return [...urgentes, ...ids].map((id) => {
+        const el = modulos[id]();
+        return vazio(el) ? null : <Fragment key={id}>{el}</Fragment>;
+      });
+    return (
+      <>
+        {ids.map((id, i) => {
+          const el = modulos[id]();
+          return (
+            <ModuloEditavel
+              key={id}
+              nome={tmh.nomes[id]}
+              primeiro={i === 0}
+              ultimo={i === ids.length - 1}
+              coluna={col}
+              onSubir={() => guardar(mover(disp, id, -1))}
+              onDescer={() => guardar(mover(disp, id, 1))}
+              onColuna={() => guardar(trocarColuna(disp, id))}
+              onRemover={() => guardar(remover(disp, id))}
+            >
+              {vazio(el) ? (
+                <div className="rounded-2xl border border-border bg-surface-raised p-5 text-xs text-muted-foreground">
+                  {tmh.vazioAgora}
+                </div>
+              ) : (
+                el
               )}
+            </ModuloEditavel>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setCatalogo(col)}
+          className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border py-4 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          {tmh.adicionar}
+        </button>
+      </>
+    );
+  }
+  const emCatalogo = MODULOS.filter((id) => disponivel(id) && !naPagina.has(id));
+  const paginaVazia =
+    !!disp &&
+    !editar &&
+    disp.esquerda.filter(disponivel).length + disp.direita.filter(disponivel).length === 0;
+
+  return (
+    <PortalShell>
+      <main className="mx-auto max-w-[1100px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              {new Date().toLocaleDateString(local, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}
             </div>
+            <h1 className="font-serif mt-2 text-3xl text-foreground sm:text-4xl">
+              {saudacao}
+              {primeiro ? `, ${primeiro}` : ""}
+            </h1>
+          </div>
+          {disp && !editar && (
+            <button
+              type="button"
+              onClick={() => setEditar(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              {tmh.personalizar}
+            </button>
+          )}
+        </div>
+
+        {editar && disp && (
+          <div className="mb-4 rounded-2xl border border-border bg-accent/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="max-w-xl text-xs text-foreground">{tmh.ajudaEdicao}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCatalogo("esquerda")}
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {tmh.adicionar}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(tmh.reporConfirmar)) guardar(PREDEFINICAO);
+                  }}
+                  className="rounded-full border border-border bg-background px-3 py-1.5 text-xs text-foreground hover:bg-accent"
+                >
+                  {tmh.repor}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditar(false)}
+                  className="rounded-full bg-foreground px-4 py-1.5 text-xs font-medium text-background hover:opacity-90"
+                >
+                  {tmh.concluido}
+                </button>
+              </div>
+            </div>
+            <label className="mt-3 flex items-start gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={disp.urgentesSempre}
+                onChange={(e) => guardar({ ...disp, urgentesSempre: e.target.checked })}
+              />
+              {tmh.urgentes}
+            </label>
+            {erroDisp && <p className="mt-2 text-xs text-state-warn">{tmh.erroGuardar}</p>}
+          </div>
+        )}
+
+        {dados === null || !disp ? (
+          <div className="h-40 animate-pulse rounded-2xl border border-border bg-surface-raised" />
+        ) : paginaVazia ? (
+          <p className="rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground">
+            {tmh.paginaVazia}
+          </p>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+            <div className="space-y-4">{coluna("esquerda")}</div>
+            <div className="space-y-4">{coluna("direita")}</div>
           </div>
         )}
       </main>
@@ -753,35 +952,127 @@ function HojePage() {
         onClose={() => setAberta(null)}
         onMudou={() => void carregar()}
       />
+      <SimpleModal
+        open={catalogo !== null}
+        onClose={() => setCatalogo(null)}
+        title={tmh.catalogo}
+        description={tmh.catalogoAjuda}
+      >
+        {emCatalogo.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{tmh.catalogoVazio}</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {emCatalogo.map((id) => (
+              <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    {tmh.nomes[id]}
+                    {MODULOS_NOVOS.includes(id) && (
+                      <span className="rounded-full bg-accent px-1.5 text-[10px] font-medium text-foreground">
+                        {tmh.novo}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{tmh.descricoes[id]}</p>
+                </div>
+                <div className="flex gap-1.5">
+                  {(["esquerda", "direita"] as const).map((col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => {
+                        if (disp) guardar(adicionar(disp, id, col));
+                        setCatalogo(null);
+                      }}
+                      className={`rounded-full px-3 py-1 text-xs font-medium ${col === catalogo ? "bg-foreground text-background hover:opacity-90" : "border border-border text-foreground hover:bg-accent"}`}
+                    >
+                      {col === "esquerda" ? tmh.porNaEsquerda : tmh.porNaDireita}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SimpleModal>
     </PortalShell>
   );
 }
 
-function Cartao({
-  icone: Icone,
-  titulo,
-  acao,
+function ModuloEditavel({
+  nome,
+  primeiro,
+  ultimo,
+  coluna,
+  onSubir,
+  onDescer,
+  onColuna,
+  onRemover,
   children,
 }: {
-  icone: typeof CalendarCheck;
-  titulo: string;
-  acao?: ReactNode;
+  nome: string;
+  primeiro: boolean;
+  ultimo: boolean;
+  coluna: Coluna;
+  onSubir: () => void;
+  onDescer: () => void;
+  onColuna: () => void;
+  onRemover: () => void;
   children: ReactNode;
 }) {
+  const tmh = useT().modulosHoje;
+  const b =
+    "inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent disabled:opacity-30";
   return (
-    <section className="rounded-2xl border border-border bg-surface-raised p-5">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <Icone className="h-4 w-4 text-muted-foreground" />
-          {titulo}
-        </h2>
-        {acao}
+    <div className="rounded-[20px] border-2 border-dashed border-border p-1.5">
+      <div className="mb-1.5 flex items-center justify-between gap-2 px-1.5">
+        <span className="truncate text-[11px] font-medium text-muted-foreground">{nome}</span>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            className={b}
+            onClick={onSubir}
+            disabled={primeiro}
+            aria-label={`${tmh.subir}: ${nome}`}
+            title={tmh.subir}
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className={b}
+            onClick={onDescer}
+            disabled={ultimo}
+            aria-label={`${tmh.descer}: ${nome}`}
+            title={tmh.descer}
+          >
+            <ArrowDown className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className={b}
+            onClick={onColuna}
+            aria-label={`${tmh.mudarColuna}: ${nome}`}
+            title={tmh.mudarColuna}
+          >
+            {coluna === "esquerda" ? (
+              <ArrowRight className="h-3.5 w-3.5" />
+            ) : (
+              <ArrowLeft className="h-3.5 w-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            className={b}
+            onClick={onRemover}
+            aria-label={`${tmh.remover}: ${nome}`}
+            title={tmh.remover}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
-      {children}
-    </section>
+      <div className="pointer-events-auto">{children}</div>
+    </div>
   );
-}
-
-function Vazio({ children }: { children: ReactNode }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
 }

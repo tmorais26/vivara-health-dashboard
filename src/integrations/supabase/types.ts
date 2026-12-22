@@ -95,6 +95,12 @@ export type Database = {
         Update: { item_id?: string | null; online?: boolean; anulado_motivo?: string | null; consulta_id?: string | null; criado_em?: string; espaco_id?: string; estado?: string; fatura_ref?: string | null; id?: string; metodo?: string; nota?: string | null; recebido_em?: string; registado_por?: string; utente_id?: string; valor?: number }
         Relationships: Rel[]
       }
+      disposicao_hoje: {
+        Row: { membro_id: string; layout: Json; nota: string; atualizado_em: string }
+        Insert: { membro_id: string; layout?: Json; nota?: string; atualizado_em?: string }
+        Update: { membro_id?: string; layout?: Json; nota?: string; atualizado_em?: string }
+        Relationships: Rel[]
+      }
       preferencias_notificacao: {
         Row: { atualizado_em: string; desligadas: string[]; user_id: string }
         Insert: { atualizado_em?: string; desligadas?: string[]; user_id: string }

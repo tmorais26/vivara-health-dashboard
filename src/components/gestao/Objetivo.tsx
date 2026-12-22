@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { chaveMeta } from "@/lib/objetivo";
 import { Info, Lightbulb, Target } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { euros } from "@/lib/faturacao";
@@ -28,10 +29,6 @@ const lerMinutos = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + (m || 0);
 };
-
-function chaveMeta(espaco: string) {
-  return `vivara.objetivo.${espaco}`;
-}
 
 // Objetivo de faturação: quantas consultas faltam para chegar à meta mensal, se o horário chega,
 // e o que mais mexe no resultado. Tudo calculado no browser a partir dos dados do próprio espaço.
