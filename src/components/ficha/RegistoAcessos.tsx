@@ -35,6 +35,12 @@ export function RegistoAcessos({ utenteId }: { utenteId: string }) {
   const funcao = (f: string | null) =>
     f === "medico" ? t.ficha.medico : f === "administrativo" ? t.ficha.administrativo : (f ?? "");
 
+  const rotuloAcao = (acao: string) => {
+    if (ta.acoes[acao]) return ta.acoes[acao];
+    const m = /^(.+)_(insert|update|delete)$/.exec(acao);
+    if (m && ta.tabelas[m[1]]) return `${ta.operacoes[m[2]]} ${ta.tabelas[m[1]]}`;
+    return acao.replace(/_/g, " ");
+  };
   return (
     <>
       <button
@@ -65,7 +71,7 @@ export function RegistoAcessos({ utenteId }: { utenteId: string }) {
                     <span className="text-[11px] text-muted-foreground"> · {funcao(a.funcao)}</span>
                   ) : null}
                   <span className="block text-[11px] text-muted-foreground">
-                    {ta.acoes[a.acao] ?? a.acao.replace(/_/g, " ")}
+                    {rotuloAcao(a.acao)}
                   </span>
                 </span>
                 <span className="tabular text-[11px] text-muted-foreground">

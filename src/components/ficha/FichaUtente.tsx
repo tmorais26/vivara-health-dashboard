@@ -1,5 +1,5 @@
 import { Link, useBlocker } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Building2,
@@ -98,6 +98,18 @@ export function FichaUtente({
   const [chatOpen, setChatOpen] = useState(false);
   const [naApp, setNaApp] = useState(false);
   const [maisAberto, setMaisAberto] = useState(false);
+  const maisRef = useRef<HTMLDivElement>(null);
+  // O menu abre para o lado onde cabe (no telemóvel o botão pode estar à esquerda).
+  const [maisDireita, setMaisDireita] = useState(true);
+  // Fecha o menu «…» com um clique fora dele.
+  useEffect(() => {
+    if (!maisAberto) return;
+    const fora = (e: MouseEvent) => {
+      if (maisRef.current && !maisRef.current.contains(e.target as Node)) setMaisAberto(false);
+    };
+    document.addEventListener("mousedown", fora);
+    return () => document.removeEventListener("mousedown", fora);
+  }, [maisAberto]);
   const [marcarApp, setMarcarApp] = useState<{
     pode: boolean;
     regra: string;
@@ -382,22 +394,34 @@ export function FichaUtente({
               {tf.marcarConsulta}
             </button>
             {(souAdmin || sigo) && (
-              <button
-                type="button"
-                aria-expanded={maisAberto}
-                aria-label={tf.maisAcoes}
-                title={tf.maisAcoes}
-                onClick={() => setMaisAberto((x) => !x)}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-border hover:bg-accent ${maisAberto ? "bg-accent" : "bg-background"}`}
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-            )}
-            {maisAberto && (
-              <div className="flex w-full flex-wrap items-center justify-end gap-2">
-                {souAdmin && <RegistoAcessos utenteId={utente.id} />}
-                {sigo && <ConvidarApp utente={utente} />}
-                {sigo && <PedirExportacao utente={utente} />}
+              <div ref={maisRef} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={maisAberto}
+                  aria-haspopup="menu"
+                  aria-label={tf.maisAcoes}
+                  title={tf.maisAcoes}
+                  onClick={() => {
+                    const r = maisRef.current?.getBoundingClientRect();
+                    if (r) setMaisDireita(r.right - 240 >= 8);
+                    setMaisAberto((x) => !x);
+                  }}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-border hover:bg-accent ${maisAberto ? "bg-accent" : "bg-background"}`}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+                {maisAberto && (
+                  // Menu em lista por baixo do botão. Os botões de cada ação trazem a sua janela,
+                  // que fica dentro deste bloco (por isso um clique nela não fecha o menu).
+                  <div
+                    role="menu"
+                    className={`absolute ${maisDireita ? "right-0" : "left-0"} top-full z-40 mt-2 flex w-60 flex-col gap-0.5 rounded-2xl border border-border bg-surface-raised p-1.5 shadow-lg [&>button]:w-full [&>button]:justify-start [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-3 [&>button]:py-2 [&>button:hover]:bg-accent`}
+                  >
+                    {souAdmin && <RegistoAcessos utenteId={utente.id} />}
+                    {sigo && <ConvidarApp utente={utente} />}
+                    {sigo && <PedirExportacao utente={utente} />}
+                  </div>
+                )}
               </div>
             )}
           </div>
