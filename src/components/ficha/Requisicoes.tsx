@@ -142,6 +142,8 @@ function EmitirRequisicao({
   const [local, setLocal] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [aEmitir, setAEmitir] = useState(false);
+  // Requisição já gravada cujo PDF falhou: o botão passa a só descarregar (sem gravar outra).
+  const [guardada, setGuardada] = useState<RequisicaoDb | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -153,6 +155,7 @@ function EmitirRequisicao({
     setNovo("");
     setInfo("");
     setUrgente(false);
+    setGuardada(null);
     setLocal(atual?.espaco.tipo === "clinica" ? (atual.espaco.nome ?? "") : perfil?.clinica || "");
     setErro(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,9 +189,24 @@ function EmitirRequisicao({
     setNovo("");
   }
 
+  async function descarregar(r: RequisicaoDb) {
+    setAEmitir(true);
+    try {
+      await pdfDe(r, utente);
+    } catch {
+      setAEmitir(false);
+      setGuardada(r);
+      setErro(tr.erroPdf);
+      return;
+    }
+    setAEmitir(false);
+    onEmitida();
+  }
+
   async function emitir() {
     if (!atual) return;
     setErro(null);
+    if (guardada) return void descarregar(guardada);
     if (
       ec.mostrar({
         exames: exames.length === 0 ? tr.semExames : undefined,
@@ -218,8 +236,7 @@ function EmitirRequisicao({
       .single();
     setAEmitir(false);
     if (error || !data) return setErro(tr.erro);
-    await pdfDe(data, utente);
-    onEmitida();
+    await descarregar(data);
   }
 
   return (
@@ -412,7 +429,7 @@ function EmitirRequisicao({
       <ModalActions>
         <SecondaryButton onClick={onClose}>{tr.cancelar}</SecondaryButton>
         <PrimaryButton onClick={() => void emitir()} disabled={aEmitir}>
-          {tr.emitir}
+          {guardada ? tr.descarregarPdf : tr.emitir}
         </PrimaryButton>
       </ModalActions>
     </SimpleModal>
