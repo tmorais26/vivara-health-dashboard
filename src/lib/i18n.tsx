@@ -85,7 +85,37 @@ const pt = {
     titulo: "Registo de acessos",
     sub: "Quem abriu ou alterou esta ficha (visível só à administração).",
     vazio: "Ainda não há registos.",
-    acoes: { ficha_aberta: "Abriu a ficha" } as Record<string, string>,
+    acoes: {
+      ficha_aberta: "Abriu a ficha",
+      documento_emitido: "Emitiu um documento",
+      requisicao_emitida: "Emitiu uma requisição de exames",
+      exportacao_pedido: "Pediu a exportação dos dados",
+      exportacao_decisao: "Decidiu um pedido de exportação",
+      partilha: "Alterou a partilha com a app",
+      resumo_ia_gerado: "Gerou o resumo por IA",
+      rascunho_ia_aprovado: "Aprovou um rascunho do diário feito por IA",
+      rascunho_ia_rejeitado: "Rejeitou um rascunho do diário feito por IA",
+      medicacao_fim: "Terminou uma medicação",
+      definir_chat: "Alterou a conversa com o utente",
+      eliminar_conversa: "Apagou a conversa com o utente",
+      utente_chegou: "Marcou a chegada",
+    } as Record<string, string>,
+    // Ações automáticas «tabela_operação» (ex.: analises_insert).
+    operacoes: { insert: "Registou", update: "Alterou", delete: "Apagou" } as Record<
+      string,
+      string
+    >,
+    tabelas: {
+      alergias: "alergias",
+      alvos_marcador: "alvo de um marcador",
+      analises: "análises",
+      documentos_emitidos: "documento",
+      medicacoes: "medicação",
+      orientacoes_auditoria: "orientações",
+      pagamentos: "pagamento",
+      pedidos_exame: "pedido de exame",
+      resultados: "valores de análises",
+    } as Record<string, string>,
     fechar: "Fechar",
   },
   conta: {
@@ -2094,7 +2124,8 @@ const pt = {
     reporConfirmar:
       "Voltar à disposição original do Hoje? Os módulos e a ordem que escolheu perdem-se (a nota rápida mantém-se).",
     ajudaEdicao:
-      "Mude a ordem com as setas, passe módulos de coluna ou remova-os. Fica guardado na sua conta, neste espaço.",
+      "Arraste cada módulo pela pega (⠿) para outro sítio ou coluna, ou use as setas. Fica guardado na sua conta, neste espaço.",
+    arrastar: "Arrastar",
     subir: "Subir",
     descer: "Descer",
     mudarColuna: "Mudar de coluna",
@@ -2675,7 +2706,36 @@ const en: Dicionario = {
     titulo: "Access log",
     sub: "Who opened or changed this record (visible to administration only).",
     vazio: "No entries yet.",
-    acoes: { ficha_aberta: "Opened the record" } as Record<string, string>,
+    acoes: {
+      ficha_aberta: "Opened the record",
+      documento_emitido: "Issued a document",
+      requisicao_emitida: "Issued a test request",
+      exportacao_pedido: "Requested a data export",
+      exportacao_decisao: "Decided an export request",
+      partilha: "Changed app sharing",
+      resumo_ia_gerado: "Generated the AI summary",
+      rascunho_ia_aprovado: "Approved an AI diary draft",
+      rascunho_ia_rejeitado: "Rejected an AI diary draft",
+      medicacao_fim: "Ended a medication",
+      definir_chat: "Changed the patient chat",
+      eliminar_conversa: "Deleted the patient chat",
+      utente_chegou: "Marked arrival",
+    } as Record<string, string>,
+    operacoes: { insert: "Recorded", update: "Changed", delete: "Deleted" } as Record<
+      string,
+      string
+    >,
+    tabelas: {
+      alergias: "allergies",
+      alvos_marcador: "a marker target",
+      analises: "lab results",
+      documentos_emitidos: "a document",
+      medicacoes: "medication",
+      orientacoes_auditoria: "guidance",
+      pagamentos: "a payment",
+      pedidos_exame: "a test request",
+      resultados: "lab values",
+    } as Record<string, string>,
     fechar: "Close",
   },
   conta: {
@@ -4650,7 +4710,8 @@ const en: Dicionario = {
     reporConfirmar:
       "Go back to the original Today layout? The modules and order you chose will be lost (the quick note is kept).",
     ajudaEdicao:
-      "Reorder with the arrows, move modules between columns or remove them. Saved to your account, in this workspace.",
+      "Drag each module by its handle (⠿) to another place or column, or use the arrows. Saved to your account, in this workspace.",
+    arrastar: "Drag",
     subir: "Move up",
     descer: "Move down",
     mudarColuna: "Move to other column",

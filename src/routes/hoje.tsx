@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarX2,
+  GripVertical,
   DoorOpen,
   FileText,
   Cake,
@@ -29,6 +30,7 @@ import { PedidosMarcacao } from "@/components/marcacao/PedidosMarcacao";
 import { Cartao, Vazio } from "@/components/hoje/Cartao";
 import {
   adicionar,
+  colocar,
   MODULOS,
   MODULOS_NOVOS,
   MODULOS_URGENTES,
@@ -112,6 +114,14 @@ function HojePage() {
   const [editar, setEditar] = useState(false);
   // Coluna para onde vai o módulo escolhido no catálogo (null = catálogo fechado).
   const [catalogo, setCatalogo] = useState<Coluna | null>(null);
+  // Arrastar e largar (no computador; no telemóvel ficam as setas).
+  const [aArrastar, setAArrastar] = useState<ModuloId | null>(null);
+  const [alvo, setAlvo] = useState<{ col: Coluna; antes: ModuloId | null } | null>(null);
+  const largar = () => {
+    if (disp && aArrastar && alvo) guardar(colocar(disp, aArrastar, alvo.col, alvo.antes));
+    setAArrastar(null);
+    setAlvo(null);
+  };
   // Hora atual, atualizada a cada minuto (para «A seguir» e consultas que já passaram).
   const [agoraMs, setAgoraMs] = useState(() => Date.now());
   useEffect(() => {
@@ -798,27 +808,55 @@ function HojePage() {
         {ids.map((id, i) => {
           const el = modulos[id]();
           return (
-            <ModuloEditavel
-              key={id}
-              nome={tmh.nomes[id]}
-              primeiro={i === 0}
-              ultimo={i === ids.length - 1}
-              coluna={col}
-              onSubir={() => guardar(mover(disp, id, -1))}
-              onDescer={() => guardar(mover(disp, id, 1))}
-              onColuna={() => guardar(trocarColuna(disp, id))}
-              onRemover={() => guardar(remover(disp, id))}
-            >
-              {vazio(el) ? (
-                <div className="rounded-2xl border border-border bg-surface-raised p-5 text-xs text-muted-foreground">
-                  {tmh.vazioAgora}
-                </div>
-              ) : (
-                el
-              )}
-            </ModuloEditavel>
+            <Fragment key={id}>
+              {aArrastar && alvo?.col === col && alvo.antes === id && <Marca />}
+              <ModuloEditavel
+                nome={tmh.nomes[id]}
+                primeiro={i === 0}
+                ultimo={i === ids.length - 1}
+                coluna={col}
+                aArrastar={aArrastar === id}
+                onSubir={() => guardar(mover(disp, id, -1))}
+                onDescer={() => guardar(mover(disp, id, 1))}
+                onColuna={() => guardar(trocarColuna(disp, id))}
+                onRemover={() => guardar(remover(disp, id))}
+                onComecar={() => setAArrastar(id)}
+                onAcabar={() => {
+                  setAArrastar(null);
+                  setAlvo(null);
+                }}
+                onPorCima={(metadeDeCima) => {
+                  if (!aArrastar) return;
+                  const antes = metadeDeCima ? id : (ids[i + 1] ?? null);
+                  if (alvo?.col !== col || alvo.antes !== antes) setAlvo({ col, antes });
+                }}
+                onLargar={largar}
+              >
+                {vazio(el) ? (
+                  <div className="rounded-2xl border border-border bg-surface-raised p-5 text-xs text-muted-foreground">
+                    {tmh.vazioAgora}
+                  </div>
+                ) : (
+                  el
+                )}
+              </ModuloEditavel>
+            </Fragment>
           );
         })}
+        {aArrastar && alvo?.col === col && alvo.antes === null && <Marca />}
+        {aArrastar && (
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (alvo?.col !== col || alvo.antes !== null) setAlvo({ col, antes: null });
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              largar();
+            }}
+            className="h-16 rounded-2xl border border-dashed border-border"
+          />
+        )}
         <button
           type="button"
           onClick={() => setCatalogo(col)}
@@ -1004,29 +1042,71 @@ function ModuloEditavel({
   primeiro,
   ultimo,
   coluna,
+  aArrastar,
   onSubir,
   onDescer,
   onColuna,
   onRemover,
+  onComecar,
+  onAcabar,
+  onPorCima,
+  onLargar,
   children,
 }: {
   nome: string;
   primeiro: boolean;
   ultimo: boolean;
   coluna: Coluna;
+  aArrastar: boolean;
   onSubir: () => void;
   onDescer: () => void;
   onColuna: () => void;
   onRemover: () => void;
+  onComecar: () => void;
+  onAcabar: () => void;
+  onPorCima: (metadeDeCima: boolean) => void;
+  onLargar: () => void;
   children: ReactNode;
 }) {
   const tmh = useT().modulosHoje;
+  // Só se arrasta pela pega: o resto do módulo (botões, nota) continua a funcionar.
+  const caixa = useRef<HTMLDivElement>(null);
   const b =
     "inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent disabled:opacity-30";
   return (
-    <div className="rounded-[20px] border-2 border-dashed border-border p-1.5">
+    <div
+      ref={caixa}
+      onDragOver={(e) => {
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        onPorCima(e.clientY < r.top + r.height / 2);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        onLargar();
+      }}
+      className={`rounded-[20px] border-2 border-dashed border-border p-1.5 transition-opacity ${aArrastar ? "opacity-40" : ""}`}
+    >
       <div className="mb-1.5 flex items-center justify-between gap-2 px-1.5">
-        <span className="truncate text-[11px] font-medium text-muted-foreground">{nome}</span>
+        <span className="flex min-w-0 items-center gap-1">
+          <span
+            role="img"
+            aria-label={`${tmh.arrastar}: ${nome}`}
+            title={tmh.arrastar}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", nome);
+              if (caixa.current) e.dataTransfer.setDragImage(caixa.current, 24, 16);
+              onComecar();
+            }}
+            onDragEnd={onAcabar}
+            className="hidden cursor-grab rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground active:cursor-grabbing lg:inline-flex"
+          >
+            <GripVertical className="h-4 w-4" />
+          </span>
+          <span className="truncate text-[11px] font-medium text-muted-foreground">{nome}</span>
+        </span>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
@@ -1075,4 +1155,8 @@ function ModuloEditavel({
       <div className="pointer-events-auto">{children}</div>
     </div>
   );
+}
+
+function Marca() {
+  return <div className="h-1 rounded-full bg-foreground" aria-hidden />;
 }

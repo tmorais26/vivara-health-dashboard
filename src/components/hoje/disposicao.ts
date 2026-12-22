@@ -196,3 +196,19 @@ export function useDisposicao(membroId: string | undefined) {
 
   return { disposicao, guardar, nota, guardarNota, erro };
 }
+
+/** Arrastar e largar: põe `id` na coluna `col`, antes de `antesDe` (ou no fim). */
+export function colocar(
+  d: Disposicao,
+  id: ModuloId,
+  col: Coluna,
+  antesDe: ModuloId | null,
+): Disposicao {
+  if (id === antesDe) return d;
+  const sem = remover(d, id);
+  const l = [...sem[col]];
+  const i = antesDe ? l.indexOf(antesDe) : -1;
+  if (i < 0) l.push(id);
+  else l.splice(i, 0, id);
+  return { ...sem, [col]: l };
+}
