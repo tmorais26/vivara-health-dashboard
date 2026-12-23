@@ -781,7 +781,7 @@ function HojePage() {
       case "faturacaoMes":
         return faturacao;
       case "validacoes":
-        return clinico && !!atual?.espaco.ia_transcricao;
+        return clinico && (!!atual?.espaco.ia_transcricao || !!atual?.espaco.ia_plano);
       default:
         return true;
     }

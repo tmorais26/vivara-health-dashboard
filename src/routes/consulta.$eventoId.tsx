@@ -17,6 +17,8 @@ import { Editor, ListaRegistos } from "@/components/ficha/FichaUtente";
 import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
 import { BarraUtente } from "@/components/ficha/BarraUtente";
 import { ContextoConsulta } from "@/components/ficha/ContextoConsulta";
+import { PlanoUtente } from "@/components/ficha/PlanoUtente";
+import { limparPassos, type PassoProposto } from "@/lib/plano-ia.functions";
 import { useIdioma, useT } from "@/lib/i18n";
 import { e_clinico, useAlinharEspaco, useSessao } from "@/lib/sessao";
 import { euros } from "@/lib/faturacao";
@@ -48,16 +50,26 @@ function ConsultaPage() {
     id: string;
     conteudo: { s: string; o: string; a: string; p: string };
   } | null>(null);
+  const [rascunhoPlano, setRascunhoPlano] = useState<{
+    id: string;
+    passos: PassoProposto[];
+  } | null>(null);
   // Vindo de «Validações»: carrega o rascunho por aprovar no diário da consulta.
   useEffect(() => {
     if (!rascunhoParam) return;
     void supabase
       .from("rascunhos_ia")
-      .select("id, conteudo, estado")
+      .select("id, tipo, conteudo, estado")
       .eq("id", rascunhoParam)
       .maybeSingle()
       .then(({ data }) => {
-        if (data?.estado === "pendente" && data.conteudo)
+        if (data?.estado !== "pendente" || !data.conteudo) return;
+        if (data.tipo === "plano")
+          setRascunhoPlano({
+            id: data.id,
+            passos: limparPassos((data.conteudo as { passos?: unknown }).passos),
+          });
+        else
           setRascunho({
             id: data.id,
             conteudo: data.conteudo as { s: string; o: string; a: string; p: string },
@@ -284,6 +296,13 @@ function ConsultaPage() {
                   onApagado={carregar}
                 />
               </section>
+            )}
+            {sigo && (
+              <PlanoUtente
+                utente={utente}
+                consultaId={consulta.id}
+                rascunhoInicial={rascunhoPlano}
+              />
             )}
           </div>
           {sigo && (

@@ -20,7 +20,8 @@ type Item = {
   estado: string;
   criado_em: string;
   consulta_id: string | null;
-  conteudo: { s?: string; a?: string } | null;
+  tipo: string;
+  conteudo: { s?: string; a?: string; passos?: { texto: string }[] } | null;
   utentes: { nome: string } | null;
   consultas: { inicio: string } | null;
 };
@@ -37,7 +38,9 @@ function ValidacoesPage() {
     await limparRascunhosIa({ data: { membroId: atual.id } }).catch(() => null);
     const { data } = await supabase
       .from("rascunhos_ia")
-      .select("id, estado, criado_em, consulta_id, conteudo, utentes(nome), consultas(inicio)")
+      .select(
+        "id, tipo, estado, criado_em, consulta_id, conteudo, utentes(nome), consultas(inicio)",
+      )
       .eq("espaco_id", atual.espaco_id)
       .in("estado", ["pendente", "a_processar", "erro"])
       .order("criado_em", { ascending: false })
@@ -85,13 +88,15 @@ function ValidacoesPage() {
                     {r.utentes?.nome ?? "—"}
                   </div>
                   <div className="mt-0.5 text-xs text-muted-foreground">
-                    {tv.diarioConsulta}
+                    {r.tipo === "plano" ? tv.plano : tv.diarioConsulta}
                     {r.consultas ? ` · ${tv.consulta(soData(r.consultas.inicio, idioma))}` : ""}
                     {` · ${dataHora(r.criado_em, idioma)}`}
                   </div>
                   {r.estado === "pendente" && r.conteudo && (
                     <p className="mt-1.5 line-clamp-2 text-sm text-foreground/80">
-                      {r.conteudo.s || r.conteudo.a}
+                      {r.tipo === "plano"
+                        ? (r.conteudo.passos ?? []).map((p) => p.texto).join(" · ")
+                        : r.conteudo.s || r.conteudo.a}
                     </p>
                   )}
                 </div>

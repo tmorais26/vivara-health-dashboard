@@ -24,6 +24,7 @@ import { Documentos } from "@/components/ficha/Documentos";
 import { Medicacao } from "@/components/ficha/Medicacao";
 import { Analises } from "@/components/ficha/Analises";
 import { Pendencias } from "@/components/ficha/Pendencias";
+import { PlanoUtente } from "@/components/ficha/PlanoUtente";
 import { EditarUtenteModal } from "@/components/ficha/EditarUtenteModal";
 import { RegistoAcessos, useRegistarAcessoFicha } from "@/components/ficha/RegistoAcessos";
 import { ResumoConsulta } from "@/components/ficha/ResumoConsulta";
@@ -46,7 +47,15 @@ import {
 } from "@/lib/dados";
 
 type Tab =
-  "resumo" | "notas" | "consultas" | "analises" | "medicacao" | "whoop" | "documentos" | "conta";
+  | "resumo"
+  | "notas"
+  | "consultas"
+  | "plano"
+  | "analises"
+  | "medicacao"
+  | "whoop"
+  | "documentos"
+  | "conta";
 type Partilhas = Record<string, string[]>;
 
 type Notas = "diario" | "outros" | "observacoes";
@@ -56,6 +65,7 @@ const SEPARADORES: Tab[] = [
   "resumo",
   "notas",
   "consultas",
+  "plano",
   "analises",
   "medicacao",
   "whoop",
@@ -253,6 +263,7 @@ export function FichaUtente({
     { id: "resumo", label: tf.tabResumo, mostrar: true },
     { id: "notas", label: tf.tabNotas, mostrar: true },
     { id: "consultas", label: tf.tabConsultas, mostrar: true },
+    { id: "plano", label: t.plano.tab, mostrar: sigo },
     { id: "analises", label: t.analises.tab, mostrar: sigo },
     { id: "medicacao", label: t.medicacao.tab, mostrar: sigo },
     { id: "whoop", label: t.whoop.tab, mostrar: sigo && naApp },
@@ -593,6 +604,7 @@ export function FichaUtente({
               </Bloco>
             </div>
           )}
+          {tab === "plano" && sigo && <PlanoUtente utente={utente} />}
           {tab === "analises" && sigo && <Analises utente={utente} nomeDe={nomeDe} />}
           {tab === "medicacao" && sigo && <Medicacao utente={utente} nomeDe={nomeDe} />}
           {tab === "whoop" && sigo && <WhoopFicha utenteId={utente.id} />}
