@@ -190,3 +190,11 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Faixas que deslizam na horizontal (filtros, separadores) sem barra de deslocamento visível. */
+@utility sem-barra {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

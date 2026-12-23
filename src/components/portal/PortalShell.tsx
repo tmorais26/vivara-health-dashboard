@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Users,
   Sparkles,
+  Menu,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "./LanguageToggle";
@@ -201,7 +202,7 @@ export function PortalShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar — sempre visível em <lg, mesmo nas rotas com header próprio */}
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-surface-raised px-4 py-2.5 lg:hidden">
-          <Link to="/" className="flex items-center gap-2">
+          <Link to="/hoje" className="flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-state-ok" />
             <span className="font-serif text-sm text-foreground">Vivara Health</span>
           </Link>
@@ -241,35 +242,124 @@ export function PortalShell({
   );
 }
 
+// Separadores de baixo em ecrãs estreitos (<lg): os quatro destinos do dia a dia
+// e «Mais» com o resto (Validações, Insights, Equipa, Mensagens, Definições, Sair),
+// para que nenhuma página fique inacessível no telemóvel.
+const PRINCIPAIS_MOVEL = new Set(["/hoje", "/", "/agenda", "/notificacoes"]);
+
 export function MobileNavTabs() {
-  // Bottom tabs para viewports estreitos (<lg). Manter visível abaixo da sidebar fixa.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const items = useNavItems().filter((i) => !i.soDesktop);
+  const navigate = useNavigate();
+  const t = useT();
+  const todos = useNavItems();
+  const [aberto, setAberto] = useState(false);
+  const principais = todos.filter((i) => PRINCIPAIS_MOVEL.has(i.to));
+  const resto = todos.filter((i) => !PRINCIPAIS_MOVEL.has(i.to));
+  const ativo = (it: NavItem) => (it.match ? it.match(pathname) : pathname === it.to);
+  const maisAtivo = resto.some(ativo);
+  const maisBadge = resto.reduce((n, i) => n + (i.badge ?? 0), 0);
+
+  useEffect(() => setAberto(false), [pathname]);
+  useEffect(() => {
+    if (!aberto) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false);
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [aberto]);
+
+  async function sair() {
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", search: { saiu: 1 } });
+  }
+
+  const separador = "relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px]";
+  const Contador = ({ n }: { n?: number }) =>
+    n ? (
+      <span className="tabular absolute -right-2 -top-1.5 inline-flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-state-alert px-1 text-[9px] font-medium text-primary-foreground">
+        {n}
+      </span>
+    ) : null;
+
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-border bg-surface-raised lg:hidden">
-      {items.map((it) => {
-        const active = it.match ? it.match(pathname) : pathname === it.to;
-        return (
+    <>
+      {aberto && (
+        <div
+          className="fixed inset-0 z-30 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.nav.mais}
+        >
+          <button
+            type="button"
+            aria-label={t.nav.fechar}
+            className="absolute inset-0 bg-foreground/20"
+            onClick={() => setAberto(false)}
+          />
+          <div className="absolute inset-x-0 bottom-[57px] rounded-t-2xl border-t border-border bg-surface-raised p-3 shadow-lg">
+            <ul className="space-y-1">
+              {resto.map((it) => (
+                <li key={it.to}>
+                  <Link
+                    to={it.to}
+                    className={`flex items-center justify-between rounded-xl px-3 py-3 text-sm ${
+                      ativo(it) ? "bg-accent text-foreground" : "text-foreground hover:bg-accent/50"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <it.icon className="h-4 w-4 text-muted-foreground" />
+                      {it.label}
+                    </span>
+                    {it.badge ? (
+                      <span className="tabular rounded-full bg-foreground/10 px-2 py-0.5 text-[11px] font-medium">
+                        {it.badge}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+              <li className="mt-1 border-t border-border pt-1">
+                <button
+                  type="button"
+                  onClick={sair}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-muted-foreground hover:bg-accent/50"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {t.nav.sair}
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[57px] auto-cols-fr grid-flow-col border-t border-border bg-surface-raised lg:hidden">
+        {principais.map((it) => (
           <Link
             key={it.to}
             to={it.to}
-            className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] ${
-              active ? "text-foreground" : "text-muted-foreground"
-            }`}
+            aria-current={ativo(it) ? "page" : undefined}
+            className={`${separador} ${ativo(it) ? "text-foreground" : "text-muted-foreground"}`}
           >
             <span className="relative">
               <it.icon className="h-4 w-4" />
-              {it.badge ? (
-                <span className="tabular absolute -right-2 -top-1.5 inline-flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-state-alert px-1 text-[9px] font-medium text-primary-foreground">
-                  {it.badge}
-                </span>
-              ) : null}
+              <Contador n={it.badge} />
             </span>
             {it.label}
           </Link>
-        );
-      })}
-    </div>
+        ))}
+        <button
+          type="button"
+          aria-expanded={aberto}
+          onClick={() => setAberto((v) => !v)}
+          className={`${separador} ${maisAtivo || aberto ? "text-foreground" : "text-muted-foreground"}`}
+        >
+          <span className="relative">
+            <Menu className="h-4 w-4" />
+            <Contador n={maisBadge} />
+          </span>
+          {t.nav.mais}
+        </button>
+      </nav>
+    </>
   );
 }
 

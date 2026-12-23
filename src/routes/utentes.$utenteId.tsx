@@ -277,7 +277,7 @@ function DashboardUtente() {
         </nav>
 
         {/* Body */}
-        <main className="mx-auto max-w-[1440px] px-8 py-8 pb-24 lg:pb-8">
+        <main className="mx-auto max-w-[1440px] px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
           {mainTab === "consultas-docs" ? (
             cdSub === "consultas" ? (
               <ConsultasPanel utente={utente} />

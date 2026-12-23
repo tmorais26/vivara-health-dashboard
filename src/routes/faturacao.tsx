@@ -141,15 +141,25 @@ function FaturacaoPage() {
           </p>
         )}
 
-        <nav role="tablist" className="mt-6 flex gap-1 overflow-x-auto border-b border-border">
+        <nav
+          role="tablist"
+          className="sem-barra -mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0"
+        >
           {separadores.map((s) => (
             <button
               key={s}
               role="tab"
               type="button"
               aria-selected={separador === s}
-              onClick={() => setSeparador(s)}
-              className={`relative whitespace-nowrap px-4 py-3 text-sm ${separador === s ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              onClick={(e) => {
+                setSeparador(s);
+                e.currentTarget.scrollIntoView({
+                  block: "nearest",
+                  inline: "nearest",
+                  behavior: "smooth",
+                });
+              }}
+              className={`relative shrink-0 whitespace-nowrap px-3 py-3 text-sm sm:px-4 ${separador === s ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               {s === "comissoes" && !faturacao ? tg.tabs.honorarios : tg.tabs[s]}
               {separador === s && (
@@ -170,7 +180,7 @@ function FaturacaoPage() {
                 type="button"
                 aria-pressed={periodo === p}
                 onClick={() => setPeriodo(p)}
-                className={`rounded-full px-3 py-1 text-xs ${periodo === p ? "bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
+                className={`rounded-full px-3 py-1 text-xs ${periodo === p ? "border border-foreground bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
               >
                 {tf.periodos[p]}
               </button>
@@ -189,7 +199,7 @@ function FaturacaoPage() {
                 type="button"
                 aria-pressed={periodoI === p}
                 onClick={() => setPeriodoI(p)}
-                className={`rounded-full px-3 py-1 text-xs ${periodoI === p ? "bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
+                className={`rounded-full px-3 py-1 text-xs ${periodoI === p ? "border border-foreground bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
               >
                 {t.insights.periodos[p]}
               </button>
@@ -212,7 +222,7 @@ function FaturacaoPage() {
                 type="button"
                 aria-pressed={periodoG === p}
                 onClick={() => setPeriodoG(p)}
-                className={`rounded-full px-3 py-1 text-xs ${periodoG === p ? "bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
+                className={`rounded-full px-3 py-1 text-xs ${periodoG === p ? "border border-foreground bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
               >
                 {tg.periodos[p]}
               </button>

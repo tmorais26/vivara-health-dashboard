@@ -25,6 +25,7 @@ import { useIdioma, useT } from "@/lib/i18n";
 import { pedeAcao, useNotificacoesDb } from "@/lib/notificacoes";
 import { dataHora, soData, type NotificacaoDb } from "@/lib/dados";
 import { useSessao } from "@/lib/sessao";
+import { CabecalhoPagina } from "@/components/portal/CabecalhoPagina";
 import { euros } from "@/lib/faturacao";
 
 export const Route = createFileRoute("/notificacoes")({
@@ -230,29 +231,32 @@ function NotificacoesPage() {
   return (
     <PortalShell>
       <main className="mx-auto max-w-[760px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
-          <h1 className="font-serif text-3xl text-foreground sm:text-4xl">{tn.titulo}</h1>
-          <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
-            {(["porTratar", "naoLidas", "todas"] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={filtroAtivo === f}
-                onClick={() => {
-                  setFiltro(f);
-                  setSel(new Set());
-                }}
-                className={`rounded-full px-3 py-1 text-xs ${filtroAtivo === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                {f === "todas"
-                  ? tn.filtroTodas
-                  : f === "naoLidas"
-                    ? tn.filtroNaoLidas(naoLidas)
-                    : tn.filtroPorTratar(porTratar)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <CabecalhoPagina
+          titulo={tn.titulo}
+          className="mb-4 sm:mb-6"
+          acoes={
+            <div className="flex gap-1 rounded-full border border-border bg-surface-raised p-0.5">
+              {(["porTratar", "naoLidas", "todas"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={filtroAtivo === f}
+                  onClick={() => {
+                    setFiltro(f);
+                    setSel(new Set());
+                  }}
+                  className={`rounded-full px-3 py-1 text-xs ${filtroAtivo === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {f === "todas"
+                    ? tn.filtroTodas
+                    : f === "naoLidas"
+                      ? tn.filtroNaoLidas(naoLidas)
+                      : tn.filtroPorTratar(porTratar)}
+                </button>
+              ))}
+            </div>
+          }
+        />
 
         {visiveis.length > 0 && (
           <div className="mb-2 flex min-h-9 flex-wrap items-center gap-2 px-1">
@@ -333,7 +337,7 @@ function NotificacoesPage() {
                         <button
                           type="button"
                           onClick={() => abrir(n)}
-                          className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-2 pr-5 text-left hover:bg-accent/60"
+                          className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-2 pr-4 text-left hover:bg-accent/60 sm:pr-5"
                         >
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground">
                             <Icone className="h-4 w-4" />
@@ -354,8 +358,12 @@ function NotificacoesPage() {
                               {detalhe(n)}
                             </span>
                           </span>
+                          {/* Já agrupadas por dia: basta a hora. */}
                           <span className="tabular shrink-0 text-[11px] text-muted-foreground">
-                            {dataHora(n.criada_em, idioma)}
+                            {new Date(n.criada_em).toLocaleTimeString(
+                              idioma === "pt" ? "pt-PT" : "en-GB",
+                              { hour: "2-digit", minute: "2-digit" },
+                            )}
                           </span>
                         </button>
                       </li>

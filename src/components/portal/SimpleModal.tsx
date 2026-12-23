@@ -47,7 +47,7 @@ export function SimpleModal({
         aria-modal="true"
         className={`relative w-full ${widths[width]} overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-2xl`}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
+        <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
           <div>
             <h3 className="font-serif text-xl text-foreground">{title}</h3>
             {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
@@ -55,12 +55,15 @@ export function SimpleModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar"
             className="rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
-        <div className="max-h-[70vh] overflow-y-auto px-6 py-5">{children}</div>
+        <div className="max-h-[calc(100dvh-9rem)] overflow-y-auto px-5 py-5 has-[.acoes-modal]:pb-0 sm:max-h-[75vh] sm:px-6">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -68,7 +71,8 @@ export function SimpleModal({
 
 export function ModalActions({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-5 flex items-center justify-end gap-2 border-t border-border pt-4">
+    // Fica presa ao fundo da caixa: em formulários longos os botões estão sempre à vista.
+    <div className="acoes-modal sticky bottom-0 z-10 -mx-5 mt-5 flex items-center justify-end gap-2 border-t border-border bg-surface-raised px-5 py-4 sm:-mx-6 sm:px-6">
       {children}
     </div>
   );

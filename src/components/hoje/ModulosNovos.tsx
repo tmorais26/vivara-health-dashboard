@@ -410,21 +410,23 @@ export function ModuloProximos7() {
         <>
           <ul className="space-y-1.5">
             {dias.map((d, i) => (
-              <li key={i} className="flex items-center gap-3 text-sm">
-                <span className="w-20 shrink-0 text-xs capitalize text-muted-foreground">
+              <li key={i} className="flex items-center gap-2 text-sm sm:gap-3">
+                <span className="w-[4.75rem] shrink-0 whitespace-nowrap text-xs capitalize text-muted-foreground sm:w-20">
                   {d.dia.toLocaleDateString(local, { weekday: "short", day: "numeric" })}
                 </span>
-                <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-accent">
+                <span className="relative h-2 min-w-10 flex-1 overflow-hidden rounded-full bg-accent">
                   <span
                     className="absolute inset-y-0 left-0 rounded-full bg-foreground/70"
                     style={{ width: `${(d.n / max) * 100}%` }}
                   />
                 </span>
-                <span className="w-28 shrink-0 text-right text-xs text-foreground">
+                <span
+                  className={`w-[5.5rem] shrink-0 text-right text-xs ${d.n ? "text-foreground" : "text-muted-foreground"}`}
+                >
                   {tp.consultas(d.n)}
                 </span>
                 {clinico && !semHorario && (
-                  <span className="w-20 shrink-0 text-right text-[11px] text-muted-foreground">
+                  <span className="w-[4.5rem] shrink-0 text-right text-[11px] text-muted-foreground">
                     {d.ausente
                       ? tp.ausente
                       : d.livres === null
