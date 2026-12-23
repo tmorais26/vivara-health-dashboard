@@ -371,19 +371,23 @@ export function FichaUtente({
               <button
                 type="button"
                 onClick={() => setChatOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:bg-accent"
+                aria-label={tf.chat}
+                title={tf.chat}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-accent sm:px-3.5"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
-                {tf.chat}
+                <span className="hidden sm:inline">{tf.chat}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setEditarOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:bg-accent"
+              aria-label={t.editarUtente.botao}
+              title={t.editarUtente.botao}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-accent sm:px-3.5"
             >
               <Pencil className="h-3.5 w-3.5" />
-              {t.editarUtente.botao}
+              <span className="hidden sm:inline">{t.editarUtente.botao}</span>
             </button>
             <button
               type="button"
@@ -434,7 +438,10 @@ export function FichaUtente({
           </p>
         )}
 
-        <nav role="tablist" className="mt-6 flex gap-1 overflow-x-auto border-b border-border">
+        <nav
+          role="tablist"
+          className="sem-barra -mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0"
+        >
           {tabs
             .filter((x) => x.mostrar)
             .map((x) => (
@@ -443,8 +450,15 @@ export function FichaUtente({
                 role="tab"
                 type="button"
                 aria-selected={tab === x.id}
-                onClick={() => setTab(x.id)}
-                className={`relative whitespace-nowrap px-4 py-3 text-sm ${tab === x.id ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                onClick={(e) => {
+                  setTab(x.id);
+                  e.currentTarget.scrollIntoView({
+                    block: "nearest",
+                    inline: "nearest",
+                    behavior: "smooth",
+                  });
+                }}
+                className={`relative shrink-0 whitespace-nowrap px-3 py-3 text-sm sm:px-4 ${tab === x.id ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 {x.label}
                 {tab === x.id && (
@@ -735,7 +749,9 @@ export function ListaRegistos({
                   className={`rounded-full px-2 py-0.5 ${r.visibilidade === "privado" ? "bg-state-warn-soft text-state-warn" : "bg-accent text-foreground"}`}
                 >
                   {r.visibilidade === "privado"
-                    ? `${tf.privado} · ${tf.partilhadoCom(quem.length)}`
+                    ? quem.length
+                      ? `${tf.privado} · ${tf.partilhadoCom(quem.length)}`
+                      : tf.privado
                     : tf.publico}
                 </span>
                 {podeApagar?.(r) && (

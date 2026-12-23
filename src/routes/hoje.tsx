@@ -80,6 +80,7 @@ type Recibo = {
 type Dados = {
   hoje: ConsultaDb[];
   amanha: ConsultaDb[];
+  amanhaTotal: number;
   porFechar: ConsultaDb[];
   vagas: ConsultaDb[];
   espera: number;
@@ -290,6 +291,7 @@ function HojePage() {
     setDados({
       hoje: cHoje.data ?? [],
       amanha: (cAmanha.data ?? []).filter((c) => c.confirmacao !== "confirmada"),
+      amanhaTotal: (cAmanha.data ?? []).length,
       porFechar: cFechar.data ?? [],
       vagas: cVagas.data ?? [],
       espera: esp.count ?? 0,
@@ -516,7 +518,7 @@ function HojePage() {
           amanha: () => (
             <Cartao icone={CalendarClock} titulo={th.amanhaPorConfirmar(dados.amanha.length)}>
               {dados.amanha.length === 0 ? (
-                <Vazio>{th.amanhaTudo}</Vazio>
+                <Vazio>{th.amanhaTudo(dados.amanhaTotal)}</Vazio>
               ) : (
                 <>
                   <p className="mb-2 text-[11px] text-muted-foreground">{th.amanhaAjuda}</p>
@@ -555,21 +557,18 @@ function HojePage() {
                 <p className="mb-2 text-xs text-muted-foreground">{th.porFecharAjuda}</p>
                 <ul className="divide-y divide-border">
                   {(verTodasFechar ? dados.porFechar : dados.porFechar.slice(0, 3)).map((c) => (
-                    <li
-                      key={c.id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-2"
-                    >
+                    <li key={c.id} className="flex items-center justify-between gap-3 py-2">
                       <Link
                         to="/consulta/$eventoId"
                         params={{ eventoId: c.id }}
-                        className="text-sm text-foreground hover:underline"
+                        className="flex min-w-0 flex-col text-sm text-foreground hover:underline sm:flex-row sm:items-baseline sm:gap-2"
                       >
-                        {nome(c.utente_id)}
-                        <span className="ml-2 text-xs text-muted-foreground">
+                        <span className="truncate">{nome(c.utente_id)}</span>
+                        <span className="text-xs text-muted-foreground">
                           {soData(c.inicio, idioma)}
                         </span>
                       </Link>
-                      <span className="flex items-center gap-1.5">
+                      <span className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void fechar(c.id, "realizada")}

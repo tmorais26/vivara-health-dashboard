@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Info,
@@ -463,18 +464,33 @@ export function EscolherMes({
   const escolhido = /^\d{4}-\d{2}$/.test(valor) ? valor : null;
   const [aberto, setAberto] = useState(false);
   const [ano, setAno] = useState(escolhido ? Number(escolhido.slice(0, 4)) : hoje.getFullYear());
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => {
+      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false);
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberto]);
   const rotulo = escolhido
     ? `${ti.meses[Number(escolhido.slice(5, 7)) - 1]} ${escolhido.slice(0, 4)}`
     : ti.escolherMes;
   return (
-    <div className="relative">
+    <div ref={caixa} className="relative">
       <button
         type="button"
         aria-expanded={aberto}
         onClick={() => setAberto((x) => !x)}
-        className={`rounded-full px-3 py-1 text-xs ${escolhido ? "bg-foreground text-background" : "border border-border text-foreground hover:bg-accent"}`}
+        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs ${escolhido ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-accent"}`}
       >
-        {rotulo} ▾
+        {rotulo}
+        <ChevronDown className="h-3 w-3" />
       </button>
       {aberto && (
         <div className="absolute left-0 z-20 mt-1 w-60 rounded-xl border border-border bg-background p-3 shadow-lg">

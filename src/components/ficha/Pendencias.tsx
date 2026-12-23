@@ -120,8 +120,15 @@ export function Pendencias({
         }
       }
 
-      // Exames pedidos sem resultado.
+      // Exames pedidos sem resultado. O mesmo exame pedido mais de uma vez (por exemplo,
+      // duas requisições) aparece uma só vez, com a data do pedido mais antigo.
+      const porExame = new Map<string, Tables<"pedidos_exame">>();
       for (const p of pedidos) {
+        const k = p.descricao.trim().toLowerCase();
+        const ant = porExame.get(k);
+        if (!ant || p.pedido_em < ant.pedido_em) porExame.set(k, p);
+      }
+      for (const p of porExame.values()) {
         const atrasado = p.prazo
           ? p.prazo < hoje
           : agora - new Date(p.pedido_em).getTime() > 30 * DIA;
@@ -221,8 +228,8 @@ export function Pendencias({
           {itens.map((i) => {
             const I = Icone[i.gravidade];
             return (
-              <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="flex items-start gap-2 text-sm text-foreground">
+              <li key={i.id} className="flex items-start justify-between gap-3 py-2">
+                <span className="flex min-w-0 items-start gap-2 text-sm text-foreground">
                   <I className={`mt-0.5 h-4 w-4 shrink-0 ${cor[i.gravidade]}`} />
                   {i.texto}
                 </span>
@@ -231,7 +238,7 @@ export function Pendencias({
                     <Link
                       to="/consulta/$eventoId"
                       params={{ eventoId: i.acao.consultaId }}
-                      className="rounded-full border border-border px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
+                      className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
                     >
                       {i.acao.rotulo}
                     </Link>
@@ -239,7 +246,7 @@ export function Pendencias({
                     <button
                       type="button"
                       onClick={() => (i.acao!.marcar ? onMarcar() : onIrPara(i.acao!.tab!))}
-                      className="rounded-full border border-border px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
+                      className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
                     >
                       {i.acao.rotulo}
                     </button>

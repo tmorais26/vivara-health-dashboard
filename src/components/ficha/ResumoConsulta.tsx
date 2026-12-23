@@ -35,7 +35,7 @@ export function ResumoConsulta({ utenteId }: { utenteId: string }) {
     // Aviso de que a função existe, só para quem a pode ligar e até o dispensar.
     if (!e_admin(atual) || avisoDispensado) return null;
     return (
-      <section className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-surface-raised px-5 py-3 text-xs text-muted-foreground">
+      <section className="flex flex-col items-start gap-1 rounded-2xl border border-dashed border-border bg-surface-raised px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
         <span>
           <Sparkles className="mr-1.5 inline h-3.5 w-3.5" />
           {tr.desligadoAdmin}{" "}
@@ -46,7 +46,7 @@ export function ResumoConsulta({ utenteId }: { utenteId: string }) {
         <button
           type="button"
           onClick={dispensarAviso}
-          className="shrink-0 rounded-full px-2 py-1 hover:bg-accent hover:text-foreground"
+          className="-ml-2 shrink-0 rounded-full px-2 py-1 hover:bg-accent hover:text-foreground sm:ml-0"
         >
           {tr.naoMostrar}
         </button>

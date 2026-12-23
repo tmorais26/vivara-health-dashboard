@@ -216,7 +216,7 @@ function Index() {
               <div
                 role="group"
                 aria-label={tu.situacao}
-                className="flex flex-wrap rounded-full border border-border bg-surface-raised p-0.5 text-xs"
+                className="sem-barra flex max-w-full overflow-x-auto rounded-full border border-border bg-surface-raised p-0.5 text-xs"
               >
                 {(["todos", "marcada", "semVisita", "fora", "exames"] as const).map((f) => (
                   <button
@@ -224,7 +224,7 @@ function Index() {
                     type="button"
                     aria-pressed={situacao === f}
                     onClick={() => setSituacao(f)}
-                    className={`rounded-full px-3 py-1.5 ${situacao === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 ${situacao === f ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     {tu.situacoes[f]}
                   </button>
@@ -235,7 +235,7 @@ function Index() {
                 <select
                   value={ordem}
                   onChange={(e) => setOrdem(e.target.value as Ordem)}
-                  className="rounded-full border border-border bg-surface-raised px-3 py-1.5 text-xs text-foreground"
+                  className="h-8 rounded-full border border-border bg-surface-raised px-3 text-xs text-foreground"
                 >
                   <option value="nome">{tu.ordNome}</option>
                   <option value="proxima">{tu.ordProxima}</option>

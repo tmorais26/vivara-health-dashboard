@@ -5,7 +5,12 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { soData } from "@/lib/dados";
-import { formatarNumero } from "@/lib/marcadores";
+import {
+  foraDoAlvo,
+  formatarIntervalo,
+  formatarNumero,
+  normalizarMarcador,
+} from "@/lib/marcadores";
 import { useIdioma, useT } from "@/lib/i18n";
 
 type Nota = { id: string; texto: string; criado_em: string };
@@ -16,6 +21,8 @@ type Fora = {
   unidade: string | null;
   ref_min: number | null;
   ref_max: number | null;
+  /** Alvo definido pelo médico e o valor está dentro dele: mostra-se, mas sem alarme. */
+  noAlvo?: string;
 };
 type Anterior = { id: string; inicio: string; motivo: string | null; estado: string };
 
@@ -70,17 +77,35 @@ export function ContextoConsulta({
       setAnteriores((c.data as Anterior[] | null) ?? []);
       const ult = (a.data ?? [])[0] as { id: string; data_colheita: string } | undefined;
       if (!ult) return setFora(null);
-      const { data: rs } = await supabase
-        .from("resultados")
-        .select("id, marcador, valor, unidade, ref_min, ref_max")
-        .eq("analise_id", ult.id);
+      const [{ data: rs }, { data: alvos }] = await Promise.all([
+        supabase
+          .from("resultados")
+          .select("id, marcador, valor, unidade, ref_min, ref_max")
+          .eq("analise_id", ult.id),
+        supabase
+          .from("alvos_marcador")
+          .select("marcador, alvo_min, alvo_max")
+          .eq("utente_id", utenteId),
+      ]);
       if (!vivo) return;
-      const itens = ((rs ?? []) as Fora[]).filter(
-        (r) =>
-          r.valor !== null &&
-          ((r.ref_min !== null && r.valor < r.ref_min) ||
-            (r.ref_max !== null && r.valor > r.ref_max)),
+      const alvoDe = new Map(
+        (alvos ?? [])
+          .filter((x) => x.alvo_min !== null || x.alvo_max !== null)
+          .map((x) => [normalizarMarcador(x.marcador), x]),
       );
+      const itens = ((rs ?? []) as Fora[])
+        .filter(
+          (r) =>
+            r.valor !== null &&
+            ((r.ref_min !== null && r.valor < r.ref_min) ||
+              (r.ref_max !== null && r.valor > r.ref_max)),
+        )
+        .map((r) => {
+          const alvo = alvoDe.get(normalizarMarcador(r.marcador));
+          return alvo && !foraDoAlvo(r.valor, alvo.alvo_min, alvo.alvo_max)
+            ? { ...r, noAlvo: formatarIntervalo(alvo.alvo_min, alvo.alvo_max) }
+            : r;
+        });
       setFora({ data: ult.data_colheita, itens });
     })();
     return () => {
@@ -119,8 +144,17 @@ export function ContextoConsulta({
               const baixo = r.ref_min !== null && (r.valor as number) < r.ref_min;
               return (
                 <li key={r.id} className="flex items-baseline justify-between gap-2">
-                  <span className="text-foreground">{r.marcador}</span>
-                  <span className="whitespace-nowrap font-medium tabular-nums text-state-alert">
+                  <span className="text-foreground">
+                    {r.marcador}
+                    {r.noAlvo && (
+                      <span className="ml-1.5 text-[11px] text-muted-foreground">
+                        {tx.noAlvo(r.noAlvo)}
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className={`whitespace-nowrap font-medium tabular-nums ${r.noAlvo ? "text-muted-foreground" : "text-state-alert"}`}
+                  >
                     {baixo ? "↓" : "↑"} {formatarNumero(r.valor as number)}
                     {r.unidade ? ` ${r.unidade}` : ""}
                   </span>

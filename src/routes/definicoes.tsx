@@ -26,7 +26,8 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { e_admin, e_clinico, useSessao } from "@/lib/sessao";
+import { e_admin, e_clinico, useSessao, useSessaoOpcional } from "@/lib/sessao";
+import { CabecalhoPagina } from "@/components/portal/CabecalhoPagina";
 import { definirUsarAgenda, usePrefsMedico } from "@/lib/medico-prefs";
 import { exportarEspaco } from "@/lib/exportacao";
 import { ImportarUtentesModal } from "@/components/portal/ImportarUtentesModal";
@@ -69,17 +70,11 @@ function Grupo({
 function DefinicoesPage() {
   const t = useT();
   const td = t.definicoes;
+  const sessao = useSessaoOpcional();
   return (
     <PortalShell>
       <main className="mx-auto max-w-[1100px] px-4 py-6 pb-24 sm:px-6 sm:py-10 lg:pb-10">
-        <div className="mb-6 sm:mb-8">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {t.comum.portal}
-          </div>
-          <h1 className="font-serif mt-2 text-3xl text-foreground sm:text-4xl">
-            {t.definicoes.titulo}
-          </h1>
-        </div>
+        <CabecalhoPagina contexto={sessao?.atual?.espaco.nome} titulo={t.definicoes.titulo} />
 
         <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
           {/* Índice: salta para cada grupo (no telemóvel fica em linha, no topo). */}

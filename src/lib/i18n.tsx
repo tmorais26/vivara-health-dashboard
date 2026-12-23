@@ -25,6 +25,8 @@ export function setIdioma(novo: Idioma) {
   } catch {
     // ignore
   }
+  if (typeof document !== "undefined")
+    document.documentElement.lang = novo === "en" ? "en" : "pt-PT";
   for (const l of listeners) l();
 }
 
@@ -46,6 +48,8 @@ const pt = {
     definicoes: "Definições",
     sair: "Sair",
     dadosSaude: "Dados de saúde · uso profissional",
+    mais: "Mais",
+    fechar: "Fechar",
   },
   comum: {
     versaoNova: "Há uma versão nova da Vivara. Recarregue a página para continuar.",
@@ -1035,6 +1039,7 @@ const pt = {
     erro: "Não foi possível preparar",
     rever: "Rever e aprovar",
     rejeitar: "Rejeitar",
+    descartar: "Descartar",
     confirmarRejeitar: "Rejeitar este rascunho? O texto proposto é apagado.",
     consulta: (d: string) => `Consulta de ${d}`,
   },
@@ -1044,6 +1049,7 @@ const pt = {
     semNota: "Ainda sem notas anteriores.",
     foraRef: (d: string) => `Fora da referência · análise de ${d}`,
     foraRefSem: "Fora da referência",
+    noAlvo: (a: string) => `no alvo (${a})`,
     semAnalises: "Sem análises registadas.",
     tudoDentro: "Todos os valores da última análise dentro da referência.",
     anteriores: "Consultas anteriores",
@@ -2094,7 +2100,12 @@ const pt = {
     verAgenda: "Ver agenda",
     semConsultas: "Sem consultas marcadas para hoje.",
     amanhaPorConfirmar: (n: number) => (n === 0 ? "Amanhã" : `Amanhã · ${n} por confirmar`),
-    amanhaTudo: "Todas as consultas de amanhã estão confirmadas (ou não há nenhuma).",
+    amanhaTudo: (n: number) =>
+      n === 0
+        ? "Não há consultas marcadas para amanhã."
+        : n === 1
+          ? "A consulta de amanhã está confirmada."
+          : `As ${n} consultas de amanhã estão confirmadas.`,
     amanhaAjuda:
       "Pode copiar a ligação de confirmação e enviá-la por SMS ou WhatsApp a quem ainda não respondeu.",
     porFechar: (n: number) => `${n} consulta${n === 1 ? "" : "s"} por fechar`,
@@ -2675,6 +2686,8 @@ const en: Dicionario = {
     definicoes: "Settings",
     sair: "Sign out",
     dadosSaude: "Health data · professional use",
+    mais: "More",
+    fechar: "Close",
   },
   comum: {
     versaoNova: "A new version of Vivara is available. Reload the page to continue.",
@@ -3650,6 +3663,7 @@ const en: Dicionario = {
     erro: "Couldn't prepare",
     rever: "Review and approve",
     rejeitar: "Reject",
+    descartar: "Discard",
     confirmarRejeitar: "Reject this draft? The proposed text is deleted.",
     consulta: (d: string) => `Appointment on ${d}`,
   },
@@ -3659,6 +3673,7 @@ const en: Dicionario = {
     semNota: "No previous notes yet.",
     foraRef: (d: string) => `Out of range · labs from ${d}`,
     foraRefSem: "Out of range",
+    noAlvo: (a: string) => `on target (${a})`,
     semAnalises: "No labs recorded.",
     tudoDentro: "All values in the latest labs are within range.",
     anteriores: "Previous appointments",
@@ -4688,7 +4703,12 @@ const en: Dicionario = {
     verAgenda: "Open calendar",
     semConsultas: "No appointments today.",
     amanhaPorConfirmar: (n: number) => (n === 0 ? "Tomorrow" : `Tomorrow · ${n} not confirmed`),
-    amanhaTudo: "All of tomorrow's appointments are confirmed (or there are none).",
+    amanhaTudo: (n: number) =>
+      n === 0
+        ? "No appointments booked for tomorrow."
+        : n === 1
+          ? "Tomorrow's appointment is confirmed."
+          : `All ${n} of tomorrow's appointments are confirmed.`,
     amanhaAjuda:
       "You can copy the confirmation link and send it by SMS or WhatsApp to those who haven't replied.",
     porFechar: (n: number) => `${n} appointment${n === 1 ? "" : "s"} not closed`,

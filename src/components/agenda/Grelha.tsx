@@ -261,10 +261,11 @@ export function Grelha({
             {horas.map((h) => (
               <div
                 key={h}
-                className="absolute right-1.5 -translate-y-1/2 text-[11px] tabular text-muted-foreground"
+                // A primeira hora fica encostada ao topo (centrada na linha, seria cortada).
+                className={`absolute right-1.5 text-[11px] tabular text-muted-foreground ${h === de ? "translate-y-0.5" : "-translate-y-1/2"}`}
                 style={{ top: y(h) }}
               >
-                {h === de ? "" : hhmm(h)}
+                {hhmm(h)}
               </div>
             ))}
           </div>
