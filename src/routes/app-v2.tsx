@@ -2689,7 +2689,8 @@ function LevarButton({ marker }: { marker: BioMarker }) {
   const { L } = useLang();
   const { go, showToast } = useNav();
   const levar = useLevar();
-  if (!marker.points || marker.points.length === 0) return null;
+  // Só faz sentido levar marcadores com pelo menos uma colheita (reais ou de demonstração).
+  if (!(marker.points?.length || marker.spark?.length)) return null;
   const on = levar.has(marker.name);
   return (
     <div style={{margin: "0 20px 14px", display: "flex", gap: 8, flexWrap: "wrap"}}>
@@ -2704,6 +2705,17 @@ function LevarButton({ marker }: { marker: BioMarker }) {
       {on && <button type="button" className="rv-device-btn" data-tone="ghost" onClick={() => go("levar")}>{L("Ver a lista", "See the list")}</button>}
     </div>
   );
+}
+
+/** As 4 colheitas que o ecrã do marcador mostra na demonstração (mesmas datas e laboratórios). */
+function pontosDemo(m: BioMarker | undefined): MarkerPoint[] {
+  const sp = m?.spark ?? [];
+  if (!m || sp.length < 3) return [];
+  const v = Number(m.value);
+  return ([
+    ["2025-09-14", "CUF", sp[0]], ["2025-12-06", "CUF", sp[sp.length - 3]],
+    ["2026-02-18", "Synlab", sp[sp.length - 2]], [DEMO_PANEL_ISO, "Synlab", Number.isFinite(v) ? v : sp[sp.length - 1]],
+  ] as Array<[string, string, number]>).map(([iso, lab, value]) => ({ iso, value, unit: m.unit, lab }) as MarkerPoint);
 }
 
 function LevarConsultaScreen() {
@@ -2724,7 +2736,7 @@ function LevarConsultaScreen() {
 
   const rows = levar.items.map((it) => {
     const m = markers.find((x) => x.name === it.marker);
-    const pts = (m?.points ?? []).map((p) => {
+    const pts = (m?.points?.length ? m.points : pontosDemo(m)).map((p) => {
       const dc = ciclo.on && MARCADORES_CICLO.has(it.marker) ? diaDoCiclo(ciclo.ps, p.iso.slice(0, 10)) : null;
       return { iso: p.iso, value: p.value, unit: p.unit, lab: dc ? [p.lab, L(`dia ${dc} do ciclo`, `cycle day ${dc}`)].filter(Boolean).join(" · ") : p.lab };
     });
@@ -2842,7 +2854,10 @@ function LevarConsultaScreen() {
             </button>
           </div>
           {erroPdf && <div className="rv-src-note" role="alert" style={{margin: "10px 20px 0"}}>{L("Não foi possível criar o PDF. Feche e abra este ecrã de novo.", "Couldn't create the PDF. Close and reopen this screen.")}</div>}
-          <div className="rv-doc-foot" style={{textAlign: "left", margin: "10px 20px 0"}}>
+          <button type="button" className="rv-link-row" onClick={() => go("data")}>
+            {Icon.plus} {L("Juntar outro marcador", "Add another marker")}
+          </button>
+          <div className="rv-doc-foot" style={{textAlign: "left", margin: "4px 20px 0"}}>
             {L("A lista fica só neste telemóvel.", "The list stays on this phone only.")}
           </div>
         </>
@@ -2922,6 +2937,9 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
           </div>
         </div>
 
+        {/* A ação principal do marcador fica logo debaixo do valor, à vista. */}
+        <LevarButton marker={m} />
+
         {(() => { const def = infoMarcador(m.name); return def ? (
           <div className="rv-marker-oque">
             <div className="rv-marker-oque-head">{L("O que é", "What it is")}</div>
@@ -2991,7 +3009,6 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
 
         {real && <WhoopAntesDaColheita iso={real[real.length - 1].iso} />}
 
-        <LevarButton marker={m} />
 
         {medido && (
           <div className="rv-marker-history">
@@ -6066,9 +6083,9 @@ function MarcarView({ clinicas, onBack, onDone }: { clinicas: ClinicaApp[]; onBa
   const back = () => {
     setErr(null); setNotice(null);
     if (clinic && servico && prof && inicio && step === "confirmar") { setStep("hora"); return; }
-    if (inicio) { setInicio(null); return; }
-    if (prof && !onlyOneProf) { setProf(null); return; }
-    if (servico) { setServico(null); return; }
+    // No ecrã da hora, voltar é ir ao passo anterior (não só desmarcar a hora).
+    if (prof && !onlyOneProf) { setInicio(null); setProf(null); return; }
+    if (servico) { setInicio(null); setProf(onlyOneProf ? prof : null); setServico(null); return; }
     if (clinic && bookable.length > 1) { setClinic(null); setPage(null); setProf(null); return; }
     onBack();
   };
@@ -6197,7 +6214,19 @@ function MarcarView({ clinicas, onBack, onDone }: { clinicas: ClinicaApp[]; onBa
       </>
     );
   }
-  return <SubScreen title={L("Marcar consulta", "Book an appointment")} onBack={back}>{body}</SubScreen>;
+  // Progresso: os passos que esta marcação tem (sem clínica ou profissional quando só há um).
+  const passos = [bookable.length > 1 ? "clinica" : null, "servico", onlyOneProf ? null : "prof", "hora", "confirmar"].filter(Boolean) as string[];
+  const atual = !clinic ? "clinica" : !servico ? "servico" : !prof ? "prof" : step === "confirmar" && inicio ? "confirmar" : "hora";
+  const n = Math.max(0, passos.indexOf(atual)) + 1;
+  return (
+    <SubScreen title={L("Marcar consulta", "Book an appointment")} onBack={back}>
+      <div className="rv-passos" role="progressbar" aria-valuemin={1} aria-valuemax={passos.length} aria-valuenow={n} aria-label={L(`Passo ${n} de ${passos.length}`, `Step ${n} of ${passos.length}`)}>
+        <div className="rv-passos-barra">{passos.map((p, i) => <span key={p} data-feito={i < n}/>)}</div>
+        <span className="rv-passos-txt">{L(`Passo ${n} de ${passos.length}`, `Step ${n} of ${passos.length}`)}</span>
+      </div>
+      {body}
+    </SubScreen>
+  );
 }
 
 function useConsultasData() {
@@ -8957,6 +8986,140 @@ function SignupScreen({ onBack, onDone, initialInvite = "", initialConvite = "" 
   );
 }
 
+// ─── Recuperar a palavra-passe ───────────────────────
+// O link do email volta à app com ?nova-palavra-passe; o Supabase abre uma
+// sessão de recuperação e a pessoa escolhe a palavra-passe nova. A resposta ao
+// pedido é sempre a mesma, haja ou não conta com esse email.
+const PARAM_NOVA = "nova-palavra-passe";
+/** Voltou do link de recuperação (pelo parâmetro da app ou pelo sinal que o Supabase põe no link). */
+function voltaDeRecuperacao(): boolean {
+  try { return new URLSearchParams(window.location.search).has(PARAM_NOVA) || /type=recovery/.test(window.location.hash); } catch { return false; }
+}
+
+function RecuperarScreen({ onBack }: { onBack: () => void }) {
+  const { L } = useLang();
+  const [email, setEmail] = useState("");
+  const [estado, setEstado] = useState<"form" | "a_enviar" | "enviado" | "erro">("form");
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEstado("a_enviar");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/app-v2?${PARAM_NOVA}=1` });
+      // Limite de pedidos ou email inválido não se distinguem de «enviado», para não revelar contas.
+      setEstado(error && /fetch|network/i.test(error.message) ? "erro" : "enviado");
+    } catch { setEstado("erro"); }
+  };
+  return (
+    <div className="rv-screen">
+      <StatusBar />
+      <div className="rv-login-top" style={{justifyContent: "space-between"}}>
+        <button className="rv-header-btn" type="button" onClick={onBack} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
+        <LangToggle />
+      </div>
+      <div className="rv-login">
+        <div className="rv-login-mark">V</div>
+        {estado === "enviado" ? (
+          <>
+            <div className="rv-login-title" role="status">{L("Veja o seu email", "Check your email")}</div>
+            <p className="rv-login-sub" style={{maxWidth: 300, lineHeight: 1.5}}>
+              {L(`Se houver uma conta com ${email.trim()}, enviámos um link para escolher uma palavra-passe nova. O link é válido durante uma hora. Veja também a pasta de spam.`,
+                 `If there is an account for ${email.trim()}, we've sent a link to choose a new password. The link is valid for one hour. Check your spam folder too.`)}
+            </p>
+            <button className="rv-cta-primary rv-login-btn" style={{maxWidth: 320, marginTop: 24}} type="button" onClick={onBack}>{L("Voltar a entrar", "Back to sign in")}</button>
+          </>
+        ) : (
+          <>
+            <div className="rv-login-title">{L("Recuperar o acesso", "Recover access")}</div>
+            <div className="rv-login-sub">{L("Enviamos-lhe um link para escolher uma palavra-passe nova.", "We'll send you a link to choose a new password.")}</div>
+            <form className="rv-login-form" onSubmit={enviar}>
+              <label className="rv-login-label" htmlFor="rv-rec-email">{L("Email", "Email")}</label>
+              <input id="rv-rec-email" className="rv-login-input" type="email" autoComplete="username" inputMode="email" autoFocus
+                placeholder={L("o seu email", "your email")} value={email} onChange={(e) => setEmail(e.target.value)} required/>
+              {estado === "erro" && <div className="rv-login-error" role="alert">{L("Sem ligação ao servidor. Tente de novo.", "No connection to the server. Please try again.")}</div>}
+              <button className="rv-cta-primary rv-login-btn" type="submit" disabled={estado === "a_enviar"}>
+                {estado === "a_enviar" ? L("A enviar…", "Sending…") : L("Enviar link", "Send link")}
+              </button>
+            </form>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NovaPalavraPasseScreen({ onFeita, onBack }: { onFeita: () => void; onBack: () => void }) {
+  const { L } = useLang();
+  const [pass, setPass] = useState("");
+  const [rep, setRep] = useState("");
+  const [ver, setVer] = useState(false);
+  const [sessao, setSessao] = useState<"?" | "sim" | "nao">("?");
+  const [erro, setErro] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    // O Supabase lê o link e abre a sessão de recuperação; dá-lhe um momento.
+    const ver = async () => {
+      for (let i = 0; i < 10 && vivo; i++) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) { if (vivo) setSessao("sim"); return; }
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      if (vivo) setSessao("nao");
+    };
+    void ver();
+    return () => { vivo = false; };
+  }, []);
+  const guardar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErro(null);
+    if (pass.length < 8) { setErro(L("Use pelo menos 8 caracteres.", "Use at least 8 characters.")); return; }
+    if (pass !== rep) { setErro(L("As duas palavras-passe não são iguais.", "The two passwords don't match.")); return; }
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pass }).catch(() => ({ error: new Error("rede") }));
+    setBusy(false);
+    if (!error) { onFeita(); return; }
+    setErro(/weak|pwned|leaked/i.test(error.message)
+      ? L("Essa palavra-passe é fácil de adivinhar. Escolha outra.", "That password is easy to guess. Choose another one.")
+      : /same|different/i.test(error.message)
+        ? L("Escolha uma palavra-passe diferente da anterior.", "Choose a password different from your previous one.")
+        : L("Não foi possível guardar. Tente de novo.", "We couldn't save it. Please try again."));
+  };
+  return (
+    <div className="rv-screen">
+      <StatusBar />
+      <div className="rv-login-top"><LangToggle /></div>
+      <div className="rv-login">
+        <div className="rv-login-mark">V</div>
+        {sessao === "nao" ? (
+          <>
+            <div className="rv-login-title" role="alert">{L("O link já não é válido", "This link is no longer valid")}</div>
+            <p className="rv-login-sub" style={{maxWidth: 300, lineHeight: 1.5}}>{L("Os links de recuperação servem uma vez e duram uma hora. Peça um novo.", "Recovery links work once and last one hour. Ask for a new one.")}</p>
+            <button className="rv-cta-primary rv-login-btn" style={{maxWidth: 320, marginTop: 24}} type="button" onClick={onBack}>{L("Voltar a entrar", "Back to sign in")}</button>
+          </>
+        ) : (
+          <>
+            <div className="rv-login-title">{L("Nova palavra-passe", "New password")}</div>
+            <div className="rv-login-sub">{L("Pelo menos 8 caracteres.", "At least 8 characters.")}</div>
+            <form className="rv-login-form" onSubmit={guardar}>
+              <label className="rv-login-label" htmlFor="rv-nova-1">{L("Palavra-passe nova", "New password")}</label>
+              <div className="rv-login-passwrap">
+                <input id="rv-nova-1" className="rv-login-input" type={ver ? "text" : "password"} autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} required minLength={8}/>
+                <button type="button" className="rv-login-eye" onClick={() => setVer((v) => !v)} aria-label={ver ? L("Esconder palavra-passe", "Hide password") : L("Mostrar palavra-passe", "Show password")}>{ver ? <svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9 s2.5-4.5 7-4.5 S16 9 16 9 s-2.5 4.5-7 4.5 S2 9 2 9z" stroke="currentColor" strokeWidth="1.4" fill="none"/><circle cx="9" cy="9" r="2" stroke="currentColor" strokeWidth="1.4" fill="none"/></svg> : <svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9 s2.5-4.5 7-4.5 S16 9 16 9 s-2.5 4.5-7 4.5 S2 9 2 9z" stroke="currentColor" strokeWidth="1.4" fill="none"/><circle cx="9" cy="9" r="2" stroke="currentColor" strokeWidth="1.4" fill="none"/><path d="M3 3 L15 15" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>}</button>
+              </div>
+              <label className="rv-login-label" htmlFor="rv-nova-2">{L("Repetir", "Repeat")}</label>
+              <input id="rv-nova-2" className="rv-login-input" type={ver ? "text" : "password"} autoComplete="new-password" value={rep} onChange={(e) => setRep(e.target.value)} required/>
+              {erro && <div className="rv-login-error" role="alert">{erro}</div>}
+              <button className="rv-cta-primary rv-login-btn" type="submit" disabled={busy || sessao !== "sim"}>
+                {busy ? L("A guardar…", "Saving…") : sessao === "?" ? L("A abrir o link…", "Opening the link…") : L("Guardar e entrar", "Save and sign in")}
+              </button>
+            </form>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function SignupDoneScreen({ email, onLogin }: { email: string; onLogin: () => void }) {
   const { L } = useLang();
   return (
@@ -10050,7 +10213,7 @@ function LangToggle({ className = "" }: { className?: string }) {
   );
 }
 
-function LoginScreen({ onDemo, onReal, onSignup }: { onDemo: () => void; onReal: () => void; onSignup: () => void }) {
+function LoginScreen({ onDemo, onReal, onSignup, onEsqueci }: { onDemo: () => void; onReal: () => void; onSignup: () => void; onEsqueci: () => void }) {
   const { t, L } = useLang();
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
@@ -10108,6 +10271,7 @@ function LoginScreen({ onDemo, onReal, onSignup }: { onDemo: () => void; onReal:
                 : <svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9 s2.5-4.5 7-4.5 S16 9 16 9 s-2.5 4.5-7 4.5 S2 9 2 9z" stroke="currentColor" strokeWidth="1.4" fill="none"/><circle cx="9" cy="9" r="2" stroke="currentColor" strokeWidth="1.4" fill="none"/><path d="M3 3 L15 15" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>}
             </button>
           </div>
+          <button type="button" className="rv-link-btn rv-login-forgot" onClick={onEsqueci}>{L("Esqueci-me da palavra-passe", "I forgot my password")}</button>
           {error && <div className="rv-login-error" role="alert">{error}</div>}
           <button className="rv-cta-primary rv-login-btn" type="submit" disabled={busy}>
             {busy ? t("login.submitting") : t("login.submit")}
@@ -10583,7 +10747,7 @@ function AppV2Page() {
   }, []);
   // "none": ainda não entrou; "demo": conta de demonstração; "real": Supabase.
   const [mode, setMode] = useState<"none" | AccountMode>("none");
-  const [authView, setAuthView] = useState<"login" | "signup" | "signup-done">("login");
+  const [authView, setAuthView] = useState<"login" | "signup" | "signup-done" | "recuperar" | "nova">("login");
   const [signupEmail, setSignupEmail] = useState("");
   // ?codigo=VIV-… e ?convite=<uuid> (ligação do médico ou /registo): abrem o
   // registo já preenchido; o convite fica guardado até a conta estar criada.
@@ -10604,6 +10768,7 @@ function AppV2Page() {
       const wantsSignup = new URLSearchParams(window.location.search).has("registo");
       if (params.codigo || params.convite) setPrefill(params);
       if (params.codigo || params.convite || wantsSignup) setAuthView("signup");
+      if (voltaDeRecuperacao()) setAuthView("nova");
       if (sessionStorage.getItem(LOGIN_STORAGE_KEY) === "1") setMode("demo");
       const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
       if (savedLang === "pt" || savedLang === "en") setLangState(savedLang);
@@ -10773,8 +10938,12 @@ function AppV2Page() {
   useEffect(() => {
     let alive = true;
     try { if (sessionStorage.getItem(LOGIN_STORAGE_KEY) === "1") return; } catch { /* privado */ }
+    // Regresso do link de recuperação: primeiro escolhe a palavra-passe nova.
+    if (voltaDeRecuperacao()) return;
+    // O Supabase pode já ter lido o link antes desta verificação: o evento diz-nos na mesma.
+    const { data: escuta } = supabase.auth.onAuthStateChange((ev) => { if (ev === "PASSWORD_RECOVERY") { alive = false; setMode("none"); setAuthView("nova"); } });
     supabase.auth.getSession().then(({ data }) => { if (alive && data.session) void enterReal(); }).catch(() => {});
-    return () => { alive = false; };
+    return () => { alive = false; escuta.subscription.unsubscribe(); };
   }, [enterReal]);
 
   // Depois do registo, já com sessão e com a conta em ordem: aplica o convite ou
@@ -10826,7 +10995,12 @@ function AppV2Page() {
         }}/>
       );
       if (authView === "signup-done") return <SignupDoneScreen email={signupEmail} onLogin={() => setAuthView("login")}/>;
-      return <LoginScreen onDemo={() => setMode("demo")} onReal={() => { entrouComPalavraPasse.current = true; void enterReal(); }} onSignup={() => setAuthView("signup")}/>;
+      if (authView === "recuperar") return <RecuperarScreen onBack={() => setAuthView("login")}/>;
+      if (authView === "nova") return <NovaPalavraPasseScreen onFeita={() => {
+        try { const u = new URL(window.location.href); u.searchParams.delete(PARAM_NOVA); window.history.replaceState(null, "", u.pathname + u.search); } catch { /* sem URL */ }
+        setAuthView("login"); entrouComPalavraPasse.current = true; void enterReal();
+      }} onBack={() => { void supabase.auth.signOut().catch(() => {}); setAuthView("login"); }}/>;
+      return <LoginScreen onDemo={() => setMode("demo")} onReal={() => { entrouComPalavraPasse.current = true; void enterReal(); }} onSignup={() => setAuthView("signup")} onEsqueci={() => setAuthView("recuperar")}/>;
     }
     if (mode === "real") {
       if (accountState === "error") return (

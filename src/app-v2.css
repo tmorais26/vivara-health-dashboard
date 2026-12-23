@@ -2577,3 +2577,10 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-body::after { content: ""; display: block; height: 72px; }
 /* Tarefas feitas: o visto e o cinzento chegam; riscar o texto torna-o difícil de ler. */
 .rv-plan-row[data-done="true"] .rv-plan-name, .rv-upcoming-prep-row[data-done="true"] { text-decoration: none; }
+.rv-login-forgot { align-self: flex-end; margin: 2px 0 6px; padding: 10px 0; font-size: 13px; color: var(--fg-70); background: none; border: 0; cursor: pointer; }
+/* Progresso de um fluxo com vários passos */
+.rv-passos { display: flex; align-items: center; gap: 10px; margin: 0 20px 14px; }
+.rv-passos-barra { flex: 1; display: flex; gap: 4px; }
+.rv-passos-barra span { flex: 1; height: 4px; border-radius: 2px; background: var(--fg-10); }
+.rv-passos-barra span[data-feito="true"] { background: var(--lime-fill, var(--lime)); }
+.rv-passos-txt { font-size: 11.5px; color: var(--fg-50); font-variant-numeric: tabular-nums; white-space: nowrap; }
