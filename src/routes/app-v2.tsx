@@ -168,6 +168,7 @@ const useLang = () => useContext(LangCtx);
 
 // ─── Icons ───────────────────────────────────────────
 const Icon = {
+  card:     <svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="4" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M2 7.5 H16 M5 11 H8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>,
   search:   <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="8" cy="8" r="5" stroke="currentColor" strokeWidth="1.6" fill="none"/><path d="M12 12 L16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>,
   bell:     <svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 8 a4 4 0 0 1 8 0 v3 l1 2 H4 l1-2 z M7.5 14 a1.5 1.5 0 0 0 3 0" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round"/></svg>,
   settings: <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="2" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M9 1 V3.5 M9 14.5 V17 M1 9 H3.5 M14.5 9 H17 M3.4 3.4 L5.2 5.2 M12.8 12.8 L14.6 14.6 M3.4 14.6 L5.2 12.8 M12.8 5.2 L14.6 3.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>,
@@ -754,9 +755,9 @@ function PlanoHoje() {
           );
         })}
       </div>
-      <a style={{display: "block", textAlign: "center", marginTop: 10, fontSize: 12, color: "var(--fg-50)", cursor: "pointer", fontWeight: 500}} onClick={() => go("nutricao")}>
-        {L("Nutrição & Suplementos — dose, objetivo e histórico","Nutrition & Supplements — dose, goal and history")}
-      </a>
+      <button type="button" className="rv-link-row" onClick={() => go("nutricao")}>
+        {L("Nutrição e suplementos: dose, objetivo e histórico","Nutrition & supplements: dose, goal and history")} {Icon.chev}
+      </button>
     </section>
   );
 }
@@ -2300,7 +2301,7 @@ function DadosScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
         <div className="rv-header-title">{t("data.title")}</div>
         <button className="rv-header-btn" onClick={() => go("pesquisa")} aria-label={t("data.search")}>{Icon.search}</button>
       </header>
@@ -2897,9 +2898,9 @@ function MarkerDetail({ marker }: { marker?: BioMarker }) {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => back("data")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{m.name}</div>
-        <div style={{width: 36}} />
+        <div style={{width: 44}} />
       </header>
 
       <div className="rv-body">
@@ -3232,9 +3233,9 @@ function SintomasScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => back("data")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Sintomas", "Symptoms")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body">
@@ -3259,7 +3260,7 @@ function SintomasScreen() {
             <div className="rv-diary-label">{L("Intensidade", "Intensity")}</div>
             <div className="rv-energy-row" style={{marginBottom: 16}}>
               {Array.from({length: 5}).map((_, i) => (
-                <button key={i} type="button" className="rv-energy-dot" data-active={i <= formIntensity - 1} onClick={() => setFormIntensity(i + 1)}/>
+                <button key={i} type="button" className="rv-energy-dot" data-active={i <= formIntensity - 1} aria-label={L(`Intensidade ${i + 1} de 5`, `Intensity ${i + 1} of 5`)} aria-pressed={i <= formIntensity - 1} onClick={() => setFormIntensity(i + 1)}/>
               ))}
               <span className="rv-energy-label">{formIntensity}/5</span>
             </div>
@@ -3647,7 +3648,7 @@ function RegistosScreen({ initialView = "lista" }: { initialView?: "lista" | "ca
       <header className="rv-header">
         <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Registos","Records")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body">
@@ -3949,7 +3950,7 @@ function DocumentoScreen({ docId, fecharParaInicio = false }: { docId?: string; 
         <header className="rv-header">
           {voltarBtn}
           <div className="rv-header-title">{L("Documento","Document")}</div>
-          <div style={{width: 36}}/>
+          <div style={{width: 44}}/>
         </header>
         <div className="rv-body"><div className="rv-up-center"><div className="rv-up-spinner"/></div></div>
       </div>
@@ -3964,7 +3965,7 @@ function DocumentoScreen({ docId, fecharParaInicio = false }: { docId?: string; 
       <header className="rv-header">
         {voltarBtn}
         <div className="rv-header-title">{doc.title}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body">
@@ -4237,7 +4238,7 @@ function ShareUploadScreen() {
           ? <button className="rv-header-btn" onClick={() => go("home")} aria-label={L("Fechar e ir para o Início","Close and go to Home")}>{CloseIcon}</button>
           : <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>}
         <div className="rv-header-title">{L("Carregar análise","Upload lab result")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <input
@@ -4695,7 +4696,7 @@ function ChatReal() {
       <header className="rv-header">
         <button className="rv-header-btn" onClick={() => back("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Mensagens", "Messages")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
       <div className="rv-body">
         {status !== "ready" && <ClinicState status={status} retry={() => setAttempt((n) => n + 1)} what="" />}
@@ -4807,7 +4808,7 @@ function ConversaReal({ c, onBack }: { c: Conversa; onBack: () => void }) {
             <div className="rv-msg-header-status">{c.profissionais ?? L("Equipa clínica", "Clinical team")}</div>
           </div>
         </div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body rv-msg-body">
@@ -4890,7 +4891,7 @@ function MensagensDemo() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header rv-msg-header">
-        <button className="rv-header-btn" onClick={() => back("home")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-msg-header-meta">
           <div className="rv-msg-header-avatar">SC</div>
           <div>
@@ -5226,7 +5227,7 @@ function CalendarioScreen() {
       <header className="rv-header">
         <button className="rv-header-btn" onClick={() => back("consultas")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Calendário", "Calendar")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body">
@@ -5542,7 +5543,7 @@ function AssistenteScreen() {
             <div className="rv-msg-header-status">{L("Os seus dados, ao alcance", "Your data, within reach")}</div>
           </div>
         </div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body rv-asst-body" ref={scrollRef}>
@@ -5624,9 +5625,9 @@ function DiarioScreen() {
       <div className="rv-screen">
         <StatusBar />
         <header className="rv-header">
-          <button className="rv-header-btn" onClick={() => back("home")}>{Icon.back}</button>
+          <button className="rv-header-btn" onClick={() => back("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
           <div className="rv-header-title">{L("Diário", "Diary")}</div>
-          <div style={{width: 36}}/>
+          <div style={{width: 44}}/>
         </header>
         <div className="rv-body">
           <div className="rv-schedule-done">
@@ -5651,7 +5652,7 @@ function DiarioScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => back("home")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("home")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Diário", "Diary")}</div>
         <button className="rv-header-btn" onClick={() => go("consultas")} aria-label={L("Consultas", "Appointments")}>{Icon.cal}</button>
       </header>
@@ -5673,7 +5674,7 @@ function DiarioScreen() {
           <div className="rv-diary-label">{L("Energia", "Energy")}</div>
           <div className="rv-energy-row">
             {Array.from({length: 5}).map((_, i) => (
-              <button key={i} className="rv-energy-dot" data-active={i <= energy} onClick={() => setEnergy(i)}/>
+              <button key={i} type="button" className="rv-energy-dot" data-active={i <= energy} aria-label={L(`Energia ${i + 1} de 5`, `Energy ${i + 1} of 5`)} aria-pressed={i <= energy} onClick={() => setEnergy(i)}/>
             ))}
             <span className="rv-energy-label">{[L("muito baixa","very low"),L("baixa","low"),L("média","medium"),L("boa","good"),L("alta","high")][energy]}</span>
           </div>
@@ -6826,7 +6827,7 @@ function ConsultationSummary() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => back("alerts")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("alerts")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Consulta · 22 abr", "Appointment · 22 Apr")}</div>
         <button className="rv-header-btn" onClick={() => shareNative({ title: L("Consulta · 22 abr", "Appointment · 22 Apr"), text: L("Resumo da consulta de 22 abr (Vivara)", "Summary of 22 Apr appointment (Vivara)"), toast: showToast })} aria-label={L("Partilhar", "Share")}>{Icon.share}</button>
       </header>
@@ -6896,9 +6897,9 @@ function ScheduleAnalysis() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <button className="rv-header-btn" onClick={() => back("alerts")}>{Icon.back}</button>
+        <button className="rv-header-btn" onClick={() => back("alerts")} aria-label={L("Voltar", "Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Marcar reanálise", "Book re-test")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body">
@@ -7014,7 +7015,7 @@ function MedidasPerfil() {
   const stat = (label: string, v: string | null, unid: string, sub: string) => (
     <button type="button" className="rv-stat rv-stat-btn" onClick={abrir} aria-label={`${label}: ${v ?? "—"} ${unid}. ${L("Editar", "Edit")}`}>
       <div className="rv-stat-label">{label}</div>
-      <div className="rv-stat-value">{v ?? "—"}{v != null && unid && <span style={{fontSize: 10, color: "var(--fg-50)"}}>{unid}</span>}</div>
+      <div className="rv-stat-value">{v ?? "—"}{v != null && unid && <span style={{fontSize: 11, color: "var(--fg-50)"}}>{unid}</span>}</div>
       <div className="rv-stat-src">{sub}</div>
     </button>
   );
@@ -7076,9 +7077,9 @@ function PerfilScreen() {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
         <div className="rv-header-title">{t("profile.title")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body">
@@ -7117,7 +7118,7 @@ function PerfilScreen() {
             <span className="rv-chev">{Icon.chev}</span>
           </a>
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("pagamentos"); }}>
-            <div className="rv-list-icon">{Icon.doc}</div>
+            <div className="rv-list-icon">{Icon.card}</div>
             <div className="rv-list-text"><span className="rv-list-name">{L("Pagamentos","Payments")}</span><span className="rv-list-sub">{L("Por pagar e histórico","To pay and history")}</span></div>
             <span className="rv-chev">{Icon.chev}</span>
           </a>
@@ -7152,7 +7153,7 @@ function PerfilScreen() {
           <a className="rv-list-row" style={{cursor: "pointer"}} onClick={(e) => { e.preventDefault(); go("nutricao"); }}>
             <div className="rv-list-icon">{Icon.pill}</div>
             <div className="rv-list-text">
-              <span className="rv-list-name">{mode === "real" ? L("Nutrição","Nutrition") : L("Nutrição & Suplementos","Nutrition & Supplements")}</span>
+              <span className="rv-list-name">{mode === "real" ? L("Nutrição","Nutrition") : L("Nutrição e suplementos","Nutrition & supplements")}</span>
               <span className="rv-list-sub">{mode === "real" ? L("Orientação a partir das suas análises","Guidance from your lab results") : L("Dose, objetivo e histórico","Dose, goal and history")}</span>
             </div>
             <span className="rv-chev">{Icon.chev}</span>
@@ -7220,7 +7221,7 @@ function PerfilScreen() {
           </a>
         </div>
 
-        <div style={{textAlign: "center", fontSize: 10.5, color: "var(--fg-30)", padding: "16px 0 24px"}}>
+        <div style={{textAlign: "center", fontSize: 11, color: "var(--fg-30)", padding: "16px 0 24px"}}>
           {t("profile.version")}
         </div>
       </div>
@@ -7977,7 +7978,7 @@ function DispositivosScreen() {
       <header className="rv-header">
         <button className="rv-header-btn" onClick={() => back("profile")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Dispositivos","Devices")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body">
@@ -8044,7 +8045,7 @@ function DispositivosScreen() {
           ))}
         </div>
 
-        {!isRealAcc && <div style={{textAlign: "center", fontSize: 10.5, color: "var(--fg-50)", padding: "16px 0 24px"}}>
+        {!isRealAcc && <div style={{textAlign: "center", fontSize: 11, color: "var(--fg-50)", padding: "16px 0 24px"}}>
           {L("Não encontra o seu dispositivo? ","Can\u2019t find your device? ")}<a onClick={() => showToast(L("Pedido enviado · suporte@vivara.health","Request sent · support@vivara.health"))} style={{cursor:"pointer", color:"var(--accent)"}}>{L("Pedir suporte","Request support")}</a>
         </div>}
       </div>
@@ -8180,7 +8181,7 @@ function PesquisaScreen() {
       <header className="rv-header">
         <button className="rv-header-btn" onClick={() => back("data")} aria-label={L("Voltar","Back")}>{Icon.back}</button>
         <div className="rv-header-title">{L("Pesquisar nos seus dados","Search your data")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
 
       <div className="rv-body">
@@ -8307,7 +8308,7 @@ function SubScreen({ title, onBack, children }: { title: string; onBack: () => v
       <header className="rv-header">
         <button className="rv-header-btn" onClick={onBack} aria-label="Voltar">{Icon.back}</button>
         <div className="rv-header-title">{title}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
       <div className="rv-body">{children}<div style={{height: 80}}/></div>
     </div>
@@ -8705,14 +8706,17 @@ function renderScreen(route: NavRoute): ReactNode {
 }
 
 // ─── App Wrapper ─────────────────────────────────────
+const ASSISTENTE_EM = new Set<string>(["marker", "registos", "consultas", "exames", "documentos", "alerts", "nutricao"]);
+
 function AssistantFAB() {
   const { current, go } = useNav();
   const { L } = useLang();
   const currentRoute = typeof current === "string" ? current : current.route;
-  // Ecrãs com o seu próprio FAB local (mesma posição) escondem o FAB global,
-  // caso contrário o assistente fica por cima e bloqueia o botão do ecrã.
-  // No Início, a pergunta ao assistente já está em «O meu dia».
-  if (currentRoute === "home" || currentRoute === "assistente" || currentRoute === "messages" || currentRoute === "data" || currentRoute === "sintomas" || currentRoute === "ciclo" || currentRoute === "levar" || currentRoute === "bloqueio" || currentRoute.startsWith("w-")) return null;
+  // O assistente só aparece onde há dados sobre os quais perguntar. Nos ecrãs
+  // de definições e formulários, um botão flutuante tapa controlos (ex.: o
+  // «Escuro» do Perfil) sem acrescentar nada. No Início, a pergunta ao
+  // assistente já está em «O meu dia»; os Dados têm o seu próprio botão «+».
+  if (!ASSISTENTE_EM.has(currentRoute)) return null;
   return (
     <button className="rv-fab-global" onClick={() => go("assistente")} aria-label={L("Assistente Vivara", "Vivara Assistant")}>
       {Icon.sparkle}
@@ -9356,9 +9360,9 @@ function PlanosScreen({ estado, onChange, onLogout, onBack }: {
     <div className="rv-screen">
       <StatusBar />
       <header className="rv-header">
-        {(onBack || fase === "checkout") ? <button className="rv-header-btn" onClick={voltar} aria-label={L("Voltar","Back")}>{Icon.back}</button> : <div style={{width: 36}}/>}
+        {(onBack || fase === "checkout") ? <button className="rv-header-btn" onClick={voltar} aria-label={L("Voltar","Back")}>{Icon.back}</button> : <div style={{width: 44}}/>}
         <div className="rv-header-title">{L("Subscrição Vivara","Vivara subscription")}</div>
-        <div style={{width: 36}}/>
+        <div style={{width: 44}}/>
       </header>
       <div className="rv-body">
         {estado.sandbox && <div className="rv-plan-sandbox">{L("Modo de teste: nada é cobrado","Test mode: nothing is charged")}</div>}
@@ -9436,7 +9440,7 @@ function PlanosRoute() {
   const { go, showToast, back } = useNav();
   const { L } = useLang();
   const { sub, setSub } = useAccount();
-  if (!sub || !setSub) return <SubScreen title={L("Subscrição","Subscription")} onBack={() => back("subscricao")}><div className="rv-src-note" style={{margin: "0 20px"}}>{L("Indisponível.","Unavailable.")}</div></SubScreen>;
+  if (!sub || !setSub) return <SubScreen title={L("Subscrição","Subscription")} onBack={() => back("subscricao")}><div className="rv-empty-card" style={{margin: "0 20px"}}><strong>{L("Os planos aparecem depois de entrar na sua conta","Plans show once you sign in")}</strong><span>{L("Na demonstração não há subscrição para mudar.","There is no subscription to change in the demo.")}</span></div></SubScreen>;
   return <PlanosScreen estado={sub} onBack={() => back("subscricao")} onChange={(e) => { setSub(e); showToast(L("Subscrição ativa","Subscription active")); go("subscricao"); }}/>;
 }
 

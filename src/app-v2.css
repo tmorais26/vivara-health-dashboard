@@ -2520,3 +2520,60 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-marker-oque-head { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-50); margin-bottom: 6px; }
 .rv-marker-oque p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--fg); }
 .rv-marker-oque small { display: block; margin-top: 8px; font-size: 11.5px; color: var(--fg-50); }
+
+/* ─── Revisão de UX: alvos de toque, tamanho mínimo de letra, contraste ───
+   Alvos de toque: 44 px nos botões do cabeçalho e 40 px nos restantes.
+   Letra: nada abaixo de 11 px. Contraste dos cinzentos ≥ 4,5:1. */
+.rv-root { --fg-30: rgba(244,241,234,0.56); }
+.rv-root[data-theme="light"] { --fg-50: #5F5A52; --fg-30: #67625A; }
+.rv-header-btn, .rv-w-icon, .rv-cal-nav-btn { width: 44px; height: 44px; min-width: 44px; }
+.rv-msg-compose-send { width: 44px; height: 44px; min-width: 44px; }
+.rv-device-btn { min-height: 40px; padding: 8px 12px; font-size: 12.5px; }
+.rv-period-chip { min-height: 38px; padding-top: 8px; padding-bottom: 8px; }
+.rv-rec-group-head, .rv-rec-view { min-height: 44px; }
+.rv-energy-dot { width: 40px; height: 40px; }
+.rv-w-suggest-yes, .rv-w-suggest-no, .rv-w-date { min-height: 40px; }
+.rv-bioage-age-btn { min-width: 40px; min-height: 32px; }
+.rv-mon-name { font-size: 11px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+.rv-mon-chip { font-size: 11.5px; }
+.rv-rec-tag { font-size: 11px; }
+.rv-rec-date, .rv-rec-source, .rv-rec-group-count { font-size: 12px; }
+.rv-sub-section-head { font-size: 11.5px; }
+.rv-sym-axis-label, .rv-cal-wd, .rv-upcoming-month, .rv-ring-label, .rv-plan-group-head, .rv-w-tile-head, .rv-stat-label { font-size: 11px; }
+.rv-aviso-time, .rv-msg-time, .rv-supp-history-date, .rv-score-dim-label { font-size: 11.5px; }
+.rv-score-dim-tag { font-size: 10px; }
+.rv-tab-badge { font-size: 10.5px; background: #C2381B; color: #fff; }
+.rv-w-ask-text { white-space: normal; line-height: 1.3; }
+
+/* Revisão de UX, 2.ª ronda */
+.rv-root:not([data-theme="light"]) { --accent: #4D8DFF; }
+.rv-tab { font-size: 11px; }
+.rv-rec-tag { opacity: 1; }
+.rv-period-chip, .rv-diary-chip, .rv-lang-opt, .rv-asst-chip { min-height: 40px; }
+.rv-lang-opt { min-width: 44px; }
+.rv-w-start-btn { min-height: 44px; }
+.rv-msg-compose-attach { width: 44px; height: 44px; min-width: 44px; }
+.rv-w-avatar { width: 44px; height: 44px; }
+.rv-link-btn, .rv-notif-markall { padding-top: 10px; padding-bottom: 10px; margin-top: -10px; margin-bottom: -10px; }
+.rv-bioage-eyebrow, .rv-score-card-eyebrow { padding-top: 10px; padding-bottom: 10px; margin-top: -10px; margin-bottom: -10px; }
+.rv-stat-src, .rv-supp-note-head, .rv-supp-history-head, .rv-msg-day, .rv-msg-action-card-eyebrow, .rv-clinic-doc-eyebrow,
+.rv-next-when-month, .rv-next-eyebrow, .rv-insight-foot, .rv-bioage-method, .rv-score-card-disclaim { font-size: 11px; }
+.rv-score-dim-tag { font-size: 10.5px; }
+.rv-link-row { appearance: none; border: 0; background: none; width: 100%; min-height: 44px; margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 4px; font: 500 13px "Plus Jakarta Sans", system-ui, sans-serif; color: var(--fg-70); cursor: pointer; }
+.rv-link-row svg { width: 14px; height: 14px; }
+.rv-root:not([data-theme="light"]) { --violet: #A99BFF; }
+.rv-view-toggle button { min-height: 40px; }
+.rv-marker-period .rv-period-chip, .rv-dados-period .rv-period-chip { min-height: 40px; }
+.rv-marker-chart-axis, .rv-wd-axis { font-size: 11px; }
+
+/* Lista de laboratórios (e outras listas de ligações): o mesmo desenho das listas da app. */
+.rv-device-list { margin: 0 16px 16px; border-radius: 16px; background: var(--card-bg, var(--bg-elev-1)); border: 1px solid var(--line); overflow: hidden; }
+.rv-device-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 64px; }
+.rv-device-row + .rv-device-row { border-top: 1px solid var(--line); }
+.rv-device-icon { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--fg-10); color: var(--fg-70); }
+.rv-device-row .rv-device-btn { flex: none; }
+
+/* O botão do assistente não tapa o fim do conteúdo: há sempre espaço para o deixar passar. */
+.rv-body::after { content: ""; display: block; height: 72px; }
+/* Tarefas feitas: o visto e o cinzento chegam; riscar o texto torna-o difícil de ler. */
+.rv-plan-row[data-done="true"] .rv-plan-name, .rv-upcoming-prep-row[data-done="true"] { text-decoration: none; }
