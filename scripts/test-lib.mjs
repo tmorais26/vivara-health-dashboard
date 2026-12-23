@@ -41,6 +41,7 @@ const sc = await bundle("src/lib/score.ts", "score.mjs");
 const rep = await bundle("src/lib/repetida.ts", "repetida.mjs");
 const info = await bundle("src/lib/marcadores.info.ts", "marcadores-info.mjs");
 const aviso = await bundle("src/lib/whoop.aviso.ts", "whoop-aviso.mjs");
+const plano = await bundle("src/lib/plano.ts", "plano.mjs");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -777,6 +778,31 @@ test("só aceita avisos assinados pela Whoop e recentes", () => {
   assert.equal(aviso.lerAviso('{"user_id":1,"id":"a","type":"workout.deleted"}').apagado, true);
   assert.equal(aviso.lerAviso('{"user_id":1,"id":"a","type":"cycle.updated"}'), null);
   assert.equal(aviso.lerAviso("lixo"), null);
+});
+
+console.log("Plano do médico");
+test("lê o plano do portal e organiza por secção", () => {
+  const raw = [
+    { id: "a", espaco_id: "e", espaco_nome: "Consultório X", profissional: "Dr. Y", tipo: "habito", texto: "Caminhar 30 min", frequencia: "1 vez por dia", data_alvo: null, estado: "ativo", criado_em: "2026-12-01T10:00:00Z", feito_hoje: false, dias_feitos_7: 5 },
+    { id: "b", espaco_id: "e", espaco_nome: "Consultório X", profissional: "Dr. Y", tipo: "medicacao", texto: "Vitamina D", frequencia: null, data_alvo: "2027-01-31", estado: "ativo", criado_em: "2026-12-02T10:00:00Z", feito_hoje: true, dias_feitos_7: 9 },
+    { id: "c", tipo: "consulta", texto: "Revisão", data_alvo: "2027-01-10", estado: "ativo", criado_em: "2026-12-01T10:00:00Z" },
+    { id: "d", tipo: "analise", texto: "Ferritina", data_alvo: "2026-12-20", estado: "ativo", criado_em: "2026-12-01T10:00:00Z" },
+    { id: "e", tipo: "outro", texto: "Trazer exames antigos", data_alvo: null, estado: "ativo", criado_em: "2026-12-01T10:00:00Z" },
+    { id: "f", tipo: "analise", texto: "Hemograma", data_alvo: "2026-12-01", estado: "concluido", criado_em: "2026-11-01T10:00:00Z" },
+    { id: "", texto: "sem id" }, { id: "g", texto: "   " }, { id: "h", tipo: "estranho", texto: "Algo", estado: "ativo", criado_em: "" },
+  ];
+  const ps = plano.asPassos(raw);
+  assert.equal(ps.length, 7);
+  assert.equal(ps.find((p) => p.id === "b").diasFeitos7, 7, "nunca mais de 7");
+  assert.equal(ps.find((p) => p.id === "h").tipo, "outro");
+  const o = plano.organizarPlano(ps, "2026-12-23");
+  assert.deepEqual(o.hoje.map((p) => p.id), ["b", "a"], "medicação primeiro");
+  assert.deepEqual(o.aFazer.map((p) => [p.id, p.atrasado]), [["d", true], ["c", false], ["h", false], ["e", false]]);
+  assert.deepEqual(o.concluidos.map((p) => p.id), ["f"]);
+  const a = ps.find((p) => p.id === "a");
+  assert.deepEqual([plano.comFeito(a, true).feitoHoje, plano.comFeito(a, true).diasFeitos7], [true, 6]);
+  assert.equal(plano.comFeito(a, false), a, "sem mudança");
+  assert.deepEqual(plano.asPassos(null), []);
 });
 
 console.log("Bloqueio da app");

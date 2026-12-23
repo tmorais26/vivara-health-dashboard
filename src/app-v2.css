@@ -2584,3 +2584,19 @@ button.rv-nutri-ver[aria-current="true"]{background:var(--fg-08);}
 .rv-passos-barra span { flex: 1; height: 4px; border-radius: 2px; background: var(--fg-10); }
 .rv-passos-barra span[data-feito="true"] { background: var(--lime-fill, var(--lime)); }
 .rv-passos-txt { font-size: 11.5px; color: var(--fg-50); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Plano do médico */
+.rv-plan-subhead { margin: 16px 20px 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-50); }
+.rv-plan-todo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.rv-plan-todo .rv-device-btn { margin-top: 8px; }
+.rv-plan-todo[data-concluido="true"] .rv-plan-name { color: var(--fg-70); }
+.rv-plan-todo-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11.5px; }
+.rv-plan-todo-tipo { color: var(--fg-50); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.rv-plan-todo-data { color: var(--fg-70); }
+.rv-plan-todo-data[data-atrasado] { color: #E8893A; font-weight: 600; }
+.rv-root[data-theme="light"] .rv-plan-todo-data[data-atrasado] { color: #B45309; }
+.rv-plan-time { white-space: nowrap; }
+.rv-plan-foot { margin: 10px 20px 0; font-size: 12px; line-height: 1.45; color: var(--fg-50); }
+.rv-plan-erro { margin: 0 20px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--fg-70); }
+.rv-plan-concl-btn { justify-content: flex-start; padding-left: 20px; }
+.rv-plan-semana { margin-top: 4px; font-size: 11.5px; color: var(--fg-50); font-variant-numeric: tabular-nums; }

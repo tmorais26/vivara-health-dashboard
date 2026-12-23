@@ -60,6 +60,8 @@ import {
 } from "@/lib/clinic";
 import { realApi, createDemoApi, type ConsultasApi } from "@/lib/consultas.api";
 import { realPagamentosApi, createDemoPagamentosApi, type PagamentosApi } from "@/lib/pagamentos.api";
+import { realPlanoApi, createDemoPlanoApi, type PlanoApi } from "@/lib/plano.api";
+import { organizarPlano, comFeito, type PassoPlano, type TipoPasso } from "@/lib/plano";
 import { splitPagamentos, payUrl, fmtEuro, fmtMbRef, type PagamentoApp, type DetalhePagamento } from "@/lib/pagamentos";
 import {
   splitConsultasApp, canceladaPelaClinica, lisbonDayKey, addDaysKey, windowRange, dayStrip, classifyError, ERRO_TEXT,
@@ -101,6 +103,7 @@ type NavRoute =
   | { route: "marker"; marker: BioMarker }
   | { route: "documento"; docId: string; depoisDeCarregar?: boolean }
   | { route: "consultas"; remarcar: string }
+  | { route: "consultas"; marcar: true }
   | { route: "registos"; view: "calendario" };
 
 interface NavCtxValue {
@@ -699,65 +702,168 @@ function TabBar({ active }: { active: string }) {
   );
 }
 
-// ─── Plano de hoje ───────────────────────────────────
-type PlanItemType = "medication" | "supplement" | "activity";
-const PLANO_HOJE: { key: string; subKey: string; time: string; free: boolean; done: boolean; type: PlanItemType }[] = [
-  { key: "plan.item2", subKey: "plan.item2sub", time: "08:00", free: false, done: true,  type: "medication" },
-  { key: "plan.item1", subKey: "plan.item1sub", time: "08:00", free: false, done: true,  type: "supplement" },
-  { key: "plan.item3", subKey: "plan.item3sub", time: "19:00", free: false, done: false, type: "supplement" },
-  { key: "plan.item4", subKey: "plan.item4sub", time: "22:30", free: false, done: false, type: "supplement" },
-  { key: "plan.item5", subKey: "plan.item5sub", time: "",      free: true,  done: false, type: "activity" },
+// ─── Plano do médico ─────────────────────────────────
+// Os passos que o médico combinou na consulta e aprovou no portal
+// (meu_plano_app). A pessoa só marca «feito hoje»; não cria nem edita passos,
+// e a app não os interpreta. Sem passos, a secção não aparece.
+// Suplementos fictícios que a pesquisa e o assistente mostram na demonstração.
+const PLANO_HOJE: { key: string; subKey: string; time: string; type: "supplement" }[] = [
+  { key: "plan.item1", subKey: "plan.item1sub", time: "08:00", type: "supplement" },
+  { key: "plan.item3", subKey: "plan.item3sub", time: "19:00", type: "supplement" },
+  { key: "plan.item4", subKey: "plan.item4sub", time: "22:30", type: "supplement" },
 ];
+
+let demoPlanoApi: PlanoApi | null = null;
+function usePlanoApi(): PlanoApi {
+  const { mode } = useAccount();
+  if (mode === "real") return realPlanoApi;
+  return (demoPlanoApi ??= createDemoPlanoApi());
+}
+
+function usePlano() {
+  const api = usePlanoApi();
+  const [passos, setPassos] = useState<PassoPlano[] | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const load = useCallback(() => {
+    api.meuPlano().then((l) => { setPassos(l); setStatus("ready"); }).catch(() => setStatus((s) => (s === "ready" ? s : "error")));
+  }, [api]);
+  useEffect(() => {
+    load();
+    const onBack = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onBack);
+    return () => document.removeEventListener("visibilitychange", onBack);
+  }, [load]);
+  return { passos, setPassos, status, api, retry: () => { setStatus("loading"); load(); } };
+}
+
+const ROTULO_TIPO: Record<TipoPasso, [string, string]> = {
+  medicacao: ["Medicação", "Medication"], habito: ["Hábitos", "Habits"],
+  analise: ["Análise", "Lab test"], consulta: ["Consulta", "Appointment"], outro: ["Outro", "Other"],
+};
 
 function PlanoHoje() {
   const { showToast, go } = useNav();
-  const { t, L } = useLang();
-  const [done, setDone] = useState<boolean[]>(PLANO_HOJE.map((p) => p.done));
-  const toggle = (i: number) => {
-    setDone((prev) => {
-      const next = [...prev];
-      next[i] = !next[i];
-      if (next[i]) showToast(`${t(PLANO_HOJE[i].key).split(" · ")[0]} · ${t("plan.done")}`);
-      return next;
-    });
+  const { L, lang } = useLang();
+  const { passos, setPassos, status, api, retry } = usePlano();
+  const { data: clinica } = useMinhaClinica();
+  // O plano é de verdade (também o que se marca): conta o dia real de Lisboa,
+  // não a data fixa da demonstração.
+  const hoje = lisbonDayKey(new Date());
+  const [verConcluidos, setVerConcluidos] = useState(false);
+  const [aGravar, setAGravar] = useState<Set<string>>(new Set());
+
+  if (status === "error" && !passos) return (
+    <section className="rv-section">
+      <div className="rv-section-head"><h3>{L("Plano de hoje", "Today's plan")}</h3></div>
+      <div className="rv-plan-erro">
+        <span>{L("Não foi possível carregar o seu plano.", "Couldn't load your plan.")}</span>
+        <button type="button" className="rv-device-btn" data-tone="ghost" onClick={retry}>{L("Tentar de novo", "Try again")}</button>
+      </div>
+    </section>
+  );
+  if (!passos || passos.length === 0) return null;
+
+  const { hoje: deHoje, aFazer, concluidos } = organizarPlano(passos, hoje);
+  const temRequisicao = (clinica?.requisicoes.length ?? 0) > 0;
+  const quem = (p: PassoPlano) => [p.profissional, p.espacoNome].filter(Boolean).join(" · ");
+  const dataCurta = (iso: string) => fmtDay(iso, lang, true);
+
+  const alternar = async (p: PassoPlano) => {
+    if (aGravar.has(p.id)) return;
+    const feito = !p.feitoHoje;
+    setPassos((l) => l && l.map((x) => (x.id === p.id ? comFeito(x, feito) : x)));
+    setAGravar((s) => new Set(s).add(p.id));
+    try {
+      await api.marcar(p.id, hoje, feito);
+      if (feito) showToast(L("Marcado como feito hoje", "Marked as done today"));
+    } catch {
+      setPassos((l) => l && l.map((x) => (x.id === p.id ? comFeito(x, !feito) : x)));
+      showToast(L("Não foi possível guardar. Tente de novo.", "Couldn't save. Please try again."));
+    } finally {
+      setAGravar((s) => { const n = new Set(s); n.delete(p.id); return n; });
+    }
   };
-  const groups: { type: PlanItemType; label: string }[] = [
-    { type: "medication", label: L("Medicação","Medication") },
-    { type: "supplement", label: L("Suplementos","Supplements") },
-    { type: "activity",   label: L("Atividade","Activity") },
-  ];
+
+  const grupos = (["medicacao", "habito"] as const).map((t) => ({ t, linhas: deHoje.filter((p) => p.tipo === t) })).filter((g) => g.linhas.length);
+
   return (
     <section className="rv-section">
-      <div className="rv-section-head">
-        <h3>{t("plan.title")}</h3>
-        <span className="rv-plan-streak"><span className="rv-emoji">🔥</span> {t("plan.streak")}</span>
-      </div>
-      <div className="rv-plan">
-        {groups.map((g) => {
-          const rows = PLANO_HOJE.map((p, i) => ({ p, i })).filter(({ p }) => p.type === g.type);
-          if (rows.length === 0) return null;
-          return (
-            <div key={g.type}>
-              <div className="rv-plan-group-head">{g.label}</div>
-              {rows.map(({ p, i }, gi) => (
-                <button key={p.key} type="button" className="rv-plan-row" data-done={done[i] || undefined}
-                  style={gi === 0 ? {borderTop: "none"} : undefined}
-                  onClick={() => toggle(i)} aria-pressed={done[i]}>
-                  <div className="rv-plan-check">{done[i] ? "✓" : ""}</div>
+      <div className="rv-section-head"><h3>{L("Plano de hoje", "Today's plan")}</h3></div>
+
+      {grupos.length > 0 && (
+        <div className="rv-plan">
+          {grupos.map((g) => (
+            <div key={g.t}>
+              <div className="rv-plan-group-head">{L(...ROTULO_TIPO[g.t])}</div>
+              {g.linhas.map((p, gi) => (
+                <button key={p.id} type="button" className="rv-plan-row" data-done={p.feitoHoje || undefined}
+                  style={gi === 0 ? {borderTop: "none"} : undefined} disabled={aGravar.has(p.id)}
+                  onClick={() => void alternar(p)} role="checkbox" aria-checked={p.feitoHoje}
+                  aria-label={`${p.texto}. ${p.feitoHoje ? L("Feito hoje", "Done today") : L("Por fazer hoje", "Not done today")}`}>
+                  <div className="rv-plan-check" aria-hidden="true">{p.feitoHoje ? "✓" : ""}</div>
                   <div>
-                    <div className="rv-plan-name">{t(p.key)}</div>
-                    <div className="rv-plan-sub">{t(p.subKey)}</div>
+                    <div className="rv-plan-name">{p.texto}</div>
+                    <div className="rv-plan-sub">
+                      {[p.frequencia, p.dataAlvo ? L(`até ${dataCurta(p.dataAlvo)}`, `until ${dataCurta(p.dataAlvo)}`) : null].filter(Boolean).join(" · ")}
+                    </div>
+                    <div className="rv-plan-sub">{quem(p)}</div>
+                    <div className="rv-plan-semana">{L(`Feito em ${p.diasFeitos7} dos últimos 7 dias`, `Done on ${p.diasFeitos7} of the last 7 days`)}</div>
                   </div>
-                  <div className="rv-plan-time">{p.free ? t("plan.free") : p.time}</div>
                 </button>
               ))}
             </div>
-          );
-        })}
-      </div>
-      <button type="button" className="rv-link-row" onClick={() => go("nutricao")}>
-        {L("Nutrição e suplementos: dose, objetivo e histórico","Nutrition & supplements: dose, goal and history")} {Icon.chev}
-      </button>
+          ))}
+        </div>
+      )}
+
+      {aFazer.length > 0 && (
+        <>
+          <div className="rv-plan-subhead">{L("A fazer", "To do")}</div>
+          <div className="rv-plan">
+            {aFazer.map((p, i) => (
+              <div key={p.id} className="rv-plan-todo" style={i === 0 ? {borderTop: "none"} : undefined}>
+                <div className="rv-plan-todo-top">
+                  <span className="rv-plan-todo-tipo">{L(...ROTULO_TIPO[p.tipo])}</span>
+                  {p.dataAlvo && (
+                    <span className="rv-plan-todo-data" data-atrasado={p.atrasado || undefined}>
+                      {p.atrasado ? L(`Em atraso · era até ${dataCurta(p.dataAlvo)}`, `Overdue · due ${dataCurta(p.dataAlvo)}`) : L(`Até ${dataCurta(p.dataAlvo)}`, `By ${dataCurta(p.dataAlvo)}`)}
+                    </span>
+                  )}
+                </div>
+                <div className="rv-plan-name">{p.texto}</div>
+                <div className="rv-plan-sub">{quem(p)}</div>
+                {p.tipo === "consulta" && (
+                  <button type="button" className="rv-device-btn" data-tone="primary" onClick={() => go({ route: "consultas", marcar: true })}>{L("Marcar consulta", "Book appointment")}</button>
+                )}
+                {p.tipo === "analise" && temRequisicao && (
+                  <button type="button" className="rv-device-btn" data-tone="ghost" onClick={() => go("exames")}>{L("Ver requisição", "See lab request")}</button>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {concluidos.length > 0 && (
+        <>
+          <button type="button" className="rv-link-row rv-plan-concl-btn" aria-expanded={verConcluidos} onClick={() => setVerConcluidos((v) => !v)}>
+            {verConcluidos ? L("Esconder concluídos", "Hide completed") : L(`Ver concluídos (${concluidos.length})`, `See completed (${concluidos.length})`)}
+          </button>
+          {verConcluidos && (
+            <div className="rv-plan">
+              {concluidos.map((p, i) => (
+                <div key={p.id} className="rv-plan-todo" data-concluido="true" style={i === 0 ? {borderTop: "none"} : undefined}>
+                  <div className="rv-plan-todo-top"><span className="rv-plan-todo-tipo">{L(...ROTULO_TIPO[p.tipo])} · {L("concluído", "completed")}</span></div>
+                  <div className="rv-plan-name">{p.texto}</div>
+                  <div className="rv-plan-sub">{quem(p)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="rv-plan-foot">{L("Plano definido pelo seu médico. Em caso de dúvida, fale com ele pelas mensagens.", "Plan set by your doctor. If in doubt, talk to them through messages.")}</div>
     </section>
   );
 }
@@ -1193,8 +1299,8 @@ function HomeScreenV2() {
         <HomeSubAviso />
         <HomePagamentosAviso />
         <HomeNextConsulta />
-        {/* Plano de demonstração (medicação e suplementos fictícios): só na conta de demonstração. */}
-        {!isReal && <PlanoHoje />}
+        {/* Plano do médico (aprovado no portal); na demonstração, um plano fictício. */}
+        <PlanoHoje />
 
         {/* O que se observou hoje pertence ao dia: numa conta real, da Whoop; na demonstração, o texto fixo. */}
         {isReal && whoop?.connected && <HomeSinalReal whoop={whoop} />}
@@ -6251,12 +6357,12 @@ function useConsultasData() {
   return { consultas, pedidos, clinicas, status, reload: load, retry: () => { setStatus("loading"); load(); } };
 }
 
-function ConsultasScreen({ remarcar }: { remarcar?: string }) {
+function ConsultasScreen({ remarcar, marcar }: { remarcar?: string; marcar?: boolean }) {
   const { go, back } = useNav();
   const { L } = useLang();
   const { mode } = useAccount();
   const { consultas, pedidos, clinicas, status, reload, retry } = useConsultasData();
-  const [view, setView] = useState<"lista" | "marcar" | { alterar: ConsultaApp }>("lista");
+  const [view, setView] = useState<"lista" | "marcar" | { alterar: ConsultaApp }>(marcar ? "marcar" : "lista");
   const now = useNow(60_000);
   const { upcoming, past } = consultas ? splitConsultasApp(consultas, now) : { upcoming: [], past: [] };
   const canBook = clinicas.some((c) => c.marcacaoOnline);
@@ -8697,7 +8803,9 @@ function renderScreen(route: NavRoute): ReactNode {
     case "messages":  return <MensagensScreen />;
     case "alerts":    return <AvisosScreen />;
     case "diary":     return <DiarioScreen />;
-    case "consultas": return <ConsultasScreen remarcar={typeof route === "object" && route.route === "consultas" ? route.remarcar : undefined} />;
+    case "consultas": return <ConsultasScreen
+      remarcar={typeof route === "object" && route.route === "consultas" && "remarcar" in route ? route.remarcar : undefined}
+      marcar={typeof route === "object" && route.route === "consultas" && "marcar" in route} />;
     case "profile":   return <PerfilScreen />;
     case "devices":   return <DispositivosScreen />;
     case "assistente": return <AssistenteScreen />;
