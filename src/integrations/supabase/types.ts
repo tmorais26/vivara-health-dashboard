@@ -59,6 +59,12 @@ export type Database = {
         Update: { autor_id?: string; consulta_id?: string | null; criado_em?: string; data_alvo?: string | null; espaco_id?: string; estado?: string; estado_em?: string | null; frequencia?: string | null; gerado_por_ia?: boolean; id?: string; texto?: string; tipo?: string; atualizado_em?: string; utente_id?: string }
         Relationships: Rel[]
       }
+      paineis_exames: {
+        Row: { id: string; membro_id: string; nome: string; exames: string[]; criado_em: string }
+        Insert: { id?: string; membro_id: string; nome: string; exames: string[]; criado_em?: string }
+        Update: { id?: string; membro_id?: string; nome?: string; exames?: string[]; criado_em?: string }
+        Relationships: Rel[]
+      }
       planos_registos: {
         Row: { passo_id: string; dia: string; feito: boolean; registado_em: string }
         Insert: { passo_id: string; dia: string; feito?: boolean; registado_em?: string }

@@ -143,8 +143,8 @@ export function Field({
     <label
       className={`block ${error ? CAMPO_COM_ERRO : ""}`}
       data-erro-campo={error ? "true" : undefined}
+      // Só onChange: com um segundo detetor (onInput) a primeira tecla depois do erro perdia-se.
       onChangeCapture={error ? onEditar : undefined}
-      onInputCapture={error ? onEditar : undefined}
     >
       <div
         className={`mb-1 text-[11px] font-medium uppercase tracking-wider ${error ? "text-state-alert" : "text-muted-foreground"}`}
@@ -187,7 +187,6 @@ export function ComErro({
       className={`${className} ${error ? CAMPO_COM_ERRO : ""}`}
       data-erro-campo={error ? "true" : undefined}
       onChangeCapture={error ? onEditar : undefined}
-      onInputCapture={error ? onEditar : undefined}
     >
       {filho}
       <ErroCampo id={id} texto={error} />
