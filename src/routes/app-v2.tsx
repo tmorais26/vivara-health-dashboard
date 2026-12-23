@@ -2276,13 +2276,15 @@ function DadosScreen() {
   const cicloOn = useCiclo().on;
   // Grelha (tipo monitor) ou lista com gráfico; fica lembrado neste telemóvel.
   const [vista, setVista] = useState<"grelha" | "lista">("grelha");
-  useEffect(() => { try { if (localStorage.getItem("rv-dados-vista") === "lista") setVista("lista"); } catch { /* privado */ } }, []);
+  // Abre sempre em Grelha; a escolha só vale enquanto a app está aberta
+  // (para não se perder ao voltar de um marcador).
+  useEffect(() => { try { localStorage.removeItem("rv-dados-vista"); if (sessionStorage.getItem("rv-dados-vista") === "lista") setVista("lista"); } catch { /* privado */ } }, []);
   // Análises ou wearable: separadores, para não misturar o estado de hoje da
   // Whoop com o histórico das análises (e os períodos 3M…Tudo só valem para estas).
   const [aba, setAba] = useState<"analises" | "wearable">("analises");
   useEffect(() => { try { if (localStorage.getItem("rv-dados-aba") === "wearable") setAba("wearable"); } catch { /* privado */ } }, []);
   const mudarAba = (a: "analises" | "wearable") => { setAba(a); try { localStorage.setItem("rv-dados-aba", a); } catch { /* privado */ } };
-  const mudarVista = (v: "grelha" | "lista") => { setVista(v); try { localStorage.setItem("rv-dados-vista", v); } catch { /* privado */ } };
+  const mudarVista = (v: "grelha" | "lista") => { setVista(v); try { sessionStorage.setItem("rv-dados-vista", v); } catch { /* privado */ } };
   const lista = (l: BioMarker[]) => vista === "grelha"
     ? <div className="rv-mon-grid">{l.map((b, i) => <MarkerTile key={i} b={b}/>)}</div>
     : <div className="rv-bio-list">{l.map((b, i) => <BioRow key={i} b={b}/>)}</div>;
