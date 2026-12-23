@@ -70,6 +70,7 @@ begin
   if new.estado is distinct from old.estado then new.estado_em := now(); end if;
   return new;
 end $$;
+revoke execute on function public.tg_plano_passo_alterado() from public, anon, authenticated;
 create trigger plano_passo_alterado before update on public.planos_passos
   for each row execute function public.tg_plano_passo_alterado();
 
