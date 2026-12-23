@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, FileText, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import type { Json, Tables } from "@/integrations/supabase/types";
 import {
   CAMPO_COM_ERRO,
   ErroCampo,
@@ -24,7 +24,7 @@ import {
 } from "@/lib/requisicoes";
 import { dataHora, type UtenteDb } from "@/lib/dados";
 import { useIdioma, useT } from "@/lib/i18n";
-import { useSessao } from "@/lib/sessao";
+import { e_clinico, useSessao } from "@/lib/sessao";
 import { useErrosCampo } from "@/lib/validacao";
 
 const botao =
@@ -144,6 +144,48 @@ function EmitirRequisicao({
   const [aEmitir, setAEmitir] = useState(false);
   // Requisição já gravada cujo PDF falhou: o botão passa a só descarregar (sem gravar outra).
   const [guardada, setGuardada] = useState<RequisicaoDb | null>(null);
+  const [paineis, setPaineis] = useState<Tables<"paineis_exames">[]>([]);
+  const [nomePainel, setNomePainel] = useState<string | null>(null);
+  const [juntarPlano, setJuntarPlano] = useState(false);
+  const [dataPlano, setDataPlano] = useState("");
+  const clinico = e_clinico(atual);
+
+  const carregarPaineis = useCallback(async () => {
+    if (!atual) return;
+    const { data } = await supabase
+      .from("paineis_exames")
+      .select("*")
+      .eq("membro_id", atual.id)
+      .order("nome");
+    setPaineis(data ?? []);
+  }, [atual]);
+
+  async function guardarPainel() {
+    if (!atual || nomePainel === null) return;
+    if (ec.mostrar({ nomePainel: nomePainel.trim() ? undefined : tr.semNomePainel })) return;
+    const { error } = await supabase
+      .from("paineis_exames")
+      .insert({ membro_id: atual.id, nome: nomePainel.trim().slice(0, 60), exames });
+    if (error) return setErro(tr.erro);
+    setNomePainel(null);
+    void carregarPaineis();
+  }
+
+  async function apagarPainel(p: Tables<"paineis_exames">) {
+    if (!window.confirm(tr.apagarPainel(p.nome))) return;
+    await supabase.from("paineis_exames").delete().eq("id", p.id);
+    void carregarPaineis();
+  }
+
+  function aplicarPainel(p: Tables<"paineis_exames">) {
+    ec.limpar("exames");
+    setExames((xs) => {
+      const n = [...xs];
+      for (const e of p.exames)
+        if (!n.some((x) => x.toLowerCase() === e.toLowerCase()) && n.length < 40) n.push(e);
+      return n;
+    });
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -156,6 +198,10 @@ function EmitirRequisicao({
     setInfo("");
     setUrgente(false);
     setGuardada(null);
+    setNomePainel(null);
+    setJuntarPlano(false);
+    setDataPlano("");
+    void carregarPaineis();
     setLocal(atual?.espaco.tipo === "clinica" ? (atual.espaco.nome ?? "") : perfil?.clinica || "");
     setErro(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -214,6 +260,7 @@ function EmitirRequisicao({
           (entidade === "seguro" || entidade === "outro") && !entidadeNome.trim()
             ? tr.semEntidade
             : undefined,
+        dataPlano: juntarPlano && !dataPlano ? tr.semDataPlano : undefined,
       })
     )
       return;
@@ -236,6 +283,16 @@ function EmitirRequisicao({
       .single();
     setAEmitir(false);
     if (error || !data) return setErro(tr.erro);
+    if (juntarPlano && dataPlano)
+      // Não impede a requisição: se falhar, o médico pode juntar o passo no separador Plano.
+      await supabase.from("planos_passos").insert({
+        espaco_id: atual.espaco_id,
+        utente_id: utente.id,
+        autor_id: atual.id,
+        tipo: "analise",
+        texto: tr.passoPlano(exames.join(", ")).slice(0, 300),
+        data_alvo: dataPlano,
+      });
     await descarregar(data);
   }
 
@@ -325,6 +382,38 @@ function EmitirRequisicao({
               ))}
             </ul>
           )}
+          {paineis.length > 0 && (
+            <div className="mt-2">
+              <div className="text-[11px] text-muted-foreground">
+                {tr.paineis} · {tr.paineisAjuda}
+              </div>
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {paineis.map((p) => (
+                  <li
+                    key={p.id}
+                    className="inline-flex items-center rounded-full border border-border text-[11px] text-foreground"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => aplicarPainel(p)}
+                      title={p.exames.join(", ")}
+                      className="rounded-l-full py-1 pl-2.5 pr-1.5 hover:bg-accent"
+                    >
+                      {p.nome} ({p.exames.length})
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={tr.apagarPainelRotulo(p.nome)}
+                      onClick={() => void apagarPainel(p)}
+                      className="rounded-r-full py-1 pl-1 pr-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="mt-2 flex gap-2">
             <input
               className={inputClass}
@@ -350,6 +439,37 @@ function EmitirRequisicao({
             </button>
           </div>
           <ErroCampo texto={ec.erros.exames} />
+          {exames.length > 0 &&
+            (nomePainel === null ? (
+              <button
+                type="button"
+                onClick={() => setNomePainel("")}
+                className="mt-2 text-[11px] text-muted-foreground underline hover:text-foreground"
+              >
+                {tr.guardarPainel}
+              </button>
+            ) : (
+              <div className="mt-2 flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <Field label={tr.nomePainel} {...ec.campo("nomePainel")}>
+                    <input
+                      className={inputClass}
+                      value={nomePainel}
+                      maxLength={60}
+                      placeholder={tr.nomePainelEx}
+                      onChange={(e) => setNomePainel(e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <button
+                  type="button"
+                  className={`${botao} mb-1`}
+                  onClick={() => void guardarPainel()}
+                >
+                  {tr.guardar}
+                </button>
+              </div>
+            ))}
           <datalist id="catalogo-exames">
             {CATALOGO_EXAMES.map((e) => (
               <option key={e.nome} value={e.nome} />
@@ -417,6 +537,40 @@ function EmitirRequisicao({
             {tr.marcarUrgente}
           </label>
         </div>
+        {clinico && (
+          <div className="rounded-xl border border-border bg-background px-3 py-3">
+            <label className="flex items-start gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={juntarPlano}
+                onChange={(e) => {
+                  setJuntarPlano(e.target.checked);
+                  if (!e.target.checked) ec.limpar("dataPlano");
+                }}
+                className="mt-0.5 h-4 w-4 accent-foreground"
+              />
+              <span>
+                {tr.juntarPlano}
+                <span className="block text-[11px] text-muted-foreground">
+                  {tr.juntarPlanoAjuda}
+                </span>
+              </span>
+            </label>
+            {juntarPlano && (
+              <div className="mt-2 max-w-[14rem] pl-6">
+                <Field label={tr.planoData} {...ec.campo("dataPlano")}>
+                  <input
+                    type="date"
+                    className={inputClass}
+                    value={dataPlano}
+                    min={new Date().toISOString().slice(0, 10)}
+                    onChange={(e) => setDataPlano(e.target.value)}
+                  />
+                </Field>
+              </div>
+            )}
+          </div>
+        )}
         <p className="rounded-xl bg-accent/60 px-3 py-2 text-[11px] text-muted-foreground">
           {tr.nota}
         </p>

@@ -46,11 +46,12 @@ export function Pendencias({
   const [analises, setAnalises] = useState<Tables<"analises">[]>([]);
   const [resultados, setResultados] = useState<Tables<"resultados">[]>([]);
   const [alvos, setAlvos] = useState<Tables<"alvos_marcador">[]>([]);
+  const [passos, setPassos] = useState<Tables<"planos_passos">[]>([]);
 
   useEffect(() => {
     if (!sigo) return;
     void (async () => {
-      const [m, p, a, r, al] = await Promise.all([
+      const [m, p, a, r, al, pl] = await Promise.all([
         supabase.from("medicacoes").select("*").eq("utente_id", utente.id).eq("estado", "ativa"),
         supabase
           .from("pedidos_exame")
@@ -60,12 +61,20 @@ export function Pendencias({
         supabase.from("analises").select("*").eq("utente_id", utente.id).eq("estado", "valida"),
         supabase.from("resultados").select("*").eq("utente_id", utente.id),
         supabase.from("alvos_marcador").select("*").eq("utente_id", utente.id),
+        supabase
+          .from("planos_passos")
+          .select("*")
+          .eq("utente_id", utente.id)
+          .eq("estado", "ativo")
+          .in("tipo", ["analise", "consulta"])
+          .not("data_alvo", "is", null),
       ]);
       setMeds(m.data ?? []);
       setPedidos(p.data ?? []);
       setAnalises(a.data ?? []);
       setResultados(r.data ?? []);
       setAlvos(al.data ?? []);
+      setPassos(pl.data ?? []);
     })();
   }, [sigo, utente.id]);
 
@@ -142,6 +151,25 @@ export function Pendencias({
         });
       }
 
+      // Passos do plano com data (análise a repetir, próxima consulta): atrasados ou nos próximos 14 dias.
+      for (const p of passos) {
+        if (!p.data_alvo) continue;
+        const dias = Math.round((new Date(p.data_alvo).getTime() - new Date(hoje).getTime()) / DIA);
+        if (dias > 14) continue;
+        lista.push({
+          id: `plano-${p.id}`,
+          gravidade: dias < 0 ? "atencao" : "info",
+          texto:
+            dias < 0
+              ? tp.planoAtrasado(p.texto, soData(p.data_alvo, idioma))
+              : tp.planoProximo(p.texto, soData(p.data_alvo, idioma)),
+          acao:
+            p.tipo === "consulta"
+              ? { rotulo: tp.marcar, marcar: true }
+              : { rotulo: tp.ver, tab: "plano" },
+        });
+      }
+
       // Último valor de cada marcador: fora do alvo, fora da referência, ou alvo sem resultado há mais de um ano.
       const dataDe = new Map(analises.map((a) => [a.id, a.data_colheita]));
       const ultimo = new Map<string, Tables<"resultados"> & { data: string }>();
@@ -199,6 +227,7 @@ export function Pendencias({
     analises,
     resultados,
     alvos,
+    passos,
     lembretesEspaco,
     utente.email,
     tp,

@@ -74,7 +74,8 @@ function useNavItems(): NavItem[] {
   const clinica = sessao?.atual?.espaco.tipo === "clinica";
   const porValidar = usePorValidar(sessao?.atual?.espaco_id, sessao?.atual?.id);
   const mostrarValidacoes =
-    e_clinico(sessao?.atual ?? null) && (!!sessao?.atual?.espaco.ia_transcricao || porValidar > 0);
+    e_clinico(sessao?.atual ?? null) &&
+    (!!sessao?.atual?.espaco.ia_transcricao || !!sessao?.atual?.espaco.ia_plano || porValidar > 0);
   const items: NavItem[] = [
     { label: t.hoje.nav, to: "/hoje", icon: Sunrise },
     {

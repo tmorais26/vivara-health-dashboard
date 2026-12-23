@@ -481,6 +481,26 @@ function IaCard() {
   const [erro, setErro] = useState<string | null>(null);
   const tr = useT().rascunhoIaDef;
   const [transcricao, setTranscricao] = useState(!!atual?.espaco.ia_transcricao);
+  const tpl = useT().planoIaDef;
+  const [plano, setPlano] = useState(!!atual?.espaco.ia_plano);
+  useEffect(() => setPlano(!!atual?.espaco.ia_plano), [atual?.espaco.ia_plano]);
+
+  async function mudarPlano(v: boolean) {
+    if (!atual || !admin) return;
+    if (v && !window.confirm(tpl.confirmarLigar)) return;
+    setPlano(v);
+    setErro(null);
+    const { error } = await supabase.rpc("definir_ia_plano", {
+      p_espaco: atual.espaco_id,
+      p_ligar: v,
+    });
+    if (error) {
+      setPlano(!v);
+      setErro(tc.erroGenerico);
+      return;
+    }
+    await sessao.recarregar();
+  }
 
   useEffect(() => setAtivo(!!atual?.espaco.ia_resumo), [atual?.espaco.ia_resumo]);
   useEffect(() => setTranscricao(!!atual?.espaco.ia_transcricao), [atual?.espaco.ia_transcricao]);
@@ -558,6 +578,21 @@ function IaCard() {
           />
         ) : (
           <span className="text-xs text-muted-foreground">{transcricao ? "✓" : "—"}</span>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-4 px-5 py-4">
+        <div>
+          <p id="pref-ia-plano" className="text-sm text-foreground">
+            {tpl.ligar}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {admin ? tpl.explicacao : t.soAdmin}
+          </p>
+        </div>
+        {admin ? (
+          <Toggle checked={plano} onChange={(v) => void mudarPlano(v)} labelledBy="pref-ia-plano" />
+        ) : (
+          <span className="text-xs text-muted-foreground">{plano ? "✓" : "—"}</span>
         )}
       </div>
     </Card>

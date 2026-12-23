@@ -48,9 +48,27 @@ export type Database = {
         Relationships: Rel[]
       }
       rascunhos_ia: {
-        Row: { audio_path: string | null; autor_id: string; consentimento_em: string; consentimento_texto: string; consulta_id: string | null; conteudo: Json | null; criado_em: string; decidido_em: string | null; diario_id: string | null; erro: string | null; espaco_id: string; estado: string; id: string; tipo: string; transcricao_ref: string | null; utente_id: string }
-        Insert: { audio_path?: string | null; autor_id: string; consentimento_em?: string; consentimento_texto: string; consulta_id?: string | null; conteudo?: Json | null; criado_em?: string; decidido_em?: string | null; diario_id?: string | null; erro?: string | null; espaco_id: string; estado?: string; id?: string; tipo?: string; transcricao_ref?: string | null; utente_id: string }
-        Update: { audio_path?: string | null; autor_id?: string; consentimento_em?: string; consentimento_texto?: string; consulta_id?: string | null; conteudo?: Json | null; criado_em?: string; decidido_em?: string | null; diario_id?: string | null; erro?: string | null; espaco_id?: string; estado?: string; id?: string; tipo?: string; transcricao_ref?: string | null; utente_id?: string }
+        Row: { audio_path: string | null; autor_id: string; consentimento_em: string; consentimento_texto: string | null; consulta_id: string | null; conteudo: Json | null; criado_em: string; decidido_em: string | null; diario_id: string | null; erro: string | null; espaco_id: string; estado: string; id: string; tipo: string; transcricao_ref: string | null; utente_id: string }
+        Insert: { audio_path?: string | null; autor_id: string; consentimento_em?: string; consentimento_texto?: string | null; consulta_id?: string | null; conteudo?: Json | null; criado_em?: string; decidido_em?: string | null; diario_id?: string | null; erro?: string | null; espaco_id: string; estado?: string; id?: string; tipo?: string; transcricao_ref?: string | null; utente_id: string }
+        Update: { audio_path?: string | null; autor_id?: string; consentimento_em?: string; consentimento_texto?: string | null; consulta_id?: string | null; conteudo?: Json | null; criado_em?: string; decidido_em?: string | null; diario_id?: string | null; erro?: string | null; espaco_id?: string; estado?: string; id?: string; tipo?: string; transcricao_ref?: string | null; utente_id?: string }
+        Relationships: Rel[]
+      }
+      planos_passos: {
+        Row: { autor_id: string; consulta_id: string | null; criado_em: string; data_alvo: string | null; espaco_id: string; estado: string; estado_em: string | null; frequencia: string | null; gerado_por_ia: boolean; id: string; texto: string; tipo: string; atualizado_em: string; utente_id: string }
+        Insert: { autor_id: string; consulta_id?: string | null; criado_em?: string; data_alvo?: string | null; espaco_id: string; estado?: string; estado_em?: string | null; frequencia?: string | null; gerado_por_ia?: boolean; id?: string; texto: string; tipo: string; atualizado_em?: string; utente_id: string }
+        Update: { autor_id?: string; consulta_id?: string | null; criado_em?: string; data_alvo?: string | null; espaco_id?: string; estado?: string; estado_em?: string | null; frequencia?: string | null; gerado_por_ia?: boolean; id?: string; texto?: string; tipo?: string; atualizado_em?: string; utente_id?: string }
+        Relationships: Rel[]
+      }
+      paineis_exames: {
+        Row: { id: string; membro_id: string; nome: string; exames: string[]; criado_em: string }
+        Insert: { id?: string; membro_id: string; nome: string; exames: string[]; criado_em?: string }
+        Update: { id?: string; membro_id?: string; nome?: string; exames?: string[]; criado_em?: string }
+        Relationships: Rel[]
+      }
+      planos_registos: {
+        Row: { passo_id: string; dia: string; feito: boolean; registado_em: string }
+        Insert: { passo_id: string; dia: string; feito?: boolean; registado_em?: string }
+        Update: { passo_id?: string; dia?: string; feito?: boolean; registado_em?: string }
         Relationships: Rel[]
       }
       utente_contas: {
@@ -324,9 +342,9 @@ export type Database = {
         Relationships: Rel[]
       }
       espacos: {
-        Row: { marcacao_regra: string; alteracao_ate_h: number; marcacao_online: boolean; slug: string | null; marcacao_auto: boolean; marcacao_antecedencia_h: number; marcacao_dias: number; marcacao_mensagem: string | null; ia_resumo: boolean; ia_resumo_ligado_por: string | null; ia_resumo_ligado_em: string | null; ia_transcricao: boolean; ia_transcricao_ligado_por: string | null; ia_transcricao_ligado_em: string | null; lembretes_email: boolean; criado_em: string; criado_por: string; id: string; nome: string; tipo: string }
-        Insert: { marcacao_regra?: string; alteracao_ate_h?: number; marcacao_online?: boolean; slug?: string | null; marcacao_auto?: boolean; marcacao_antecedencia_h?: number; marcacao_dias?: number; marcacao_mensagem?: string | null; ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; ia_transcricao?: boolean; ia_transcricao_ligado_por?: string | null; ia_transcricao_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por: string; id?: string; nome: string; tipo: string }
-        Update: { marcacao_regra?: string; alteracao_ate_h?: number; marcacao_online?: boolean; slug?: string | null; marcacao_auto?: boolean; marcacao_antecedencia_h?: number; marcacao_dias?: number; marcacao_mensagem?: string | null; ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; ia_transcricao?: boolean; ia_transcricao_ligado_por?: string | null; ia_transcricao_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por?: string; id?: string; nome?: string; tipo?: string }
+        Row: { marcacao_regra: string; alteracao_ate_h: number; marcacao_online: boolean; slug: string | null; marcacao_auto: boolean; marcacao_antecedencia_h: number; marcacao_dias: number; marcacao_mensagem: string | null; ia_resumo: boolean; ia_resumo_ligado_por: string | null; ia_resumo_ligado_em: string | null; ia_transcricao: boolean; ia_transcricao_ligado_por: string | null; ia_transcricao_ligado_em: string | null; ia_plano: boolean; ia_plano_ligado_por: string | null; ia_plano_ligado_em: string | null; lembretes_email: boolean; criado_em: string; criado_por: string; id: string; nome: string; tipo: string }
+        Insert: { marcacao_regra?: string; alteracao_ate_h?: number; marcacao_online?: boolean; slug?: string | null; marcacao_auto?: boolean; marcacao_antecedencia_h?: number; marcacao_dias?: number; marcacao_mensagem?: string | null; ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; ia_transcricao?: boolean; ia_transcricao_ligado_por?: string | null; ia_transcricao_ligado_em?: string | null; ia_plano?: boolean; ia_plano_ligado_por?: string | null; ia_plano_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por: string; id?: string; nome: string; tipo: string }
+        Update: { marcacao_regra?: string; alteracao_ate_h?: number; marcacao_online?: boolean; slug?: string | null; marcacao_auto?: boolean; marcacao_antecedencia_h?: number; marcacao_dias?: number; marcacao_mensagem?: string | null; ia_resumo?: boolean; ia_resumo_ligado_por?: string | null; ia_resumo_ligado_em?: string | null; ia_transcricao?: boolean; ia_transcricao_ligado_por?: string | null; ia_transcricao_ligado_em?: string | null; ia_plano?: boolean; ia_plano_ligado_por?: string | null; ia_plano_ligado_em?: string | null; lembretes_email?: boolean; criado_em?: string; criado_por?: string; id?: string; nome?: string; tipo?: string }
         Relationships: Rel[]
       }
       medico_consentimento_marketing: {
@@ -468,6 +486,9 @@ export type Database = {
       marcacao_app_utente: { Args: { p_utente: string }; Returns: Json }
       whoop_da_ficha: { Args: { p_utente: string; p_dias?: number }; Returns: Json }
       definir_ia_transcricao: { Args: { p_espaco: string; p_ligar: boolean }; Returns: undefined }
+      definir_ia_plano: { Args: { p_espaco: string; p_ligar: boolean }; Returns: undefined }
+      aprovar_rascunho_plano: { Args: { p_rascunho: string; p_passos: Json }; Returns: number }
+      marcar_passo_plano: { Args: { p_passo: string; p_dia: string; p_feito: boolean }; Returns: undefined }
       aprovar_rascunho_ia: { Args: { p_rascunho: string; p_diario: string }; Returns: undefined }
       rejeitar_rascunho_ia: { Args: { p_rascunho: string }; Returns: undefined }
       dados_email_cancelamento: { Args: { p_consulta: string }; Returns: Json }
